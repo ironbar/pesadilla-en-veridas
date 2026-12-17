@@ -1,0 +1,285 @@
+'use strict';
+// Bodies supply named regions, not world-space hit boxes. A severable surface
+// has indexed rings with longitudinal UV.v, plus its distal attachments.
+window.makeDamage=function(T,world,actor){
+ const {root,anatomy}=actor
+ const state={dead:false,disarmed:false,stun:0,limp:false}
+ const regions=new Map(),parts=[],marks=[],cuts=new Map()
+ const capMat=new T.MeshBasicMaterial({color:0x36171c,side:T.DoubleSide})
+ const point=()=>new T.Vector3()
+ const targets=[]
+ for(const region of anatomy){
+  region.node.traverse(o=>{
+   if(!o.isMesh||o.userData.decoration)return
+   if(!regions.has(o))targets.push(o)
+   regions.set(o,region)
+  })
+ }
+ function pick(ray){
+  if(!root.visible||state.dead)return
+  root.updateMatrixWorld(true)
+  // Reject distant actors before testing the detailed face and clothing.
+  if(ray.ray.origin.distanceTo(root.position)>ray.far+2.5)return
+  const visible=targets.filter(o=>{
+   for(let p=o;p;p=p.parent)if(!p.visible)return false
+   return true
+  })
+  const h=ray.intersectObjects(visible,false)[0]
+  if(h)return {...h,region:regions.get(h.object)}
+ }
+ // A frozen copy keeps the current pose, including bent joints.
+ function release(obj,center,floor,side,weapon=false){
+  const group=new T.Group();group.position.copy(center);world.add(group)
+  group.attach(obj)
+  parts.push({group,floor,side,weapon,t:0})
+ }
+ function section(mesh,row,columns){
+  const P=mesh.geometry.attributes.position
+  const geom=new T.BufferGeometry(),xyz=new Float32Array((columns+2)*3),idx=[]
+  for(let j=0;j<columns;j++)idx.push(0,j+1,j+2)
+  geom.setAttribute('position',new T.BufferAttribute(xyz,3));geom.setIndex(idx)
+  const lid=new T.Mesh(geom,capMat);lid.userData.temporary=true;lid.frustumCulled=false;mesh.add(lid)
+  function update(){
+   xyz.fill(0)
+   for(let j=0;j<=columns;j++){
+    const i=(row*(columns+1)+j)*3
+    for(let k=0;k<3;k++){
+     const val=P.array[i+k];xyz[(j+1)*3+k]=val
+     if(j<columns)xyz[k]+=val/columns
+    }
+   }
+   geom.attributes.position.needsUpdate=true
+  }
+  update();return {lid,update}
+ }
+ function sever(r,v){
+  const {surface:m,distal,upper,side=1}=r,old=cuts.get(m)
+  const {columns:n,rows}=m.userData.rings,step=n*6
+  const at=Math.max(.001,Math.min(rows-.001,v*rows))
+  const edge=upper?Math.ceil(at):Math.floor(at)
+  const start=old?old.edge:upper?rows:0
+  const source=old?old.source:m.geometry
+  // Interpolate an extra boundary on each side of the struck row.
+  function slice(lo,hi){
+   const geo=source.clone()
+   geo.setDrawRange(lo*step,(hi-lo)*step)
+   return geo
+  }
+  function trim(geo,row,value){
+   const a=Math.floor(value),b=Math.min(rows,a+1),f=value-a
+   for(const name of ['position','normal','uv']){
+    const src=source.attributes[name],attr=geo.attributes[name],stride=(n+1)*src.itemSize
+    for(let j=0;j<stride;j++)attr.array[row*stride+j]=src.array[a*stride+j]*(1-f)+src.array[b*stride+j]*f
+    attr.needsUpdate=true
+   }
+  }
+  const piece=new T.Group();m.add(piece)
+  if(Math.abs(start-edge)>0||!old){
+   const end=upper?Math.floor(at):Math.ceil(at)
+   const gone=slice(Math.min(start,end),Math.max(start,end))
+   trim(gone,end,at)
+   if(old)trim(gone,start,old.at)
+   const scrap=new T.Mesh(gone,m.material);scrap.userData.temporary=true;piece.add(scrap);section(scrap,end,n)
+   if(old)section(scrap,start,n)
+  }
+  if(old){m.remove(old.lid);old.lid.geometry.dispose();m.geometry.dispose()}
+  m.geometry=upper?slice(0,edge):slice(edge,rows)
+  const cap=section(m,edge,n)
+  function sync(){
+   const dst=m.geometry.attributes
+   for(const name of ['position','normal']){
+    dst[name].array.set(source.attributes[name].array);dst[name].needsUpdate=true
+   }
+   trim(m.geometry,edge,at);m.geometry.computeBoundingSphere();cap.update()
+  }
+  sync();cuts.set(m,{source,edge,at,lid:cap.lid,sync,distal})
+  root.updateMatrixWorld(true)
+  const center=m.localToWorld(point().fromBufferAttribute(cap.lid.geometry.attributes.position,0))
+  if(!old){
+   if(r.weapon)drop(r.weapon)
+   const copy=distal.clone(true);copy.matrix.copy(distal.matrixWorld);copy.matrix.decompose(copy.position,copy.quaternion,copy.scale)
+   world.add(copy);piece.attach(copy);distal.visible=false
+  }
+  release(piece,center,root.position.y,side)
+ }
+ function drop(item){
+  if(!item.visible)return
+  const copy=item.clone(true);item.matrixWorld.decompose(copy.position,copy.quaternion,copy.scale)
+  world.add(copy);release(copy,copy.position.clone(),root.position.y,-1,true)
+  item.visible=false;state.disarmed=true
+ }
+ // Project a stylized tear onto the hit triangles. The patch follows animation.
+ function scar(hit){
+  const o=hit.object,geo=o.geometry,pos=geo.attributes.position,indices=geo.index
+  const center=o.worldToLocal(hit.point.clone()),scale=o.getWorldScale(point()).x
+  const normal=hit.face.normal.clone(),axis=point().set(1,.52,.21).projectOnPlane(normal).normalize()
+  const up=point().crossVectors(normal,axis),verts=[],uv=[],q=point()
+  for(let k=0;k<indices.count;k+=3){
+   const ids=[indices.getX(k),indices.getX(k+1),indices.getX(k+2)]
+   if(ids.every(i=>q.fromBufferAttribute(pos,i).distanceTo(center)*scale>.135))continue
+   for(const i of ids){
+    q.fromBufferAttribute(pos,i).sub(center).multiplyScalar(scale)
+    uv.push(q.dot(axis)/.176+.5,q.dot(up)/.044+.5,q.dot(normal))
+    verts.push(i)
+   }
+  }
+  const patch=new T.BufferGeometry()
+  patch.setAttribute('mark',new T.Float32BufferAttribute(uv,3))
+  const P=new T.BufferAttribute(new Float32Array(verts.length*3),3);patch.setAttribute('position',P)
+  const material=new T.ShaderMaterial({polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,side:T.DoubleSide,
+   vertexShader:'attribute vec3 mark; varying vec3 v; void main(){v=mark;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+   fragmentShader:`varying vec3 v;void main(){
+    float x=v.x*2.-1.;float d=abs(v.y-.5+.04*sin(31.*x)+.02*sin(57.*x));
+    float width=.41*(1.-abs(x));if(d>width||abs(v.z)>.023)discard;
+    gl_FragColor=vec4(d<width*.6?vec3(.15,.025,.03):vec3(.57,.08,.061),1.);
+   }`})
+  const obj=new T.Mesh(patch,material);obj.frustumCulled=false;o.add(obj)
+  const update=()=>{for(let j=0;j<verts.length;j++)P.copyAt(j,pos,verts[j]);P.needsUpdate=true}
+  update();marks.push({obj,update})
+  if(marks.length>16)erase(marks.shift().obj)
+ }
+ function erase(obj){obj.removeFromParent();obj.geometry.dispose();obj.material.dispose()}
+ function apply(h,weapon){
+  const r=h.region,action=weapon.effects[r.type]||'mark'
+  state.stun=weapon.stun
+  if(action==='cut'||action==='fatal'){
+   sever(r,r.surface===h.object?h.uv.y:r.endpoint)
+   if(action==='fatal'){
+    state.dead=true
+    for(const a of anatomy)if(a.weapon)drop(a.weapon)
+   }
+  }else{
+   scar(h)
+   if(action==='limp')state.limp=true
+  }
+  return action
+ }
+ function disposePart({group}){
+  group.removeFromParent()
+  group.traverse(o=>{if(o.isMesh&&o.userData.temporary)o.geometry.dispose()})
+ }
+ function tick(dt){
+  state.stun=Math.max(0,state.stun-dt)
+  for(const cut of cuts.values())cut.sync()
+  for(const m of marks)m.update()
+  for(let i=parts.length-1;i>=0;i--){
+   const p=parts[i],g=p.group,t=p.t+=dt
+   if(t<.8){
+    g.position.x+=p.side*dt*.42;g.position.z-=dt*.21
+    g.position.y=Math.max(p.floor+(p.weapon?.025:.11),g.position.y+dt*(.7-9.8*t))
+    g.rotation.z=p.weapon?Math.min(t*3,Math.PI/2):p.side*t*3
+    g.rotation.x=p.weapon?0:t*1.8
+   }
+   if(t>1.25)g.scale.setScalar(Math.max(.001,1-(t-1.25)*2))
+   if(t>1.76)disposePart(parts.splice(i,1)[0])
+  }
+ }
+ function reset(){
+  parts.splice(0).forEach(disposePart)
+  for(const m of marks.splice(0))erase(m.obj)
+  for(const [m,c] of cuts){m.geometry.dispose();m.geometry=c.source;c.lid.removeFromParent();c.lid.geometry.dispose();c.distal.visible=true}
+  cuts.clear()
+  for(const a of anatomy)if(a.weapon)a.weapon.visible=true
+  Object.assign(state,{dead:false,disarmed:false,stun:0,limp:false})
+ }
+ return {state,pick,apply,tick,reset}
+}
+
+// Separate first-person pass: the tool cannot clip into furniture.
+window.makeAxe=function(T,hud,screen,fx){
+ const weapon={reach:1.65,stun:.46,effects:{arm:'cut',neck:'fatal',leg:'limp',torso:'mark',head:'mark'}}
+ const layer=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.01,5)
+ const axe=new T.Group();layer.add(axe)
+ const sun=new T.DirectionalLight(0xffe7ca,2.2)
+ sun.position.set(-3,5,4)
+ const ambient=new T.HemisphereLight(0xc6ddff,0x826655,1.7)
+ layer.add(ambient,sun)
+ function mesh(g,c,x,y,z,metal=0){
+  const o=new T.Mesh(g,new T.MeshStandardMaterial({color:c,metalness:metal,roughness:.43}))
+  o.position.set(x,y,z);axe.add(o);return o
+ }
+ function band(y,h,r,c){const o=mesh(new T.CylinderGeometry(r,r,h,20),c,0,y,0);o.scale.z=.74}
+ function plate(points,depth,color,metal){
+  const shape=new T.Shape(points.map(([x,y])=>new T.Vector2(x,y)))
+  return mesh(new T.ExtrudeGeometry(shape,{depth,bevelSize:.002,bevelThickness:.002,bevelSegments:3}),color,0,.327,-depth/2,metal)
+ }
+ const red=0xc22213,iron=0x292c30
+ band(.13,.45,.021,red);band(.017,.248,.025,iron)
+ for(let j=0;j<16;j++)band(-.097+j*.015,.005,.026,0x16191e)
+ for(let j=0;j<3;j++)band(.15+j*.011,.006,.022,0xf3cb61)
+ band(.285,.042,.024,iron)
+ plate([[-.132,.05],[-.129,-.073],[-.063,-.035],[.022,-.028],[.061,-.011],[.061,.019],[.024,.036],[-.07,.038]],.031,red,.24)
+ plate([[-.132,.05],[-.149,.053],[-.155,.018],[-.155,-.033],[-.148,-.084],[-.129,-.073]],.024,0xe2e6eb,.5)
+ plate([[.055,-.012],[.12,.015],[.121,.022],[.055,.021]],.022,0x747d86,.42)
+ for(const y of [.315,.345])mesh(new T.CylinderGeometry(.006,.006,.041,12),0xa3a29d,0,y,0,.45).rotation.x=Math.PI/2
+ const grip=mesh(new T.SphereGeometry(1,20,14),0x242126,.012,.048,.014)
+ grip.scale.set(.054,.073,.048)
+ for(let i=0;i<4;i++)mesh(new T.SphereGeometry(1,16,10),0x383434,-.009,.101-.027*i,.029).scale.set(.037,.015,.023)
+ const ui=document.createElement('div')
+ ui.innerHTML=`<style>
+ #aim{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;width:5px;height:5px;border-radius:50%;background:white;box-shadow:0 0 0 1px #0009,0 0 6px #000}
+ #aim:after{content:'';position:absolute;inset:-7px;border:1px solid #fff9;border-radius:50%}
+ #aim.ready{background:#ffc783}#aim.ready:after{border-color:#ffc783}
+ #aim output{position:absolute;top:-12px;left:26px;font:15px Bebas;letter-spacing:.1em;white-space:nowrap;background:#110f10bf;padding:4px 9px;border-radius:3px}
+ #aim output:empty{display:none}
+ #floor #strike{display:none;position:absolute;right:7%;bottom:10%;border-radius:50%;width:82px;height:82px;padding:0;border:1px solid #efaf8c99;background:#421712ba}
+ @media(pointer:coarse){#floor #strike{display:block}}
+ </style><div id="aim"><output></output></div><button id="strike">Golpear</button>`
+ hud.append(ui)
+ const aim=ui.querySelector('#aim'),label=ui.querySelector('output'),button=ui.querySelector('button')
+ const ray=new T.Raycaster(),center=new T.Vector2()
+ let elapsed=1,target=null,enabled=false,message='',hold=0,pending=null,last=null
+ button.onpointerdown=e=>{e.preventDefault();strike()}
+ function reset(){elapsed=1;hold=0;pending=target=last=null;enabled=false;label.textContent=''}
+ function strike(){
+  if(!enabled||elapsed<.78)return
+  elapsed=0;pending=target;fx('swing',1)
+ }
+ function tick(dt,eye,enemies,player,door,blocked,night,torch,walk){
+  enabled=!blocked;ui.hidden=blocked
+  if(blocked){reset();return false}
+  const before=elapsed;elapsed+=dt;hold-=dt
+  eye.updateMatrixWorld(true)
+  ray.setFromCamera(center,eye);ray.far=weapon.reach
+  target=null
+  for(const enemy of enemies){
+   if(enemy.health.dead||!enemy.root.visible)continue
+   const h=enemy.aim(ray,player,door)
+   if(h&&(!target||h.distance<target.distance))target={...h,enemy}
+  }
+  if(before<.19&&elapsed>=.19){
+   // Recheck reach and cover at contact. Do not redirect a miss to a different limb.
+   if(pending){
+    const {enemy,region}=pending
+    const fresh=enemy.aim(ray,player,door)
+    if(fresh&&fresh.region===region){
+     const result=enemy.hit(fresh,weapon,player)
+     message=result==='fatal'?'Abatido':result==='cut'&&region.weapon?'Desarmado':region.label
+     fx('hit',0);hold=.56
+    }
+   }
+   pending=null
+  }
+  const text=hold>0?message:target?.region.label||''
+  if(label.textContent!==text)label.textContent=text
+  aim.classList.toggle('ready',!!target)
+  const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
+  const wind=smooth(elapsed/.105),chop=smooth((elapsed-.105)/.155),back=smooth((elapsed-.30)/.45)
+  const pull=wind-chop,follow=chop-back
+  const aspect=camera.aspect=screen.clientWidth/screen.clientHeight
+  camera.updateProjectionMatrix()
+  const width=Math.min(1,aspect/.97)
+  axe.scale.setScalar(Math.max(.47,width))
+  axe.position.set(.321*aspect+.055*pull-.43*aspect*follow,-.45* Math.max(.47,width)+.042*pull-.04*follow+.007*Math.sin(walk),-.66)
+  axe.rotation.set(-.32-.22*pull-.31*follow,-.61,.19-.62*pull+1.12*follow,'ZYX')
+  ambient.intensity=night?.37:1.7;sun.intensity=night?(torch?1.15:.32):2.2
+  const dirty=elapsed<.85||before<.85||enabled!==last
+  last=enabled;return dirty
+ }
+ function draw(renderer){
+  if(!enabled)return
+  const clear=renderer.autoClear;renderer.autoClear=false
+  renderer.clearDepth();renderer.render(layer,camera);renderer.autoClear=clear
+ }
+ return {tick,draw,strike,reset}
+}
