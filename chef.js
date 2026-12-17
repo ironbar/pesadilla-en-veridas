@@ -215,8 +215,13 @@ function pose(t,phase,move,run,attack,range,look){
   const stride=side*.29*cos(phase)*move
   o.rotation.x=arm?stride-.12-(side<0?2.45*lift-1.59*strike-.86*rest:0):-stride
   if(arm&&side<0)o.children[1].rotation.x=.48*lift+.72*strike-1.2*rest
-  if(!arm)o.position.y=908+34*move*max(0,side*sin(phase))
+  if(!arm)o.position.y=34*move*max(0,side*sin(phase))
  }
 }
-return {root,pose,anatomy,kitchen:true}
+function rest(u){
+ for(const {o,arm,side} of limbs){
+  o.rotation.x+=(arm?(side<0?.34:.26):.082)*u
+ }
+}
+return {root,pose,anatomy,kitchen:true,rest}
 }

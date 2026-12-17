@@ -28,10 +28,36 @@ window.makeDamage=function(T,world,actor){
   if(h)return {...h,region:regions.get(h.object)}
  }
  // A frozen copy keeps the current pose, including bent joints.
+ function lowest(group){
+  group.updateWorldMatrix(true,true)
+  let bottom=Infinity
+  group.traverseVisible(m=>{
+   if(!m.isMesh)return
+   const geo=m.geometry,pos=geo.attributes.position,idx=geo.index
+   const {start,count}=geo.drawRange,limit=Math.min(start+count,idx?idx.count:pos.count)
+   const e=m.matrixWorld.elements
+   // A cut mesh retains unused vertices outside its draw range.
+   for(let i=start;i<limit;i++){
+    const j=idx?idx.getX(i):i
+    bottom=Math.min(bottom,e[1]*pos.getX(j)+e[5]*pos.getY(j)+e[9]*pos.getZ(j)+e[13])
+   }
+  })
+  return bottom
+ }
  function release(obj,center,floor,side,weapon=false){
   const group=new T.Group();group.position.copy(center);world.add(group)
   group.attach(obj)
-  parts.push({group,floor,side,weapon,t:0})
+  // Orient the detached piece horizontally before measuring its resting height.
+  const end=new T.Quaternion().setFromEuler(new T.Euler(0,side*.49,side*Math.PI/2))
+  if(weapon){
+   // Both the cue and the cleaver lie flat with their local X axis upright.
+   end.setFromEuler(new T.Euler(0,Math.atan2(root.matrixWorld.elements[8],root.matrixWorld.elements[10])-1.52,Math.PI/2,"YXZ")).multiply(obj.quaternion.clone().invert())
+  }
+  group.quaternion.copy(end)
+  const bottom=lowest(group)
+  group.quaternion.identity()
+  const rest=floor+.022+center.y-bottom
+  parts.push({group,side,weapon,end,rest,t:0,origin:center.clone()})
  }
  function section(mesh,row,columns){
   const P=mesh.geometry.attributes.position
@@ -162,16 +188,18 @@ window.makeDamage=function(T,world,actor){
   state.stun=Math.max(0,state.stun-dt)
   for(const cut of cuts.values())cut.sync()
   for(const m of marks)m.update()
-  for(let i=parts.length-1;i>=0;i--){
-   const p=parts[i],g=p.group,t=p.t+=dt
-   if(t<.8){
-    g.position.x+=p.side*dt*.42;g.position.z-=dt*.21
-    g.position.y=Math.max(p.floor+(p.weapon?.025:.11),g.position.y+dt*(.7-9.8*t))
-    g.rotation.z=p.weapon?Math.min(t*3,Math.PI/2):p.side*t*3
-    g.rotation.x=p.weapon?0:t*1.8
-   }
-   if(t>1.25)g.scale.setScalar(Math.max(.001,1-(t-1.25)*2))
-   if(t>1.76)disposePart(parts.splice(i,1)[0])
+  for(const p of parts){
+   if(p.settled)continue
+   const g=p.group,t=p.t+=dt
+   const y=p.origin.y+.7*t-4.9*t*t
+   const u=Math.min(1,t/.39)
+   g.quaternion.identity().slerp(p.end,u*u*(3-2*u))
+   const yaw=root.rotation.y
+   const lateral=p.side*t*(p.weapon?1.14:.68)
+   const forward=-t*.34
+   g.position.set(p.origin.x+lateral*Math.cos(yaw)+forward*Math.sin(yaw),Math.max(p.rest,y),
+    p.origin.z+forward*Math.cos(yaw)-lateral*Math.sin(yaw))
+   p.settled=u===1&&y<=p.rest
   }
  }
  function reset(){
@@ -182,7 +210,7 @@ window.makeDamage=function(T,world,actor){
   for(const a of anatomy)if(a.weapon)a.weapon.visible=true
   Object.assign(state,{dead:false,disarmed:false,stun:0,limp:false})
  }
- return {state,pick,apply,tick,reset}
+ return {state,pick,apply,tick,reset,lowest}
 }
 
 // Separate first-person pass: the tool cannot clip into furniture.

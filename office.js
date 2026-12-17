@@ -170,8 +170,8 @@ function core(){
  if(level===0)basementDoor();
  solid(18,10.54,3.04,2.92,H,charcoal);
  if(level!==0)block(level===1?15.26:20.74,10.54,2.5,2.92);
- if(level>-1)box(20.75,-.08,11.86,2.46,.16,.34,grey);
- if(level<1)box(15.26,-.08,11.86,2.46,.16,.34,grey);
+ if(level>-1)box(20.75,-.08,11.9,2.46,.16,.2,grey);
+ if(level<1)box(15.26,-.08,11.9,2.46,.16,.2,grey);
  // Lift opens towards the staircase, on the west face of the shaft.
  landingLift();
  textPanel(floorCode(level),18,1.75,12.09,1.3,1.1,0,'transparent');
@@ -180,12 +180,13 @@ function core(){
   textPanel('das·nano',20.76,1.98,15.41,2.06,1.04,0,'transparent');
  }else textPanel('ASCENSOR   ←',20.78,1.63,15.38,1.46,.32);
  if(level===1)return;
- box(18,1.61,8.22,7.9,.18,1.56,grey);
+ box(18,1.61,8.25,7.9,.18,1.5,grey);
  for(let j=0;j<10;j++){
   const h=(j+1)*.17,t=11.66-j*.28;
   for(const [cx,cy,cz,dir] of [[15.26,h,t,1],[20.74,1.7+h,20.8-t,-1]]){
-   box(cx,cy-.11,cz,2.42,.22,.281,charcoal);
-   box(cx,cy-.014,cz,2.43,.028,.281,grey);
+   // The riser ends at the underside of the tread.
+   box(cx,cy-.124,cz,2.42,.192,.28,charcoal);
+   box(cx,cy-.014,cz,2.43,.028,.28,grey);
    box(cx,cy-.046,cz+dir*.143,2.38,.033,.012,0xfff8e8,5);
    if(j%2===0)for(const side of [-1,1])cylinder(cx+side*1.08,cy+.45,cz,.024,.9,steel,10);
   }
@@ -1259,9 +1260,7 @@ function spawn(){
   const im=new Image();im.src=url;await im.decode();return im
  }))).then(images=>{chef=makeHunt(T,world,floors,rise,makeChef(images),struck,fx)}).catch(e=>{chefLoad=null;console.error(e)})
  if(hunter){hunter.reset();return}
- if(!loading)loading=fetch('gonzalo-maps.json').then(r=>r.json()).then(data=>Promise.all(data.map(async url=>{
-   const im=new Image();im.src=url;await im.decode();return im
- }))).then(images=>{
+ if(!loading)loading=gonzaloImages().then(images=>{
    hunter=makeHunt(T,world,floors,rise,makeGonzalo(images),struck,fx)
  }).catch(err=>{
    console.error(err);loading=null;hint.textContent='No se pudo cargar a Gonzalo. Vuelve al menú y reintenta.';hint.style.opacity=1

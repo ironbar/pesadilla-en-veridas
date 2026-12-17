@@ -80,7 +80,7 @@ document.onvisibilitychange=()=>{
 };
 enable();
 // Draw the discharge in scene coordinates, keeping it above the roof.
-let w,h,drops,next=1500,strike=-5000,bolt,last=0,haunt=19000;
+let w,h,drops,next=1500,strike=-5000,bolt,last=0,haunt=8000;
 function resize(){
   w=canvas.width=innerWidth; h=canvas.height=innerHeight;
   drops=Array.from({length:Math.min(1700,w*h/780)},()=>({x:random()*w,y:random()*h,z:.25+random()*.75}));
@@ -102,6 +102,45 @@ function flash(t){
   strike=t;next=t+8500+random()*9500;
   thunder();
 }
+// Share decoded textures with the game. Only render the visitor during his crossing.
+let portraitMaps,visitor,preparing=false,crossing=-Infinity
+function gonzaloImages(){
+ return portraitMaps??=fetch('gonzalo-maps.json').then(r=>r.json()).then(data=>Promise.all(data.map(async url=>{
+  const im=new Image();im.src=url;await im.decode();return im
+ }))).catch(e=>{portraitMaps=null;throw e})
+}
+async function prepareVisitor(){
+ preparing=true
+ try{
+  const T=THREE,images=await gonzaloImages()
+  if(window.office?.active||reduce.checked)return
+  const actor=makeGonzalo(images),room=new T.Scene()
+  const camera=new T.OrthographicCamera(-.995,.995,.55,-.55,.1,10)
+  camera.position.set(0,1.35,4)
+  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'})
+  renderer.setSize(342,189,false)
+  scene.querySelector('i').append(renderer.domElement)
+  room.add(actor.root,new T.HemisphereLight(0x9fc5db,0x384548,.55))
+  for(const [color,i,x,y,z] of [[0xffffd9,4,-2,4,-3],[0xbcd9de,.85,3,2,1]]){
+   const lamp=new T.DirectionalLight(color,i)
+   lamp.position.set(x,y,z);room.add(lamp)
+  }
+  renderer.render(room,camera) // Warm up shaders before the timed appearance.
+  let previous=-1
+  visitor=t=>{
+   if(t>=4){if(previous!==-1)renderer.clear();previous=-1;return}
+   const frame=Math.floor(t*24)
+   if(frame===previous)return
+   previous=frame
+   const glance=Math.exp(-((t-2)**2)/.32)
+   actor.root.position.x=-1.42+.71*t
+   actor.root.rotation.y=1.48-.37*glance
+   actor.pose(t,5.2*t,.78,0,0,6,-.9*glance)
+   renderer.render(room,camera)
+  }
+ }catch(e){console.warn(e);haunt=performance.now()+30000}
+ finally{preparing=false}
+}
 function frame(t){
   if(window.office?.active){requestAnimationFrame(frame);return}
   requestAnimationFrame(frame);
@@ -109,11 +148,13 @@ function frame(t){
   const dt=Math.min(45,t-last);last=t;
   ctx.clearRect(0,0,w,h);
   if(t>next)flash(t);
-  if(t>haunt && intro.hidden && !reduce.checked){
-    scene.classList.add('haunt');
+  if(t>haunt-2200&&!visitor&&!preparing&&intro.hidden&&!reduce.checked)prepareVisitor()
+  if(t>haunt && visitor && intro.hidden && !reduce.checked){
+    crossing=t;scene.classList.add('haunt');
     setTimeout(()=>scene.classList.remove('haunt'),7200);
     haunt=t+34000+random()*28000;
   }
+  if(scene.classList.contains('haunt'))visitor((t-crossing)/1000)
   const age=t-strike;
   if(age<1300 && light.checked){
     const k=Math.exp(-age/330);

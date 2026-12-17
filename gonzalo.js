@@ -287,5 +287,16 @@ for(const [i,s] of sides.entries()){
  anatomy.push({node:s.legGroup,type:'leg',label:i?'Pierna izquierda':'Pierna derecha'})
 }
 for(const o of hips.children)if(o.isMesh)anatomy.push({node:o,type:'torso',label:'Torso'})
-return {root,pose,anatomy}
+function rest(u,bend){
+ hips.position.y-=105*bend
+ spine.rotation.x+=.18*bend
+ for(const [i,s] of sides.entries()){
+  const knee=(i?.16:.77)*u+.89*bend
+  s.leg(-knee*.47+(i?.01:.08)*u,knee)
+  s.foot.rotation.x=-.52*knee
+  s.arm(.22*u,(i?-.03:.66)*u)
+  s.hand.rotation.x=i?0:-.48*u
+ }
+}
+return {root,pose,anatomy,rest}
 }

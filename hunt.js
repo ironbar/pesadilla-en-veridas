@@ -74,7 +74,50 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound){
  const {root,pose}=actor
  world.add(root)
  const damage=makeDamage(T,world,actor),health=damage.state
- let fall=0
+ // Rotate around local shoulders and hips, independent of the facing direction.
+ const spread=[]
+ for(const r of actor.anatomy){
+  if(r.type!=='arm'&&r.type!=='leg')continue
+  const arm=r.type==='arm',side=r.side|| (r.node.name.endsWith('derecha')?-1:1)
+  const joint=chef?r.node:r.node.parent
+  const pivot=new T.Group()
+  pivot.position.copy(joint.position)
+  pivot.position.x+=side*(arm?(chef?182:165):99)
+  joint.parent.add(pivot)
+  joint.position.sub(pivot.position)
+  pivot.add(joint)
+  spread.push({pivot,angle:side*(arm?(side>0?.86:.54):(side>0?.12:.27))})
+ }
+ let fall=0,turn=0
+ function collapse(dt){
+  if(fall>=1)return
+  if(!fall){
+   // Prefer falling backwards, but turn into the aisle when furniture blocks it.
+   turn=0
+   for(const offset of [0,.52,-.52,1,-1,1.55,-1.55,2.2,-2.2,Math.PI]){
+    const a=angle+offset
+    if(line(p,{x:p.x-1.31*Math.sin(a),z:p.z-1.31*Math.cos(a),l:p.l},.23)){
+     turn=offset;break
+    }
+   }
+  }
+  fall=Math.min(1,fall+dt/1.06)
+  const ease=v=>{v=Math.min(1,Math.max(0,v));return v*v*(3-2*v)}
+  const reach=ease(fall/.74),land=ease((fall-.12)/.69)
+  const bounce=.064*Math.sin(Math.PI*ease((fall-.81)/.19))
+  const yaw=angle+turn*reach,tilt=-Math.PI*.5*land+bounce
+  pose(time,phase,Math.min(1,speed/1.24)*(1-reach),0,0,2,0)
+  actor.rest?.(reach,Math.sin(Math.PI*reach))
+  for(const s of spread)s.pivot.rotation.z=s.angle*ease(fall/.91)
+  root.rotation.set(tilt,yaw,0,'YXZ')
+  const dx=Math.sin(yaw),dz=Math.cos(yaw)
+  root.position.set(p.x+.24*land*dx,height(p)+.13*land,p.z+.24*land*dz)
+  damage.tick(0)
+  if(fall===1)root.position.y+=height(p)+.021-damage.lowest(root)
+  shadow.rotation.order='YXZ';shadow.rotation.y=yaw
+  shadow.scale.set(1+.23*land,1+1.7*land,1)
+  shadow.position.set(p.x-.52*land*dx,height(p)+.023,p.z-.52*land*dz)
+ }
  const fill=new T.HemisphereLight(0xe0ebff,0xb3a59c),key=new T.DirectionalLight(0xffe8ce),rim=new T.DirectionalLight(0xa5ceff)
  key.position.set(-3,5,2);rim.position.set(2,4,-4);if(!chef)world.add(fill,key,rim)
  const canvas=document.createElement('canvas');canvas.width=canvas.height=64
@@ -86,7 +129,9 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound){
  const p={x:0,z:0,l:0}
  let time,phase,angle,goal,route,index,seen,refresh,attack,cool,speed,run
  function reset(){
-  damage.reset();fall=0;root.rotation.set(0,0,0)
+  damage.reset();fall=0;root.rotation.set(0,0,0,'YXZ')
+  shadow.scale.setScalar(1);shadow.rotation.y=0
+  for(const s of spread)s.pivot.rotation.z=0
   Object.assign(p,chef?{x:21.7,z:19.5,l:-1}:{x:11.7,z:14.5,l:0})
   time=phase=index=refresh=attack=cool=speed=run=0
   angle=Math.PI/2;seen=null;goal=null;route=[]
@@ -98,10 +143,10 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound){
   time+=dt;refresh-=dt;cool-=dt
   damage.tick(dt)
   if(health.dead){
-   fall=Math.min(1,fall+dt*1.02)
-   root.rotation.x=-Math.PI/2*fall*fall*(3-2*fall)
-   root.position.y=height(p)+.145*fall
-   root.visible=player.l===p.l;shadow.visible=root.visible
+   root.visible=true
+   collapse(dt)
+   root.visible=p.l===player.l||stairs(p)&&Math.abs(height(player)-height(p))<2.4
+   shadow.visible=root.visible
    return
   }
   const range=dist(p,player),aim=Math.atan2(player.x-p.x,player.z-p.z)
