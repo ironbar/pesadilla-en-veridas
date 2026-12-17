@@ -1375,8 +1375,13 @@ function makeOutside(){
  const rect=(...args)=>put('box',...args),lit=(...args)=>put('lit',...args);
  const asphalt=0x52585b,pavement=0xb3ae9f,ink=0x252c32,paint=0xeeeadd;
  // Pavements, loading yard, perpendicular parking and the divided road.
- rect(16,-.38,26,200,.24,182,0x767963);
- rect(17,-.245,14,148,.14,67,asphalt);
+ // Leave the building footprint clear, including the basement stairwell.
+ function ground(l,r,t,b,y,h,color){
+  for(const [x0,x1,z0,z1] of [[l,r,t,0],[l,r,22.5,b],[l,0,0,22.5],[35,r,0,22.5]])
+   rect((x0+x1)/2,y,(z0+z1)/2,x1-x0,h,z1-z0,color);
+ }
+ ground(-84,116,-65,117,-.38,.24,0x767963);
+ ground(-57,91,-19.5,47.5,-.245,.14,asphalt);
  rect(17,-.182,35,145,.1,10,0x43494c);
  rect(47,-.18,13,8,.094,72,asphalt);
  rect(16,-.114,24.64,43,.19,4.29,pavement);

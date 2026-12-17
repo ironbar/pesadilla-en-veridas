@@ -18,7 +18,7 @@ function grid(p,m,n,h,fn,closed=true){
  for(let j=0;j<=h;j++)for(let i=0;i<=n;i++){let u=i/n,v=j/h,[x,y,z]=fn(u,v);pts.push(x,y,z);uv.push(u,v);let a=j*(n+1)+i,b=a+n+1;if(i<n&&j<h)idx.push(a,a+1,b,b,a+1,b+1)}
  for(let [key,data,k] of [['position',pts,3],['uv',uv,2]])geo.setAttribute(key,new T.Float32BufferAttribute(data,k));geo.setIndex(idx);geo.computeVertexNormals()
  if(closed){let N=geo.attributes.normal;for(let i=0;i<=h*(n+1);i+=n+1){let v=V().fromBufferAttribute(N,i).add(V().fromBufferAttribute(N,i+n)).normalize();for(let k of [i,i+n])N.setXYZ(k,...v.toArray())}}
- return mesh(p,geo,m)
+ const surface=mesh(p,geo,m);surface.userData.rings={columns:n,rows:h};return surface
 }
 function sample(rows,t){let i=min(rows.length-2,Math.floor(t)),f=t-i;return rows[i].map((a,k)=>{let b=rows[i+1][k]??0,l=rows[max(i-1,0)][k]??0,r=rows[min(i+2,rows.length-1)][k]??0;return mix(a,b,f*f*(3-2*f))+.5*f*(1-f)*((1-f)*(b-l)-f*(r-a))})}
 function suit(p,m,rows,wr=0,n=52){
@@ -204,7 +204,7 @@ for(const o of root.children){
   edge.position.set(0,-111,230)
   weapon.traverse(m=>m.userData.decoration=true)
  }
- anatomy.push({node:o,surface:o.children[0],distal:hand,endpoint:0,side,weapon,type:'arm',label:o.name})
+ anatomy.push({node:o,surface:o.children[0],distal:hand,endpoint:0,side,weapon,type:'arm',label:side<0?'Brazo derecho':'Brazo izquierdo'})
 }
 function pose(t,phase,move,run,attack,range,look){
  const ease=x=>.5-.5*cos(pi*cl(x))
