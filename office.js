@@ -173,16 +173,7 @@ function core(){
  if(level>-1)box(20.75,-.08,11.86,2.46,.16,.34,grey);
  if(level<1)box(15.26,-.08,11.86,2.46,.16,.34,grey);
  // Lift opens towards the staircase, on the west face of the shaft.
- solid(20.77,14.32,2.28,1.96,H,charcoal);
- box(19.59,1.19,14.32,.09,2.38,1.86,black);
- for(const side of [-1,1]){
-  box(19.53,1.12,14.32+side*.399,.047,2.24,.784,0x979da0,10);
-  box(19.5,1.17,14.32+side*.877,.15,2.34,.136,steel,10);
- }
- box(19.5,2.315,14.32,.15,.15,1.89,steel,10);
- textPanel(floorCode(level),19.61,2.58,14.32,.47,.23,-Math.PI/2,'#101517','#b4eeff');
- box(19.45,1.19,15.19,.055,.29,.13,black);
- box(19.41,1.19,15.19,.025,.069,.064,0xb6eaff,5);
+ landingLift();
  textPanel(floorCode(level),18,1.75,12.09,1.3,1.1,0,'transparent');
  if(level===0){
   for(let j=0;j<23;j++)box(19.67+j*.098,1.55,15.34,.073,H,.095,white);
@@ -575,29 +566,276 @@ function walk(dx,dz){
  // Only crossing the centre of the landing changes floors.
  if(onStairs()&&z<9.1&&(old<18)!==(x<18))setLevel(level+(x>old?1:-1));
 }
+// A single car serves three independent landing doors. Heights are in metres.
 const lift=document.createElement('div');
-lift.style.cssText='position:absolute;left:50%;bottom:21%;transform:translateX(-50%);white-space:nowrap;background:#080e14b0;padding:6px;border:1px solid #ffffff52';
+lift.id='lift';
+lift.innerHTML=`<style>
+#lift{position:absolute;bottom:3%;left:50%;transform:translateX(-50%);text-align:center;max-width:96vw;white-space:nowrap;background:#0b1219ed;border:1px solid #93adba6b;padding:6px;box-shadow:0 4px 22px #0006;border-radius:5px}
+#lift output{display:block;font:17px Bebas;letter-spacing:.09em;color:#bce5f3;padding:4px 7px}
+#lift button{font-size:18px;min-height:44px;padding:8px 12px}
+#lift button:disabled{color:#8fbfd0;background:#162632}
+@media(max-width:700px){#lift button{font-size:16px;padding:6px}}
+@media(pointer:coarse){#lift{bottom:auto;top:calc(3% + 54px)}}
+#floor:has(#lift:not([hidden])) footer{visibility:hidden}
+#floor:has(#lift:not([hidden])) canvas:active{cursor:crosshair}
+</style><output aria-live="polite"></output><div><button>E · Llamar</button><button>B · Sótano</button><button>0 · Baja</button><button>1 · Primera</button><button>E · Abrir</button></div>`;
 lift.hidden=true;root.append(lift);
-let riding=false,transit;
-function nearLift(){return x>17.25&&x<19.64&&z>13.03&&z<15.54}
-function ride(i){
- if(!nearLift()||riding||!game.active||!floors[i]||level===i)return;
- riding=true;clear();root.style.transition='opacity .26s';root.style.opacity=0;
- transit=setTimeout(()=>{
-  setLevel(i);x=18.76;z=14.26;yaw=Math.PI/2;pitch=0;
-  root.style.opacity=1;riding=false;lastView='';
- },290);
+const [callButton,...controls]=lift.querySelectorAll('button'),readout=lift.querySelector('output');
+const stops=[-1,0,1],landing={},buttons=[],displays=[],targets=[];
+const car=new T.Group();
+let state,doorGap,carY,destination,origin,elapsed,duration,hold,passenger,carDoors,hum;
+function resetLift(){
+ state='idle';doorGap=carY=destination=origin=elapsed=hold=0;passenger=false;
+ car.position.y=0;lift.hidden=true;updateCar();
 }
-for(const i of [-1,0,1]){
- const b=document.createElement('button');
- b.textContent=['B · Sótano','0 · Baja','1 · Primera'][i+1];
- b.onclick=()=>ride(i);lift.append(b);
+function nearLift(){return x>17.61&&x<19.58&&z>13.26&&z<15.4}
+function inCar(){return x>=19.94&&x<21.88&&z>13.39&&z<15.25}
+function inThreshold(){return x>19.24&&x<19.94&&z>13.43&&z<15.21}
+function docked(){return state!=='moving'&&Math.abs(carY-level*rise)<.001}
+function clearPassage(){return docked()&&doorGap>.83}
+function obstructs(u,v){
+ if(u<=19.24||u>=19.94||Math.abs(v-14.32)>.9)return false;
+ return !clearPassage()||Math.abs(v-14.32)>.793*doorGap-.237;
+}
+function elevatorSound(hz,toneLength,volume,delay=0){
+ if(!audio||!master||audio.state!=='running'||(!nearLift()&&!inCar()&&!inThreshold()))return;
+ const t=audio.currentTime+delay,o=audio.createOscillator(),gain=audio.createGain();
+ o.frequency.value=hz;gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(volume,t+.035);
+ gain.gain.exponentialRampToValueAtTime(.0001,t+toneLength);
+ o.connect(gain).connect(master);o.start(t);o.stop(t+toneLength);
+}
+function ding(){
+ elevatorSound(782,1.1,.124);elevatorSound(622,1.25,.107,.18);
+}
+function motor(on){
+ if(!on){
+  if(hum){hum.gain.gain.setTargetAtTime(0,audio.currentTime,.08);hum.osc.stop(audio.currentTime+.42);hum=null}
+  return;
+ }
+ if(!audio||!master||hum)return;
+ const osc=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime;
+ osc.type='triangle';osc.frequency.setValueAtTime(45,t);osc.frequency.linearRampToValueAtTime(86,t+.65);
+ gain.gain.value=0;gain.gain.setTargetAtTime(passenger ? .105 : .042,t,.24);
+ osc.connect(gain).connect(master);osc.start();hum={osc,gain};
+}
+function glide(){
+ if(!audio||!master||!noise||audio.state!=='running'||(!nearLift()&&!inCar()&&!inThreshold()))return;
+ const t=audio.currentTime,source=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain();
+ source.buffer=noise;filter.type='bandpass';filter.frequency.setValueAtTime(380,t);
+ filter.frequency.linearRampToValueAtTime(920,t+.76);filter.Q.value=1.6;
+ gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(.14,t+.14);
+ gain.gain.linearRampToValueAtTime(.085,t+.89);gain.gain.linearRampToValueAtTime(0,t+1.11);
+ source.connect(filter).connect(gain).connect(master);source.start(t);source.stop(t+1.14);
+}
+function openLift(){
+ if(state!=='opening')glide();
+ destination=Math.round(carY/rise);state='opening';hold=0;
+}
+function depart(){
+ origin=carY;elapsed=0;duration=1.45+1.98*Math.abs(destination-origin/rise);
+ state='moving';passenger=inCar();motor(true);
+}
+function callLift(){
+ if(!game.active||state==='moving'||(!nearLift()&&!inCar()))return;
+ elevatorSound(1060,.16,.068);
+ if(docked()){
+  if(state==='open')hold=5;
+  else openLift();
+ }else{
+  destination=level;
+  if(doorGap>0)state='closing';else depart();
+ }
+}
+function selectStop(i){
+ if(!game.active||!inCar()||!docked()||!stops.includes(i)||state==='closing')return;
+ if(i===level){callLift();return}
+ elevatorSound(1090,.22,.069);
+ destination=i;hold=.45;state='closing';
+}
+callButton.onclick=controls[3].onclick=callLift;
+stops.forEach((n,j)=>controls[j].onclick=()=>selectStop(n));
+function advanceLift(dt){
+ switch(state){
+  case 'opening':
+   doorGap=Math.min(1,doorGap+dt/1.14);
+   if(doorGap===1){state='open';hold=5}
+   break;
+  case 'open':
+   if(inThreshold())hold=4;
+   else if((hold-=dt)<=0)state='closing';
+   break;
+  case 'closing':
+   if(inThreshold()){openLift();break}
+   if((hold-=dt)>0)break;
+   if(doorGap===1)glide();
+   doorGap=Math.max(0,doorGap-dt/1.32);
+   if(!doorGap){
+    if(destination*rise===carY)state='idle';
+    else depart();
+   }
+   break;
+  case 'moving':{
+   elapsed+=dt;
+   const t=Math.min(1,elapsed/duration);
+   carY=origin+(destination*rise-origin)*t*t*(3-2*t);
+   if(t===1){
+    carY=destination*rise;motor(false);
+    if(passenger){setLevel(destination);clear()}
+    passenger=false;ding();openLift();
+   }
+  }
+ }
+ updateCar();
+}
+function liftPart(parent,x,y,z,w,h,d,color){
+ const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color}));
+ m.position.set(x,y,z);parent.add(m);return m;
+}
+function face(parent,x,y,z,w,h,draw){
+ const cn=document.createElement('canvas');cn.width=384;cn.height=Math.round(384*h/w);
+ const map=new T.CanvasTexture(cn);map.colorSpace=T.SRGBColorSpace;
+ const plane=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}));
+ plane.rotation.y=-Math.PI/2;plane.position.set(x,y,z);parent.add(plane);
+ const paint=fn=>{fn(cn.getContext('2d'),cn.width,cn.height);map.needsUpdate=true};
+ if(draw)paint(draw);return {plane,paint};
+}
+function display(parent,x,y,z){
+ const item=face(parent,x,y,z,.493,.195);displays.push(item);
+}
+function makeDoors(parent,px){
+ const doors=[];
+ for(const s of [-1,1]){
+  // Panels travel behind the jambs. Clip the hidden part inside the pocket.
+  const m=new T.Mesh(new T.BoxGeometry(.046,2.24,.793),new T.ShaderMaterial({
+   uniforms:{dim:uniforms.dim},
+   vertexShader:`varying vec3 p;varying vec2 tc;
+   void main(){tc=uv;p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+   fragmentShader:`varying vec3 p;varying vec2 tc;uniform float dim;
+   void main(){
+    if(abs(p.z-14.32)>.801)discard;
+    float u=p.z+.22*normalize(cameraPosition-p).z;
+    float g=fract(sin(dot(floor(tc*vec2(4.,1170.)),vec2(13.3,9.7)))*3912.);
+    float a=.51+.17*sin(8.*u)+.08*cos(15.*u)+.07*g;
+    a*=.65+.35*smoothstep(0.,.3,tc.y);
+    gl_FragColor=vec4(vec3(.94,.98,1.)*a*(1.-dim*.53),1.);
+   }`}));
+  m.position.set(px,1.132,14.32+s*.4);parent.add(m);doors.push(m);
+ }
+ return doors;
+}
+function landingLift(){
+ // U-shaped collision shell leaves a real doorway at the west end.
+ solid(21.88,14.32,.10,1.96,H,charcoal);
+ for(const s of [-1,1]){
+  solid(20.73,14.32+s*.935,2.24,.09,H,charcoal);
+  solid(19.56,14.32+s*.878,.17,.16,2.35,steel,10);
+ }
+ box(19.56,2.675,14.32,.17,.85,1.94,charcoal);
+ box(19.5,2.315,14.32,.15,.15,1.89,steel,10);
+ box(19.59,.011,14.32,.31,.022,1.62,steel,10);
+ const panel=liftPart(building,19.44,1.21,15.19,.068,.326,.153,0x19232c);
+ const button=liftPart(building,19.39,1.21,15.19,.045,.095,.095,0xdeecf4);
+ targets.push({mesh:panel,fn:callLift},{mesh:button,fn:callLift});
+ display(building,19.469,2.578,14.32);
+ landing[level]={doors:makeDoors(building,19.53),button};
+}
+function buildCar(){
+ world.add(car);
+ carDoors=makeDoors(car,19.62);
+ const part=(...a)=>liftPart(car,...a);
+ part(20.717,-.01,14.32,2.20,.062,1.78,0x878c8f);
+ for(let i=0;i<4;i++)for(let j=0;j<3;j++)
+  part(19.926+i*.519,.022,13.747+j*.573,.515,.006,.57,(i+j)%2?0x707578:0x71767b);
+ for(let j=0;j<3;j++)part(19.69+j*.045,.026,14.32,.021,.008,1.58,0x9a9ea1);
+ part(20.717,2.396,14.32,2.22,.10,1.82,0x464e54);
+ for(const side of [-1,1]){
+  const z=14.32+side*.879;
+  part(20.73,1.18,z,2.19,2.37,.042,0x303a40);
+  for(let j=0;j<4;j++){
+   part(19.94+j*.523,1.22,z-side*.032,.512,2.18,.026,j%2?0xb1b7b8:0xabb1b2);
+  }
+  part(20.72,.947,z-side*.099,1.86,.046,.051,0x394448);
+  part(20.72,.968,z-side*.108,1.86,.012,.052,0xe3e8e8);
+  for(const x of [19.91,21.55])part(x,.935,z-side*.066,.04,.056,.135,0x596368);
+  part(20.72,2.331,14.32+side*.54,1.92,.031,.14,0xfff7dd);
+  part(19.66,1.17,14.32+side*.843,.063,2.34,.092,0x30393c);
+ }
+ part(19.65,2.299,14.32,.066,.105,1.73,0x30393c);
+ part(21.795,1.17,14.32,.05,2.36,1.79,0x34393c);
+ face(car,21.761,1.18,14.32,1.741,2.31,(g,w,h)=>{
+  const gradient=g.createLinearGradient(0,0,w,0);
+  for(const [u,c] of [[0,'#596469'],[.19,'#a3acae'],[.43,'#737e82'],[.77,'#b2b7b6'],[1,'#566165']])gradient.addColorStop(u,c);
+  g.fillStyle=gradient;g.fillRect(0,0,w,h);
+  for(let y=0;y<h;y++){g.fillStyle='rgba(255,255,255,'+rnd()*.087+')';g.fillRect(0,y,w,1)}
+  g.fillStyle='#434a4c';for(const u of [.296,.704])g.fillRect(u*w,0,1,h);
+  g.fillRect(0,h-18,w,18);
+ });
+ part(21.74,1.399,14.32,.045,1.56,.644,0x232c31);
+ display(car,21.714,1.946,14.32);
+ for(const [j,i] of stops.entries()){
+  const y=1.095+j*.278;
+  const tile=face(car,21.707,y,14.32,.506,.218);
+  targets.push({mesh:tile.plane,fn:()=>selectStop(i)});
+  buttons.push(tile);
+ }
+ face(car,21.705,.776,14.32,.464,.105,(g,w,h)=>{
+  g.fillStyle='#232c31';g.fillRect(0,0,w,h);g.fillStyle='#c5cece';g.font='26px Arial';g.textAlign='center';g.fillText('8 PERSONAS   ·   630 kg',w/2,h*.61);
+ });
+}
+const ray=new T.Raycaster();
+function aimLift(e){
+ if(!nearLift()&&!inCar())return false;
+ const lock=document.pointerLockElement===screen;
+ ray.setFromCamera(new T.Vector2(lock?0:e.clientX/innerWidth*2-1,lock?0:1-e.clientY/innerHeight*2),eye);
+ for(const target of targets){
+  if(target.mesh.parent!==(inCar()?car:floors[level].building))continue;
+  if(ray.intersectObject(target.mesh,false).length){target.fn();return true}
+ }
+ return false;
+}
+function updateCar(){
+ car.position.y=carY;
+ const delta=.4+.803*doorGap*doorGap*(3-2*doorGap);
+ const slide=(pair,v)=>{pair[0].position.z=14.32-v;pair[1].position.z=14.32+v};
+ slide(carDoors,delta);
+ const travel=state==='moving',at=Math.round(carY/rise);
+ const arrow=travel?(destination*rise>origin?'↑':'↓'):'';
+ for(const i of stops){
+  slide(landing[i].doors,!travel&&at===i?delta:.4);
+  landing[i].button.material.color.set(i===destination&&state!=='idle'?0xffae45:0xcce5f6);
+ }
+ const code=floorCode(at)+' '+arrow;
+ for(const d of displays)if(d.code!==code){
+  d.code=code;d.paint((g,w,h)=>{
+   g.fillStyle='#0b141a';g.fillRect(0,0,w,h);g.fillStyle='#a4e2ff';g.font='bold 98px sans-serif';g.textAlign='center';g.fillText(code,w/2,h*.74);
+  });
+ }
+ buttons.forEach((tile,j)=>{
+  const active=(travel||state==='closing')&&destination===j-1;
+  if(tile.active===active)return;
+  tile.active=active;tile.paint((g,w,h)=>{
+   g.fillStyle=active?'#e9b36c':'#414e55';g.fillRect(0,0,w,h);g.fillStyle=active?'#151c21':'#eef3f3';
+   g.font='bold 72px Arial';g.fillText(['−1','0','1'][j],22,108);
+   g.font='bold 32px Arial';g.fillText(['SÓTANO','BAJA','PRIMERA'][j],142,96);
+  });
+ });
 }
 function showLift(){
- lift.hidden=!nearLift();
+ const inside=inCar(),near=nearLift();
+ lift.hidden=!inside&&!near&&!inThreshold();
  if(lift.hidden)return;
- for(let i=0;i<3;i++)lift.children[i].hidden=i===level+1;
+ const traveling=state==='moving';
+ const caption=traveling?(passenger?'Destino · '+floorCode(destination):'En camino · '+floorCode(Math.round(carY/rise))):
+  inThreshold()?'Paso libre · Despeja la puerta':state==='closing'?'Cerrando puertas':state==='opening'?'Abriendo puertas':
+  inside?'Elige planta':state==='open'?'Puertas abiertas':'Ascensor';
+ if(readout.textContent!==caption)readout.textContent=caption;
+ callButton.hidden=!near||traveling||state==='open'||state==='opening';
+ controls.forEach((btn,j)=>{
+  btn.hidden=!inside||traveling||(j===3&&state==='opening');
+  btn.disabled=j<3&&(j-1===level||state==='closing');
+ });
 }
+
 function reception(){
  core();
  solid(19.95,16.14,3.18,.69,1.04,white);
@@ -925,6 +1163,7 @@ let x,z,yaw,pitch,moving=0,joyX=0,joyY=0,drag,joyId,storm=0;
 const keys=new Set();
 function clear(){keys.clear();drag=null;joyId=null;joyX=joyY=0;stick.firstChild.style.transform=''}
 function free(u,v){
+ if(obstructs(u,v))return false;
  for(const [l,r,t,b] of walls){
   if(u>l-.235&&u<r+.235&&v>t-.235&&v<b+.235)return false;
  }
@@ -1000,29 +1239,32 @@ lamp.onclick=()=>{torch=!torch;label()};
 function tick(t){
  if(!game.active)return;
  requestAnimationFrame(tick);
- const dt=Math.max(0,Math.min(.05,(t-lastTime)/1000));lastTime=t;
+ const dtLift=Math.max(0,(t-lastTime)/1000);
+ const dt=Math.min(.05,dtLift);lastTime=t;
  swing(dt);
+ advanceLift(Math.min(.25,dtLift));
  const key=c=>+keys.has(c);
  yaw+=dt*1.84*(key('ArrowLeft')-key('ArrowRight'));
  const f=key('KeyW')+key('ArrowUp')-key('KeyS')-key('ArrowDown')-joyY;
  const s=key('KeyD')-key('KeyA')+joyX;
  const speed=(keys.has('ShiftLeft')?4.1:2.24)*dt/Math.max(1,Math.hypot(f,s));
  const dx=(s*Math.cos(yaw)-f*Math.sin(yaw))*speed,dz=(-f*Math.cos(yaw)-s*Math.sin(yaw))*speed;
- if(!riding){
+ if(!passenger){
   walk(dx,dz);
  }
  moving+=(f||s)?dt*9:0;
- for(const i of [-1,0,1])floors[i].building.visible=i===level||((onStairs()||nearStairDoors())&&Math.abs(i-level)===1);
- eye.position.set(x,elevation()+1.61+(reduce.checked?0:.017*Math.sin(moving)),z);
+ for(const i of [-1,0,1])floors[i].building.visible=!passenger&&(i===level||((onStairs()||nearStairDoors())&&Math.abs(i-level)===1));
+ car.visible=passenger||docked();
+ eye.position.set(x,(passenger?carY:elevation())+1.61+(reduce.checked?0:.017*Math.sin(moving)),z);
  eye.rotation.set(pitch,yaw,0,'YXZ');
  const name=rooms.find(([,l,a,r,b])=>x>=l&&x<=r&&z>=a&&z<=b)?.[0];
- const place=floorCode(level)+' · '+(onStairs()?'Escalera':name||'Distribuidor');
+ const place=passenger?'Ascensor · '+floorCode(Math.round(carY/rise)):inCar()?floorCode(level)+' · Ascensor':floorCode(level)+' · '+(onStairs()?'Escalera':name||'Distribuidor');
  showLift();
  if(root.querySelector('b').textContent!==place)root.querySelector('b').textContent=place;
  if(t>storm){storm=t+12000+rnd()*14000;thunder();uniforms.pulse.value=light.checked&&night?1:0}
  uniforms.pulse.value*=Math.exp(-dt*3.2);
  // A still viewpoint doesn't need to redraw the full scene between lightning strikes.
- const view=[openAngle,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
+ const view=[state,destination,carY,doorGap,openAngle,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
  if(view===lastView)return;
  lastView=view;
  if(post&&dt>.04)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);
@@ -1043,11 +1285,11 @@ function bind(){
   keys.add(e.code);
   if(e.repeat)return;
   if(e.code==='Escape'||e.code==='KeyM')leave();
-  if(nearLift()){
-   if(e.code==='KeyE')ride(level===1?0:1);
-   if(['Digit0','Numpad0'].includes(e.code))ride(0);
-   if(['Digit1','Numpad1'].includes(e.code))ride(1);
-   if(['Minus','NumpadSubtract','KeyB'].includes(e.code))ride(-1);
+  if(e.code==='KeyE')callLift();
+  if(inCar()){
+   if(['Digit0','Numpad0'].includes(e.code))selectStop(0);
+   if(['Digit1','Numpad1'].includes(e.code))selectStop(1);
+   if(['Minus','NumpadSubtract','KeyB'].includes(e.code))selectStop(-1);
   }
   if(e.code==='KeyF')lamp.click();
   if(e.code==='KeyL')mode.click();
@@ -1066,6 +1308,7 @@ function bind(){
  };
  screen.onlostpointercapture=()=>drag=null;
  screen.onclick=e=>{
+  if(aimLift(e))return;
   if(e.pointerType==='mouse'&&screen.requestPointerLock&&!document.pointerLockElement){
     try{screen.requestPointerLock()?.catch(()=>{})}catch{}
   }
@@ -1258,7 +1501,7 @@ function makeOutside(){
  sky.renderOrder=5;exterior.add(sky);
 }
 function updateOutside(t){
- exterior.visible=level>=0;
+ exterior.visible=!passenger&&level>=0;
  sky.position.copy(eye.position);
  uniforms.seed.value=(storm%999)*.041;
 }
@@ -1273,20 +1516,20 @@ function enter(){
    eye=new T.PerspectiveCamera(72,1,.035,185);
    beginFloor(0);architecture();reception();furnish();bake();
    beginFloor(1);upper();bake();
-   beginFloor(-1);basement();bake();setLevel(0);makePost();makeOutside();bind();
+   beginFloor(-1);basement();bake();setLevel(0);makePost();makeOutside();buildCar();bind();
   }catch(err){
    console.error(err);hint.textContent='No se pudo iniciar el entorno 3D. Comprueba que WebGL esté disponible.';return;
   }
  }
  game.active=true;$('main').inert=true;scene.classList.remove('haunt');
- lastView="";setLevel(0);clear();x=17.28;z=19.14;yaw=-.012;pitch=-.046;
+ lastView="";setLevel(0);resetLift();clear();x=17.28;z=19.14;yaw=-.012;pitch=-.046;
  night=false;torch=false;label();resizeGame();
  hint.textContent=matchMedia('(pointer:coarse)').matches?'Muévete con el círculo y arrastra para mirar':'WASD · Moverse    /    Clic o arrastrar · Mirar    /    L · Luz    /    F · Linterna    /    M · Menú';
  hint.style.opacity=1;tip=setTimeout(()=>hint.style.opacity=0,7800);
  lastTime=performance.now();storm=lastTime+6500;requestAnimationFrame(tick);
 }
 function leave(){
- game.active=false;root.hidden=true;clearTimeout(transit);riding=false;root.style.opacity=1;clear();clearTimeout(tip);
+ game.active=false;root.hidden=true;motor(false);clear();clearTimeout(tip);
  if(document.pointerLockElement)document.exitPointerLock();
  $('main').inert=false;items[0].focus();
 }
