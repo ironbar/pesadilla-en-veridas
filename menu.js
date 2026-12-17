@@ -103,6 +103,7 @@ function flash(t){
   thunder();
 }
 function frame(t){
+  if(window.office?.active){requestAnimationFrame(frame);return}
   requestAnimationFrame(frame);
   if(t-last<16)return;
   const dt=Math.min(45,t-last);last=t;
@@ -158,7 +159,7 @@ function finish(){
   timers.forEach(clearTimeout);timers=[];
   intro.hidden=true;intro.style.background='';intro.querySelector('p').style.opacity=0;
   document.body.classList.remove('play');$('main').inert=false;
-  panel(2);
+  office.enter();
 }
 function start(){
   intro.hidden=false;$('main').inert=true;
@@ -169,9 +170,7 @@ function start(){
   cue(2700,()=>intro.style.background='black');
   cue(4800,()=>{subtitle.textContent='Tajonar · 02:17';subtitle.style.opacity=1});
   cue(6900,()=>subtitle.style.opacity=0);
-  cue(7800,()=>{subtitle.textContent='El ascensor acaba de subir. Estabas solo.';subtitle.style.opacity=1;thunder()});
-  cue(11200,()=>subtitle.style.opacity=0);
-  cue(12100,finish);
+  cue(7050,finish);
 }
 intro.querySelector('button').onclick=finish;
 items.forEach((el,i)=>{
@@ -179,6 +178,7 @@ items.forEach((el,i)=>{
   el.onclick=()=>{select(i);i?panel(i-1):start()};
 });
 document.onkeydown=e=>{
+  if(window.office?.active)return;
   if(dialog.open)return;
   if(!intro.hidden){if(e.key==='Escape')finish();return}
   if(['ArrowUp','ArrowDown'].includes(e.key)){
