@@ -155,7 +155,7 @@ function basementDoor(){
  }
 }
 function swing(dt){
- const near=(hunter?.p.l===0&&Math.abs(hunter.p.x-19.44)<1.65&&hunter.p.z>11.1&&hunter.p.z<13.52)||level===0&&Math.abs(x-19.44)<1.95&&z>11.1&&z<13.52;
+ const near=(hunter&&!hunter.health.dead&&hunter.p.l===0&&Math.abs(hunter.p.x-19.44)<1.65&&hunter.p.z>11.1&&hunter.p.z<13.52)||level===0&&Math.abs(x-19.44)<1.95&&z>11.1&&z<13.52;
  const target=near?Math.PI*.5:0;
  openAngle+=Math.sign(target-openAngle)*Math.min(dt*3.65,Math.abs(target-openAngle));
  leaf.rotation.y=openAngle;
@@ -1163,7 +1163,7 @@ let x,z,yaw,pitch,moving=0,joyX=0,joyY=0,drag,joyId,storm=0;
 const keys=new Set();
 function clear(){keys.clear();drag=null;joyId=null;joyX=joyY=0;stick.firstChild.style.transform=''}
 function free(u,v){
- if(hunter?.p.l===level&&Math.hypot(hunter.p.x-u,hunter.p.z-v)<.59&&Math.hypot(hunter.p.x-u,hunter.p.z-v)<Math.hypot(hunter.p.x-x,hunter.p.z-z))return false;
+ if(hunter&&!hunter.health.dead&&hunter.p.l===level&&Math.hypot(hunter.p.x-u,hunter.p.z-v)<.59&&Math.hypot(hunter.p.x-u,hunter.p.z-v)<Math.hypot(hunter.p.x-x,hunter.p.z-z))return false;
  if(obstructs(u,v))return false;
  for(const [l,r,t,b] of walls){
   if(u>l-.235&&u<r+.235&&v>t-.235&&v<b+.235)return false;
@@ -1237,7 +1237,7 @@ function label(){
 }
 mode.onclick=()=>{night=!night;storm=performance.now()+3100;label()};
 lamp.onclick=()=>{torch=!torch;label()};
-let hunter, loading
+let hunter, loading, combat
 const bruise=document.createElement('div')
 bruise.style.cssText='position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse,transparent 23%,#9c0c06b8 100%)'
 root.append(bruise)
@@ -1296,7 +1296,8 @@ function tick(t){
  if(passenger&&hunter)hunter.root.visible=false;
  // A still viewpoint doesn't need to redraw the full scene between lightning strikes.
  const view=[hunter?.root.visible,state,destination,carY,doorGap,openAngle,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
- if(view===lastView&&!hunter?.root.visible)return;
+ const swinging=combat.tick(dt,eye,hunter?[hunter]:[],{x,z,l:level},openAngle,passenger||inCar()||inThreshold(),night,torch,moving)
+ if(view===lastView&&!hunter?.root.visible&&!swinging)return;
  lastView=view;
  if(post&&dt>.04)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);
  if(slowFrames>=18){
@@ -1305,7 +1306,7 @@ function tick(t){
   slowFrames=0;
  }
  updateOutside(t);
- if(post)post.draw();else renderer.render(world,eye);
+ if(post)post.draw();else renderer.render(world,eye);combat.draw(renderer);
 }
 function look(dx,dy){yaw-=dx*.0031;pitch=Math.max(-1.43,Math.min(1.43,pitch-dy*.0031))}
 function bind(){
@@ -1317,6 +1318,7 @@ function bind(){
   if(e.repeat)return;
   if(e.code==='Escape'||e.code==='KeyM')leave();
   if(e.code==='KeyE')callLift();
+  if(e.code==='Space'){e.preventDefault();combat.strike()}
   if(inCar()){
    if(['Digit0','Numpad0'].includes(e.code))selectStop(0);
    if(['Digit1','Numpad1'].includes(e.code))selectStop(1);
@@ -1340,6 +1342,7 @@ function bind(){
  screen.onlostpointercapture=()=>drag=null;
  screen.onclick=e=>{
   if(aimLift(e))return;
+  if(e.pointerType!=='touch'&&e.button===0)combat.strike();
   if(e.pointerType==='mouse'&&screen.requestPointerLock&&!document.pointerLockElement){
     try{screen.requestPointerLock()?.catch(()=>{})}catch{}
   }
@@ -1547,15 +1550,15 @@ function enter(){
    eye=new T.PerspectiveCamera(72,1,.035,185);
    beginFloor(0);architecture();reception();furnish();bake();
    beginFloor(1);upper();bake();
-   beginFloor(-1);basement();bake();setLevel(0);makePost();makeOutside();buildCar();bind();
+   beginFloor(-1);basement();bake();setLevel(0);makePost();makeOutside();buildCar();combat=makeAxe(T,root,screen,fx);bind();
   }catch(err){
    console.error(err);hint.textContent='No se pudo iniciar el entorno 3D. Comprueba que WebGL esté disponible.';return;
   }
  }
  game.active=true;$('main').inert=true;scene.classList.remove('haunt');
  lastView="";setLevel(0);resetLift();clear();x=17.28;z=19.14;yaw=-.012;pitch=-.046;
- night=false;torch=false;label();resizeGame();spawn();
- hint.textContent=matchMedia('(pointer:coarse)').matches?'Lleva el círculo al borde para correr · Arrastra para mirar':'WASD · Moverse    /    Shift · Correr    /    Clic o arrastrar · Mirar    /    L · Luz    /    F · Linterna    /    M · Menú';
+ night=false;torch=false;label();resizeGame();combat.reset();spawn();
+ hint.textContent=matchMedia('(pointer:coarse)').matches?'Lleva el círculo al borde para correr · Arrastra para mirar':'WASD · Moverse   /   Shift · Correr   /   Clic o espacio · Hacha   /   M · Menú';
  hint.style.opacity=1;tip=setTimeout(()=>hint.style.opacity=0,4300);
  lastTime=performance.now();storm=lastTime+6500;requestAnimationFrame(tick);
 }
