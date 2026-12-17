@@ -155,7 +155,7 @@ function basementDoor(){
  }
 }
 function swing(dt){
- const near=level===0&&Math.abs(x-19.44)<1.95&&z>11.1&&z<13.52;
+ const near=(hunter?.p.l===0&&Math.abs(hunter.p.x-19.44)<1.65&&hunter.p.z>11.1&&hunter.p.z<13.52)||level===0&&Math.abs(x-19.44)<1.95&&z>11.1&&z<13.52;
  const target=near?Math.PI*.5:0;
  openAngle+=Math.sign(target-openAngle)*Math.min(dt*3.65,Math.abs(target-openAngle));
  leaf.rotation.y=openAngle;
@@ -1163,6 +1163,7 @@ let x,z,yaw,pitch,moving=0,joyX=0,joyY=0,drag,joyId,storm=0;
 const keys=new Set();
 function clear(){keys.clear();drag=null;joyId=null;joyX=joyY=0;stick.firstChild.style.transform=''}
 function free(u,v){
+ if(hunter?.p.l===level&&Math.hypot(hunter.p.x-u,hunter.p.z-v)<.59&&Math.hypot(hunter.p.x-u,hunter.p.z-v)<Math.hypot(hunter.p.x-x,hunter.p.z-z))return false;
  if(obstructs(u,v))return false;
  for(const [l,r,t,b] of walls){
   if(u>l-.235&&u<r+.235&&v>t-.235&&v<b+.235)return false;
@@ -1236,6 +1237,31 @@ function label(){
 }
 mode.onclick=()=>{night=!night;storm=performance.now()+3100;label()};
 lamp.onclick=()=>{torch=!torch;label()};
+let hunter, loading
+const bruise=document.createElement('div')
+bruise.style.cssText='position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse,transparent 23%,#9c0c06b8 100%)'
+root.append(bruise)
+function fx(kind,d){
+ if(!audio||!noise||audio.state!=='running'||d>14)return
+ const vol=Math.min(1,2.3/(d+.1))
+ if(kind==='step')layer(145,.39*vol,audio.currentTime,.18)
+ if(kind==='swing')layer(1700,.18*vol,audio.currentTime,.24)
+ if(kind==='hit'){layer(230,.84,audio.currentTime,.31);layer(840,.28,audio.currentTime,.14)}
+}
+function struck(){
+ fx('hit',0)
+ bruise.animate([{opacity:1},{opacity:0}],{duration:reduce.checked?350:670,easing:'ease-out'})
+}
+function spawn(){
+ if(hunter){hunter.reset();return}
+ if(!loading)loading=fetch('gonzalo-maps.json').then(r=>r.json()).then(data=>Promise.all(data.map(async url=>{
+   const im=new Image();im.src=url;await im.decode();return im
+ }))).then(images=>{
+   hunter=makeHunt(T,world,floors,rise,makeGonzalo(images),struck,fx)
+ }).catch(err=>{
+   console.error(err);loading=null;hint.textContent='No se pudo cargar a Gonzalo. Vuelve al menú y reintenta.';hint.style.opacity=1
+ })
+}
 function tick(t){
  if(!game.active)return;
  requestAnimationFrame(tick);
@@ -1247,7 +1273,7 @@ function tick(t){
  yaw+=dt*1.84*(key('ArrowLeft')-key('ArrowRight'));
  const f=key('KeyW')+key('ArrowUp')-key('KeyS')-key('ArrowDown')-joyY;
  const s=key('KeyD')-key('KeyA')+joyX;
- const speed=(keys.has('ShiftLeft')?4.1:2.24)*dt/Math.max(1,Math.hypot(f,s));
+ const speed=(keys.has('ShiftLeft')||keys.has('ShiftRight')||Math.hypot(joyX,joyY)>.94?4.1:2.24)*dt/Math.max(1,Math.hypot(f,s));
  const dx=(s*Math.cos(yaw)-f*Math.sin(yaw))*speed,dz=(-f*Math.cos(yaw)-s*Math.sin(yaw))*speed;
  if(!passenger){
   walk(dx,dz);
@@ -1263,9 +1289,14 @@ function tick(t){
  if(root.querySelector('b').textContent!==place)root.querySelector('b').textContent=place;
  if(t>storm){storm=t+12000+rnd()*14000;thunder();uniforms.pulse.value=light.checked&&night?1:0}
  uniforms.pulse.value*=Math.exp(-dt*3.2);
+ const enemy=hunter?.p
+ const direction=enemy?Math.atan2(x-enemy.x,z-enemy.z):0
+ const beam=torch&&enemy?Math.max(0,Math.cos(direction-yaw)*Math.cos(pitch))**22:0
+ hunter?.tick(dt,{x,z,l:level},passenger||inCar()||inThreshold(),openAngle,night,beam,uniforms.pulse.value)
+ if(passenger&&hunter)hunter.root.visible=false;
  // A still viewpoint doesn't need to redraw the full scene between lightning strikes.
- const view=[state,destination,carY,doorGap,openAngle,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
- if(view===lastView)return;
+ const view=[hunter?.root.visible,state,destination,carY,doorGap,openAngle,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
+ if(view===lastView&&!hunter?.root.visible)return;
  lastView=view;
  if(post&&dt>.04)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);
  if(slowFrames>=18){
@@ -1523,9 +1554,9 @@ function enter(){
  }
  game.active=true;$('main').inert=true;scene.classList.remove('haunt');
  lastView="";setLevel(0);resetLift();clear();x=17.28;z=19.14;yaw=-.012;pitch=-.046;
- night=false;torch=false;label();resizeGame();
- hint.textContent=matchMedia('(pointer:coarse)').matches?'Muévete con el círculo y arrastra para mirar':'WASD · Moverse    /    Clic o arrastrar · Mirar    /    L · Luz    /    F · Linterna    /    M · Menú';
- hint.style.opacity=1;tip=setTimeout(()=>hint.style.opacity=0,7800);
+ night=false;torch=false;label();resizeGame();spawn();
+ hint.textContent=matchMedia('(pointer:coarse)').matches?'Lleva el círculo al borde para correr · Arrastra para mirar':'WASD · Moverse    /    Shift · Correr    /    Clic o arrastrar · Mirar    /    L · Luz    /    F · Linterna    /    M · Menú';
+ hint.style.opacity=1;tip=setTimeout(()=>hint.style.opacity=0,4300);
  lastTime=performance.now();storm=lastTime+6500;requestAnimationFrame(tick);
 }
 function leave(){
