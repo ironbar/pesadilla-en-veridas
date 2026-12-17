@@ -72,6 +72,8 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound){
  }
  const {root,pose}=actor
  world.add(root)
+ const damage=makeDamage(T,world,actor),health=damage.state
+ let fall=0
  const fill=new T.HemisphereLight(0xe0ebff,0xb3a59c),key=new T.DirectionalLight(0xffe8ce),rim=new T.DirectionalLight(0xa5ceff)
  key.position.set(-3,5,2);rim.position.set(2,4,-4);world.add(fill,key,rim)
  const canvas=document.createElement('canvas');canvas.width=canvas.height=64
@@ -83,6 +85,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound){
  const p={x:0,z:0,l:0}
  let time,phase,angle,goal,route,index,seen,refresh,attack,cool,speed,run
  function reset(){
+  damage.reset();fall=0;root.rotation.set(0,0,0)
   Object.assign(p,{x:11.7,z:14.5,l:0})
   time=phase=index=refresh=attack=cool=speed=run=0
   angle=Math.PI/2;seen=null;goal=null;route=[]
@@ -92,13 +95,21 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound){
  const angleDiff=a=>Math.atan2(Math.sin(a),Math.cos(a))
  function tick(dt,player,safe,door,night,beam,flash){
   time+=dt;refresh-=dt;cool-=dt
+  damage.tick(dt)
+  if(health.dead){
+   fall=Math.min(1,fall+dt*1.02)
+   root.rotation.x=-Math.PI/2*fall*fall*(3-2*fall)
+   root.position.y=height(p)+.145*fall
+   root.visible=player.l===p.l;shadow.visible=root.visible
+   return
+  }
   const range=dist(p,player),aim=Math.atan2(player.x-p.x,player.z-p.z)
   const clear=!safe&&range<12&&Math.abs(height(p)-height(player))<.87&&line(p,player,.025,door<1.28)
   if(time>3.9&&clear&&(seen||range<3||Math.abs(angleDiff(aim-angle))<1.29)){
    seen={...player,until:time+6}
   }
   if(seen&&time>seen.until)seen=null
-  if(!attack&&cool<=0&&seen&&clear&&range<1.28&&Math.abs(angleDiff(aim-angle))<.54)attack=.001
+  if(!health.disarmed&&!health.stun&&!attack&&cool<=0&&seen&&clear&&range<1.28&&Math.abs(angleDiff(aim-angle))<.54)attack=.001
   if(attack){
    const before=attack;attack+=dt
    if(before<.44&&attack>=.44)sound('swing',range)
@@ -125,9 +136,9 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound){
   const delta=angleDiff(toward-angle)
   angle+=Math.sign(delta)*Math.min(Math.abs(delta),dt*(seen?7:4))
   const nearDoor=p.l===0&&p.z>12&&p.z<13.35&&Math.abs(p.x-19.44)<.39
-  const halt=(!attack&&seen&&clear&&range<1.28&&Math.abs(delta)>.54)||!next||attack||nearDoor&&door<1.28||seen&&clear&&range<1.06
+  const halt=health.stun||(!attack&&seen&&clear&&range<1.28&&Math.abs(delta)>.54)||!next||attack||nearDoor&&door<1.28||seen&&clear&&range<1.06
   const sprint=seen&&!stairs(p)&&(!clear||range>1.65)
-  const pace=halt?0:(sprint?3.37:stairs(p)?1.04:1.32)*Math.max(0,Math.cos(delta))
+  const pace=halt?0:(health.limp?.56:1)*(sprint?3.37:stairs(p)?1.04:1.32)*Math.max(0,Math.cos(delta))
   speed+=Math.max(-dt*11,Math.min(dt*6,pace-speed))
   let step=halt?0:Math.min(dt*speed,dist(p,next))
   if(step){
@@ -145,10 +156,21 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound){
   shadow.visible=root.visible&&!stairs(p);shadow.position.set(p.x,y+.016,p.z)
   if(root.visible){
    pose(time,phase,Math.min(1,speed/1.24),run,attack,range,seen&&clear?Math.max(-.6,Math.min(.6,angleDiff(aim-angle))):.11*Math.sin(time*1.8))
+   if(health.stun)root.rotation.x=-.12*Math.sin(Math.min(1,health.stun/.42)*Math.PI)
+   else root.rotation.x=0
+   damage.tick(0)
    fill.intensity=(night?.12:1.34)+flash
    key.intensity=(night?.08:1.42)+beam*3
    rim.intensity=(night?.34:1.1)+flash*2
   }
  }
- return {tick,reset,p,root}
+ function aim(ray,player,door){
+  if(!line(p,player,.005,door<1.28))return
+  return damage.pick(ray)
+ }
+ function hit(h,weapon,player){
+  attack=0;cool=1.2;seen={...player,until:time+6}
+  return damage.apply(h,weapon)
+ }
+ return {tick,reset,p,root,aim,hit,health}
 }
