@@ -16,8 +16,8 @@ function apply(){
   document.body.classList.toggle('still',reduce.checked);
   if(reduce.checked) scene.classList.remove('haunt');
   if(master) master.gain.setTargetAtTime(muted?0:volume.value/100,audio.currentTime,.08);
-  sound.querySelector('span').textContent=!audio||muted||+volume.value===0?'Activar sonido':'Silenciar';
-  $('#wave').setAttribute('d',!audio||muted||+volume.value===0?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14');
+  sound.querySelector('span').textContent=audio?.state!=='running'||muted||+volume.value===0?'Activar sonido':'Silenciar';
+  $('#wave').setAttribute('d',audio?.state!=='running'||muted||+volume.value===0?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14');
   try{localStorage.setItem('pesadilla.menu',JSON.stringify({volume:+volume.value,light:light.checked,reduce:reduce.checked}))}catch{}
 }
 apply();
@@ -41,6 +41,7 @@ function layer(frequency,level,start,duration=0){
 function enable(){
   if(!audio && window.AudioContext){
     audio=new AudioContext();
+    audio.onstatechange=apply;
     master=audio.createGain(); master.gain.value=0;
     master.connect(audio.createDynamicsCompressor()).connect(audio.destination);
     noise=audio.createBuffer(2,audio.sampleRate*8,audio.sampleRate);
@@ -53,23 +54,31 @@ function enable(){
     layer(165,.38,audio.currentTime);
     apply();
   }
-  audio?.resume();
+  if(audio?.state==='suspended' && !document.hidden)audio.resume().catch(apply);
 }
 function thunder(){
-  if(!audio||document.hidden)return;
+  if(audio?.state!=='running'||document.hidden)return;
   const t=audio.currentTime+.7+random()*1.6;
   layer(910,.7,t,.85);
   for(let i=0;i<6;i++)layer(180-i*19,2.5-i*.23,t+i*.47+random()*.22,3+random()*3);
 }
 sound.onclick=()=>{
-  if(!audio)enable();
-  else muted=!muted;
-  if(!+volume.value){volume.value=55;muted=false}
+  muted=audio?.state==='running' && !muted && +volume.value>0;
+  if(!+volume.value)volume.value=55;
+  if(!muted)enable();
   apply();
 };
-document.addEventListener('click',e=>{if(!sound.contains(e.target))enable()},true);
-document.onvisibilitychange=()=>{if(audio)document.hidden?audio.suspend():audio.resume()};
-
+// Try autoplay first. A suspended context needs a user gesture to resume.
+for(const event of ['pointerdown','touchend','keydown','click']){
+  document.addEventListener(event,e=>{
+    if(!sound.contains(e.target) && !muted && audio?.state!=='running')enable();
+  },true);
+}
+document.onvisibilitychange=()=>{
+  if(document.hidden)audio?.suspend().catch(apply);
+  else enable();
+};
+enable();
 // Draw the discharge in scene coordinates, keeping it above the roof.
 let w,h,drops,next=1500,strike=-5000,bolt,last=0,haunt=19000;
 function resize(){
