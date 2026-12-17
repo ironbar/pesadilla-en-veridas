@@ -1163,6 +1163,7 @@ let x,z,yaw,pitch,moving=0,joyX=0,joyY=0,drag,joyId,storm=0;
 const keys=new Set();
 function clear(){keys.clear();drag=null;joyId=null;joyX=joyY=0;stick.firstChild.style.transform=''}
 function free(u,v){
+ if(chef&&level===-1&&!chef.health.dead&&Math.hypot(chef.p.x-u,chef.p.z-v)<.65&&Math.hypot(chef.p.x-u,chef.p.z-v)<Math.hypot(chef.p.x-x,chef.p.z-z))return false;
  if(hunter&&!hunter.health.dead&&hunter.p.l===level&&Math.hypot(hunter.p.x-u,hunter.p.z-v)<.59&&Math.hypot(hunter.p.x-u,hunter.p.z-v)<Math.hypot(hunter.p.x-x,hunter.p.z-z))return false;
  if(obstructs(u,v))return false;
  for(const [l,r,t,b] of walls){
@@ -1237,7 +1238,7 @@ function label(){
 }
 mode.onclick=()=>{night=!night;storm=performance.now()+3100;label()};
 lamp.onclick=()=>{torch=!torch;label()};
-let hunter, loading, combat
+let chef, chefLoad, hunter, loading, combat
 const bruise=document.createElement('div')
 bruise.style.cssText='position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse,transparent 23%,#9c0c06b8 100%)'
 root.append(bruise)
@@ -1253,6 +1254,10 @@ function struck(){
  bruise.animate([{opacity:1},{opacity:0}],{duration:reduce.checked?350:670,easing:'ease-out'})
 }
 function spawn(){
+ if(chef)chef.reset()
+ else if(!chefLoad)chefLoad=fetch("chef.json").then(r=>r.json()).then(data=>Promise.all(data.map(async url=>{
+  const im=new Image();im.src=url;await im.decode();return im
+ }))).then(images=>{chef=makeHunt(T,world,floors,rise,makeChef(images),struck,fx)}).catch(e=>{chefLoad=null;console.error(e)})
  if(hunter){hunter.reset();return}
  if(!loading)loading=fetch('gonzalo-maps.json').then(r=>r.json()).then(data=>Promise.all(data.map(async url=>{
    const im=new Image();im.src=url;await im.decode();return im
@@ -1293,11 +1298,13 @@ function tick(t){
  const direction=enemy?Math.atan2(x-enemy.x,z-enemy.z):0
  const beam=torch&&enemy?Math.max(0,Math.cos(direction-yaw)*Math.cos(pitch))**22:0
  hunter?.tick(dt,{x,z,l:level},passenger||inCar()||inThreshold(),openAngle,night,beam,uniforms.pulse.value)
+ chef?.tick(dt,{x,z,l:level},passenger,openAngle,night,beam,uniforms.pulse.value)
+ if(passenger&&chef)chef.root.visible=false
  if(passenger&&hunter)hunter.root.visible=false;
  // A still viewpoint doesn't need to redraw the full scene between lightning strikes.
- const view=[hunter?.root.visible,state,destination,carY,doorGap,openAngle,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
- const swinging=combat.tick(dt,eye,hunter?[hunter]:[],{x,z,l:level},openAngle,passenger||inCar()||inThreshold(),night,torch,moving)
- if(view===lastView&&!hunter?.root.visible&&!swinging)return;
+ const view=[chef?.root.visible,hunter?.root.visible,state,destination,carY,doorGap,openAngle,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
+ const swinging=combat.tick(dt,eye,[hunter,chef].filter(Boolean),{x,z,l:level},openAngle,passenger||inCar()||inThreshold(),night,torch,moving)
+ if(view===lastView&&!chef?.root.visible&&!hunter?.root.visible&&!swinging)return;
  lastView=view;
  if(post&&dt>.04)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);
  if(slowFrames>=18){

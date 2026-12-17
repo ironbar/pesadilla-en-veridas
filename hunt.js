@@ -2,6 +2,7 @@
 // Navigation grid derived from the same furniture and walls as the player.
 // The middle of the U-shaped landing is the only link between floors.
 window.makeHunt=function(T,world,floors,rise,actor,impact,sound){
+ const chef=actor.kitchen,inside=p=>p.l===-1&&p.x>14&&p.x<28&&p.z>17&&p.z<22.5
  const W=175,D=113,N=W*D,L=N*3,R=.27
  const grid=new Uint8Array(L),parents=new Int32Array(L),queue=new Int32Array(L)
  const pos=i=>({x:(i%W+.5)/5,z:(Math.floor(i/W)%D+.5)/5,l:Math.floor(i/N)-1})
@@ -15,7 +16,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound){
  }
  for(let i=0;i<L;i++){
   const {x,z,l}=pos(i)
-  grid[i]=+open(x,z,l,R)
+  grid[i]=+(open(x,z,l,R)&&(!chef||l===-1&&x>14.35&&x<27.65&&z>17.35&&z<22.15))
   if(stairs({x,z})&&(l===1&&x<18||l===-1&&x>=18))grid[i]=0
  }
  function link(i,d){
@@ -75,18 +76,18 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound){
  const damage=makeDamage(T,world,actor),health=damage.state
  let fall=0
  const fill=new T.HemisphereLight(0xe0ebff,0xb3a59c),key=new T.DirectionalLight(0xffe8ce),rim=new T.DirectionalLight(0xa5ceff)
- key.position.set(-3,5,2);rim.position.set(2,4,-4);world.add(fill,key,rim)
+ key.position.set(-3,5,2);rim.position.set(2,4,-4);if(!chef)world.add(fill,key,rim)
  const canvas=document.createElement('canvas');canvas.width=canvas.height=64
  const ctx=canvas.getContext('2d'),g=ctx.createRadialGradient(32,32,1,32,32,32)
  g.addColorStop(0,'#000b');g.addColorStop(1,'#0000');ctx.fillStyle=g;ctx.fillRect(0,0,64,64)
  const shadow=new T.Mesh(new T.PlaneGeometry(1.22,.83),new T.MeshBasicMaterial({transparent:true,map:new T.CanvasTexture(canvas),depthWrite:false}))
  shadow.rotation.x=-Math.PI/2;world.add(shadow)
- const patrol=[[17.2,14.4,0],[17.1,18,0],[25,18,0],[15,14,1],[5,8,1],[28,17,1],[17,16,-1],[23,19,-1],[31,18,-1],[5,16,-1],[9,14,0]].map(([x,z,l])=>({x,z,l}))
+ const patrol=(chef?[[16,18,-1],[26.9,18,-1],[27,21,-1],[21.7,21,-1],[21.7,18,-1]]:[[17.2,14.4,0],[17.1,18,0],[25,18,0],[15,14,1],[5,8,1],[28,17,1],[17,16,-1],[23,19,-1],[31,18,-1],[5,16,-1],[9,14,0]]).map(([x,z,l])=>({x,z,l}))
  const p={x:0,z:0,l:0}
  let time,phase,angle,goal,route,index,seen,refresh,attack,cool,speed,run
  function reset(){
   damage.reset();fall=0;root.rotation.set(0,0,0)
-  Object.assign(p,{x:11.7,z:14.5,l:0})
+  Object.assign(p,chef?{x:21.7,z:19.5,l:-1}:{x:11.7,z:14.5,l:0})
   time=phase=index=refresh=attack=cool=speed=run=0
   angle=Math.PI/2;seen=null;goal=null;route=[]
   root.visible=shadow.visible=false
@@ -104,8 +105,9 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound){
    return
   }
   const range=dist(p,player),aim=Math.atan2(player.x-p.x,player.z-p.z)
-  const clear=!safe&&range<12&&Math.abs(height(p)-height(player))<.87&&line(p,player,.025,door<1.28)
-  if(time>3.9&&clear&&(seen||range<3||Math.abs(angleDiff(aim-angle))<1.29)){
+  if(chef&&!inside(player)){seen=null;attack=0}
+  const clear=(!chef||inside(player))&&!safe&&range<12&&Math.abs(height(p)-height(player))<.87&&line(p,player,.025,door<1.28)
+  if((chef||time>3.9)&&clear&&(seen||range<3||Math.abs(angleDiff(aim-angle))<1.29)){
    seen={...player,until:time+6}
   }
   if(seen&&time>seen.until)seen=null
@@ -137,13 +139,14 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound){
   angle+=Math.sign(delta)*Math.min(Math.abs(delta),dt*(seen?7:4))
   const nearDoor=p.l===0&&p.z>12&&p.z<13.35&&Math.abs(p.x-19.44)<.39
   const halt=health.stun||(!attack&&seen&&clear&&range<1.28&&Math.abs(delta)>.54)||!next||attack||nearDoor&&door<1.28||seen&&clear&&range<1.06
-  const sprint=seen&&!stairs(p)&&(!clear||range>1.65)
-  const pace=halt?0:(health.limp?.56:1)*(sprint?3.37:stairs(p)?1.04:1.32)*Math.max(0,Math.cos(delta))
+  const sprint=!chef&&seen&&!stairs(p)&&(!clear||range>1.65)
+  const pace=halt?0:(health.limp?.56:1)*(chef?.78:sprint?3.37:stairs(p)?1.04:1.32)*Math.max(0,Math.cos(delta))
   speed+=Math.max(-dt*11,Math.min(dt*6,pace-speed))
   let step=halt?0:Math.min(dt*speed,dist(p,next))
   if(step){
    const k=step/dist(p,next),old=p.x
    p.x+=(next.x-p.x)*k;p.z+=(next.z-p.z)*k
+   if(chef){p.x=Math.max(14.35,Math.min(27.65,p.x));p.z=Math.max(17.35,Math.min(22.15,p.z))}
    if(stairs(p)&&p.z<9.1&&(old<18)!==(p.x<18))p.l+=p.x>old?1:-1
   }
   run=Math.min(1,Math.max(0,(speed-1.32)/2.05))
@@ -155,7 +158,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound){
   root.visible=(p.l===player.l||stairs(p)&&Math.abs(height(player)-y)<2.4)
   shadow.visible=root.visible&&!stairs(p);shadow.position.set(p.x,y+.016,p.z)
   if(root.visible){
-   pose(time,phase,Math.min(1,speed/1.24),run,attack,range,seen&&clear?Math.max(-.6,Math.min(.6,angleDiff(aim-angle))):.11*Math.sin(time*1.8))
+   pose(time,phase,Math.min(1,speed/(chef?.78:1.24)),run,attack,range,seen&&clear?Math.max(-.6,Math.min(.6,angleDiff(aim-angle))):.11*Math.sin(time*1.8))
    if(health.stun)root.rotation.x=-.12*Math.sin(Math.min(1,health.stun/.42)*Math.PI)
    else root.rotation.x=0
    damage.tick(0)
@@ -165,6 +168,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound){
   }
  }
  function aim(ray,player,door){
+  if(chef&&!inside(player))return
   if(!line(p,player,.005,door<1.28))return
   return damage.pick(ray)
  }
