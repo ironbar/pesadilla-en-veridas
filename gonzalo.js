@@ -26,7 +26,7 @@ function grid(p,m,n,h,fn,closed=true){
  for(let j=0;j<=h;j++)for(let i=0;i<=n;i++){let u=i/n,v=j/h,[x,y,z]=fn(u,v);pts.push(x,y,z);uv.push(u,v);let a=j*(n+1)+i,b=a+n+1;if(i<n&&j<h)idx.push(a,a+1,b,b,a+1,b+1)}
  for(let [key,data,k] of [['position',pts,3],['uv',uv,2]])geo.setAttribute(key,new T.Float32BufferAttribute(data,k));geo.setIndex(idx);geo.computeVertexNormals()
  if(closed){let N=geo.attributes.normal;for(let i=0;i<=h*(n+1);i+=n+1){let v=V().fromBufferAttribute(N,i).add(V().fromBufferAttribute(N,i+n)).normalize();for(let k of [i,i+n])N.setXYZ(k,...v.toArray())}}
- return mesh(p,geo,m)
+ const surface=mesh(p,geo,m);surface.userData.rings={columns:n,rows:h};return surface
 }
 function sample(rows,t){let i=min(rows.length-2,Math.floor(t)),f=t-i;return rows[i].map((a,k)=>{let b=rows[i+1][k],l=rows[max(i-1,0)][k],r=rows[min(i+2,rows.length-1)][k];return mix(a,b,f*f*(3-2*f))+.5*f*(1-f)*((1-f)*(b-l)-f*(r-a))})}
 function suit(p,m,rows,wr=0,n=52){
@@ -79,7 +79,7 @@ function coiffure(u,v,col){
 }
 mapped(head,152,86,1536,768,coiffure,.96)
 head.rotation.x=.023
-mapped(root,52,30,512,256,(u,v,col)=>{let a=(2*u-1)*pi,y=1355+v*213
+const neck=mapped(root,52,30,512,256,(u,v,col)=>{let a=(2*u-1)*pi,y=1355+v*213
  return [(61+12*g(y-1425,50))*sin(a),y,-3+v*10+67*cos(a)+10*g(y-1443,42)*max(0,cos(a))+2*g(y-1410,32)*max(0,cos(a))]})
 const threads=[0x140f10,0x221916,0x342824,0x483a31,0x211c1c,0x55463c].map(c=>mat(c,.72))
 function fiber(curve,r,m){
@@ -238,13 +238,13 @@ function limb(group,parent,pivot,y,z,end,base){
    P.array[j+1]=pos[j+1]+k*((C-1)*Y-S*Z);P.array[j+2]=pos[j+2]+k*(S*Y+(C-1)*Z)
    N.array[j+1]=norm[j+1]+k*((C-1)*norm[j+1]-S*norm[j+2]);N.array[j+2]=norm[j+2]+k*(S*norm[j+1]+(C-1)*norm[j+2])
   }
-  P.needsUpdate=N.needsUpdate=true
+  P.needsUpdate=N.needsUpdate=true;geo.computeBoundingSphere()
  }
 }
 const sides=['derecha','izquierda'].map((name,i)=>{
  const leg=root.getObjectByName('Pierna '+name),arm=root.getObjectByName(i?'Brazo izquierdo':'Brazo derecho')
  const foot=leg.getObjectByName('Zapato'),hand=arm.getObjectByName('Mano')
- return {foot,hand,leg:limb(leg,hips,861,482,14,foot,0),arm:limb(arm,spine,1380,1150,5,hand,940)}
+ return {foot,hand,armGroup:arm,legGroup:leg,leg:limb(leg,hips,861,482,14,foot,0),arm:limb(arm,spine,1380,1150,5,hand,940)}
 })
 const cue=root.getObjectByName('Taco de billar')
 const smooth=x=>cl(x)**2*(3-2*cl(x))
@@ -273,5 +273,19 @@ function pose(t,phase,move,run,attack,distance,look){
   }
  }
 }
-return {root,pose}
+// Asset bindings: the combat engine never assumes a character height or girth.
+strands.traverse(o=>o.userData.decoration=true)
+cue.traverse(o=>o.userData.decoration=true)
+const anatomy=[
+ {node:body,type:'torso',label:'Torso'},
+ {node:neck,surface:neck,upper:true,distal:head,type:'neck',label:'Cuello'},
+ {node:head,type:'head',label:'Cabeza'}
+]
+for(const [i,s] of sides.entries()){
+ anatomy.push({node:s.armGroup,surface:s.armGroup.children.find(o=>o.isMesh),endpoint:0,
+  distal:s.hand,side:i?1:-1,weapon:i?null:cue,type:'arm',label:i?'Brazo izquierdo':'Brazo derecho'})
+ anatomy.push({node:s.legGroup,type:'leg',label:i?'Pierna izquierda':'Pierna derecha'})
+}
+for(const o of hips.children)if(o.isMesh)anatomy.push({node:o,type:'torso',label:'Torso'})
+return {root,pose,anatomy}
 }
