@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pesadilla en Veridas</title>
+<link rel="stylesheet" href="menu.css">
+<div id="view" aria-hidden="true"><div id="scene"><i></i></div><canvas></canvas></div>
+<main>
+<h1>Pesadilla<br>en Veridas</h1>
+<nav aria-label="Menú principal">
+<button class="active">Nueva partida</button>
+<button>Opciones</button>
+<button>Créditos</button>
+</nav>
+<button id="sound"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="wave" d="M16 9l6 6m0-6-6 6"/></svg><span>Activar sonido</span></button>
+</main>
+<dialog aria-labelledby="heading">
+<h2 id="heading"></h2>
+<section hidden>
+<label>Volumen <input type="range" min="0" max="100" id="volume"></label>
+<label>Relámpagos <input id="light" type="checkbox"></label>
+<label>Reducir movimiento <input id="reduce" type="checkbox"></label>
+</section>
+<section hidden>
+<p>Concepto y dirección<br><strong>Guillermo Barbadillo</strong></p>
+<p>Arte y desarrollo con ChatGPT<br>Tipografía Bebas Neue de Ryoichi Tsunekawa</p>
+<p>Juego de ficción independiente.</p>
+</section>
+<section hidden><p>Fin del avance. El interior de la oficina está en desarrollo.</p></section>
+<button id="back">Volver al menú</button>
+</dialog>
+<div id="intro" hidden><p aria-live="polite"></p><button>Saltar</button></div>
+<script src="menu.js"></script>
+</html>

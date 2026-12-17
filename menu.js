@@ -1,0 +1,179 @@
+'use strict';
+const $ = selector => document.querySelector(selector);
+const scene=$('#scene'), canvas=$('canvas'), ctx=canvas.getContext('2d');
+const dialog=$('dialog'), intro=$('#intro'), sound=$('#sound');
+const items=[...document.querySelectorAll('nav button')];
+const light=$('#light'), reduce=$('#reduce'), volume=$('#volume');
+const random=Math.random;
+let selected=0, audio, master, noise, muted=false, timers=[];
+let settings={volume:55,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches};
+settings.light=!settings.reduce;
+try{Object.assign(settings,JSON.parse(localStorage.getItem('pesadilla.menu')))}catch{}
+volume.value=settings.volume;
+light.checked=settings.light;
+reduce.checked=settings.reduce;
+function apply(){
+  document.body.classList.toggle('still',reduce.checked);
+  if(reduce.checked) scene.classList.remove('haunt');
+  if(master) master.gain.setTargetAtTime(muted?0:volume.value/100,audio.currentTime,.08);
+  sound.querySelector('span').textContent=!audio||muted||+volume.value===0?'Activar sonido':'Silenciar';
+  $('#wave').setAttribute('d',!audio||muted||+volume.value===0?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14');
+  try{localStorage.setItem('pesadilla.menu',JSON.stringify({volume:+volume.value,light:light.checked,reduce:reduce.checked}))}catch{}
+}
+apply();
+dialog.oninput=e=>{if(e.target===volume)muted=false;apply()};
+
+// Filtered stereo noise, with separate envelopes for the crack and rolling echoes.
+function layer(frequency,level,start,duration=0){
+  const src=audio.createBufferSource(), filter=audio.createBiquadFilter(), gain=audio.createGain();
+  src.buffer=noise; src.loop=true;
+  filter.frequency.value=frequency;
+  filter.Q.value=.6;
+  src.connect(filter).connect(gain).connect(master);
+  gain.gain.setValueAtTime(0,start);
+  gain.gain.linearRampToValueAtTime(level,start+(duration?.07:1));
+  if(duration){
+    gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
+  }
+  src.start(start,random()*6);
+  if(duration)src.stop(start+duration);
+}
+function enable(){
+  if(!audio && window.AudioContext){
+    audio=new AudioContext();
+    master=audio.createGain(); master.gain.value=0;
+    master.connect(audio.createDynamicsCompressor()).connect(audio.destination);
+    noise=audio.createBuffer(2,audio.sampleRate*8,audio.sampleRate);
+    for(let c=0;c<2;c++){
+      const data=noise.getChannelData(c);
+      for(let n=0;n<data.length;n++)data[n]=random()*2-1;
+    }
+    layer(5100,.072,audio.currentTime);
+    layer(870,.23,audio.currentTime);
+    layer(165,.38,audio.currentTime);
+    apply();
+  }
+  audio?.resume();
+}
+function thunder(){
+  if(!audio||document.hidden)return;
+  const t=audio.currentTime+.7+random()*1.6;
+  layer(910,.7,t,.85);
+  for(let i=0;i<6;i++)layer(180-i*19,2.5-i*.23,t+i*.47+random()*.22,3+random()*3);
+}
+sound.onclick=()=>{
+  if(!audio)enable();
+  else muted=!muted;
+  if(!+volume.value){volume.value=55;muted=false}
+  apply();
+};
+document.addEventListener('click',e=>{if(!sound.contains(e.target))enable()},true);
+document.onvisibilitychange=()=>{if(audio)document.hidden?audio.suspend():audio.resume()};
+
+// Draw the discharge in scene coordinates, keeping it above the roof.
+let w,h,drops,next=1500,strike=-5000,bolt,last=0,haunt=19000;
+function resize(){
+  w=canvas.width=innerWidth; h=canvas.height=innerHeight;
+  drops=Array.from({length:Math.min(1700,w*h/780)},()=>({x:random()*w,y:random()*h,z:.25+random()*.75}));
+}
+resize();addEventListener('resize',resize);
+function fork(path,x,y,X,Y,depth){
+  if(!depth){path.lineTo(X,Y);return}
+  const d=Math.hypot(X-x,Y-y)*.28;
+  const a=(x+X)/2+d*(random()-.5),b=(y+Y)/2+d*(random()-.5);
+  fork(path,x,y,a,b,depth-1);
+  fork(path,a,b,X,Y,depth-1);
+}
+function flash(t){
+  const r=scene.getBoundingClientRect(),x=r.left+r.width*(.42+random()*.09),y=r.top+.11*r.height;
+  bolt=new Path2D();
+  for(const [dx,dy] of [[.14,-.14],[-.075,.18],[-.11,-.04],[-.02,.13]]){
+    bolt.moveTo(x,y);fork(bolt,x,y,x+r.width*dx,y+r.height*dy,7);
+  }
+  strike=t;next=t+8500+random()*9500;
+  thunder();
+}
+function frame(t){
+  requestAnimationFrame(frame);
+  if(t-last<16)return;
+  const dt=Math.min(45,t-last);last=t;
+  ctx.clearRect(0,0,w,h);
+  if(t>next)flash(t);
+  if(t>haunt && intro.hidden && !reduce.checked){
+    scene.classList.add('haunt');
+    setTimeout(()=>scene.classList.remove('haunt'),7200);
+    haunt=t+34000+random()*28000;
+  }
+  const age=t-strike;
+  if(age<1300 && light.checked){
+    const k=Math.exp(-age/330);
+    ctx.save();ctx.globalAlpha=k;
+    const glow=ctx.createRadialGradient(w*.45,0,0,w*.45,0,w*.55);
+    glow.addColorStop(0,'#c3deffbb');glow.addColorStop(1,'#97baff1f');
+    ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+    ctx.shadowColor='#94d7ff';ctx.shadowBlur=10;ctx.strokeStyle='#e5f7ff';
+    ctx.globalAlpha=k*k;ctx.stroke(bolt);ctx.restore();
+  }
+  if(reduce.checked)return;
+  ctx.beginPath();
+  const wind=.14+.045*Math.sin(t*.0007);
+  for(const d of drops){
+    const len=d.z*d.z*24;
+    d.y+=dt*d.z*1.35;d.x-=dt*d.z*wind*1.35;
+    if(d.y>h+25){d.y=-random()*30;d.x=random()*w}
+    if(d.x<0)d.x+=w;
+    ctx.moveTo(d.x,d.y);ctx.lineTo(d.x+len*wind,d.y-len);
+  }
+  ctx.strokeStyle='rgba(189,222,247,.135)';ctx.lineWidth=.75;ctx.stroke();
+  ctx.beginPath();
+  for(let i=0;i<w/14;i++){
+    const x=w*random(),y=h*(.82+.18*random());
+    ctx.moveTo(x,y);ctx.ellipse(x,y,random()*4,.65,0,0,Math.PI*2);
+  }
+  ctx.strokeStyle='#cae7ff44';ctx.stroke();
+}
+requestAnimationFrame(frame);
+
+function select(i){
+  selected=(i+items.length)%items.length;
+  items.forEach((el,j)=>el.classList.toggle('active',j===selected));
+}
+function panel(i){
+  $('#heading').textContent=['Opciones','Créditos','Pesadilla en Veridas'][i];
+  dialog.querySelectorAll('section').forEach((el,j)=>el.hidden=j!==i);
+  dialog.showModal();
+}
+$('#back').onclick=()=>dialog.close();
+dialog.onclose=()=>items[selected].focus();
+function finish(){
+  timers.forEach(clearTimeout);timers=[];
+  intro.hidden=true;intro.style.background='';intro.querySelector('p').style.opacity=0;
+  document.body.classList.remove('play');$('main').inert=false;
+  panel(2);
+}
+function start(){
+  intro.hidden=false;$('main').inert=true;
+  document.body.classList.add('play');
+  intro.querySelector('button').focus();
+  const subtitle=intro.querySelector('p');
+  function cue(ms,fn){timers.push(setTimeout(fn,ms))}
+  cue(2700,()=>intro.style.background='black');
+  cue(4800,()=>{subtitle.textContent='Tajonar · 02:17';subtitle.style.opacity=1});
+  cue(6900,()=>subtitle.style.opacity=0);
+  cue(7800,()=>{subtitle.textContent='El ascensor acaba de subir. Estabas solo.';subtitle.style.opacity=1;thunder()});
+  cue(11200,()=>subtitle.style.opacity=0);
+  cue(12100,finish);
+}
+intro.querySelector('button').onclick=finish;
+items.forEach((el,i)=>{
+  el.onpointerenter=el.onfocus=()=>select(i);
+  el.onclick=()=>{select(i);i?panel(i-1):start()};
+});
+document.onkeydown=e=>{
+  if(dialog.open)return;
+  if(!intro.hidden){if(e.key==='Escape')finish();return}
+  if(['ArrowUp','ArrowDown'].includes(e.key)){
+    e.preventDefault();enable();select(selected+(e.key==='ArrowUp'?-1:1));items[selected].focus();
+  }
+  if(e.key==='Enter' && document.activeElement===document.body)items[selected].click();
+};
