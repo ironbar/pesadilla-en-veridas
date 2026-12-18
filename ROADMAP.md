@@ -21,7 +21,7 @@ Marcar una tarea cuando se haya probado en el juego. Mantener la lista por zonas
 - [x] Saltos a vistas, coordenadas, captura en PNG y enlace reproducible.
 - [x] Primera comparación de las tres plantas desde el explorador con los dos recorridos y la galería de Tajonar.
 - [x] Separar la luz interior de la hora exterior y conservarla en los enlaces de cámara.
-- [x] Comprobar las rutas desde la entrada a 44 zonas, la escalera en ambos sentidos, el paso al salón y las patrullas.
+- [x] Comprobar las rutas desde la entrada a 46 zonas, la escalera en ambos sentidos, el paso al salón y las patrullas.
 - [ ] Revisión de Guillermo. Confirmar las proporciones, puertas y líneas de visión de las zonas corregidas.
   - [ ] Planta 0 · acceso, recepción, mampara, sala grande, despachos, aseos y pasillo.
   - [ ] Planta 1 · escaleras, distribuidor, salas este y oeste, reuniones y servidores.
@@ -37,6 +37,13 @@ Marcar una tarea cuando se haya probado en el juego. Mantener la lista por zonas
 - Sótano · Acabados del pasillo, iluminación y equipamiento de cocina, zona del billar y acceso al salón por el césped antes de girar hacia la mesa.
 
 Las alturas, distancias y caras ocultas siguen siendo estimaciones. Si una vista no encaja, anotar el enlace y el minuto del recorrido antes de pedir otra grabación.
+
+**Segunda revisión con capturas**
+
+- [x] Abrir la escalera de recepción, retranquear la puerta del sótano y acortar el descansillo intermedio para ganar espacio frente a servidores. Conservar los 3,4 m entre plantas.
+- [x] Girar las filas de la sala grande, los monitores y sus controles. Acercarse al cristal negro o apuntar al rotulador de la primera mesa, pulsar E o tocar el aviso y dibujar. El dibujo dura hasta recargar la página.
+- [x] Reubicar la puerta del comedor antes de las dos filas, girar el billar y sus lámparas, ampliar el salón a costa del almacén 2 y dar acceso directo al atrio.
+- [ ] Validar con Guillermo el tamaño del cuarto de servidores, el ancho de los pasillos y la proporción entre salón y almacén. Son estimaciones visuales.
 
 **Uso del explorador.** WASD y arrastrar para mirar. Espacio sube, Q baja, Mayús acelera y Alt ralentiza. L cambia la luz interior, el botón de día y noche cambia el exterior, F la linterna, H oculta o muestra la interfaz y M vuelve al menú. En táctil se usan el joystick, el arrastre y las flechas de altura. La altura Y es absoluta y cada planta mide 3,4 m de suelo a suelo. El selector sitúa la cámara y FOV regula el campo de visión vertical. «Copiar vista» guarda un enlace con posición, ángulos, encuadre y luces. «Foto» descarga una captura sin interfaz con esos valores en el nombre. Para replicar el encuadre horizontal, usar la misma proporción de pantalla.
 
@@ -94,11 +101,16 @@ Estas vistas son aproximaciones para repetir la comparación. Los tiempos se cue
 | Recorrido | Cámara del juego | Qué revisar |
 |---|---|---|
 | Planta 0 · 00:07 | [Recepción](https://ironbar.github.io/pesadilla-en-veridas/#vista=16.39,1.57,19.36,-0.77,-0.06,72,0,0) | Relación entre mostrador, mampara y escalera |
-| Planta 0 · 00:24 | [Sala grande](https://ironbar.github.io/pesadilla-en-veridas/#vista=22.89,1.55,17.42,-0.55,-0.12,72,0,0) | Columnas, filas de mesas y estores |
+| Planta 0 · 00:24 | [Sala grande](https://ironbar.github.io/pesadilla-en-veridas/#vista=23.25,1.58,17.45,-0.117,-0.12,72,0,0) | Columnas, filas de mesas y estores |
 | Planta 1 · 01:33 | [Puestos del oeste](https://ironbar.github.io/pesadilla-en-veridas/#vista=5.72,5.01,5.5,0.58,-0.26,55,0,0) | Separadores, sillas de malla y equipos |
 | Planta 1 · prueba funcional | [Monitor](https://ironbar.github.io/pesadilla-en-veridas/#vista=3.46,4.87,4.4,0,-0.25,56,0,0) | Pulsar E dos veces. Comprobar que solo cambia ese monitor |
 | Sótano · 00:18 | [Comedor](https://ironbar.github.io/pesadilla-en-veridas/#vista=26.65,-1.79,19.66,1.57,-0.07,72,0,0) | Longitud de mesas y ventanas altas |
-| Sótano · 01:12 | [Salón](https://ironbar.github.io/pesadilla-en-veridas/#vista=32.19,-1.79,13.43,0.25,-0.106,72,0,0) | Transición entre tarima y césped, posición de sofás |
+| Sótano · 01:12 | [Salón](https://ironbar.github.io/pesadilla-en-veridas/#vista=29.36,-1.79,13.84,0,-0.116,72,0,0) | Transición entre tarima y césped, posición de sofás |
 | Planta 0 · acceso | [Puertas de día](https://ironbar.github.io/pesadilla-en-veridas/#vista=17.29,1.57,19.1,3.14,-0.12,78,0,0,0) | Alternar el exterior y comparar el vidrio y la calle |
 | Planta 1 · distribuidor | [Lectura](https://ironbar.github.io/pesadilla-en-veridas/#vista=17.72,5.01,16.56,2.69,-0.11,72,0,0,1) | Estantería y paso al distribuidor |
-| Sótano · acceso al salón | [Giro](https://ironbar.github.io/pesadilla-en-veridas/#vista=28.93,-1.79,15.95,-1.19,-0.08,72,0,0,1) | Tabique corto y anchura de la franja de césped |
+| Sótano · acceso al salón | [Atrio](https://ironbar.github.io/pesadilla-en-veridas/#vista=26.76,-1.79,15.92,-1.56,-0.1,72,0,0,1) | Vista directa al atrio y a «Just be you!» |
+| Planta 0 · acceso | [Escalera abierta](https://ironbar.github.io/pesadilla-en-veridas/#vista=16.3,1.58,18.3,-0.17,-0.05,63,0,0) | Vista del segundo tramo desde el mostrador |
+| Planta 0 · interacción | [Pizarra](https://ironbar.github.io/pesadilla-en-veridas/#vista=23.28,1.59,11.42,1.57,-0.04,72,0,0) | Escribir, deshacer y volver a mirar la pared |
+| Planta 1 · último tramo | [Servidores](https://ironbar.github.io/pesadilla-en-veridas/#vista=20.56,4.52,9.28,3.14,-0.085,72,0,0) | Puerta de frente y salida lateral |
+| Sótano · comedor | [Entrada](https://ironbar.github.io/pesadilla-en-veridas/#vista=17.12,-1.79,16.67,-2.61,-0.19,72,0,0) | Mesas continuas a la izquierda |
+| Sótano · billar | [Billar](https://ironbar.github.io/pesadilla-en-veridas/#vista=28.61,-1.76,19.94,-1.52,-0.177,72,0,0) | Vista transversal y pasos laterales |

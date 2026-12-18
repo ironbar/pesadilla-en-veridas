@@ -60,8 +60,12 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
    // The two halves of each landing share the same height.
    if(r>.05||!stairs(a)||!stairs(b)||a.z>8.95||b.z>8.95||Math.abs(height(a)-height(b))>.1)return false
   }
-  if(closed&&a.l===0&&(a.x-19.44)*(b.x-19.44)<0){
-   const t=(19.44-a.x)/(b.x-a.x),z=a.z+(b.z-a.z)*t
+  if(!floors.serverIsOpen&&a.l===1&&(a.z-12.13)*(b.z-12.13)<0){
+   const u=a.x+(b.x-a.x)*(12.13-a.z)/(b.z-a.z)
+   if(u>19.98&&u<21.1)return false
+  }
+  if(closed&&a.l===0&&(a.x-floors.stairDoorX)*(b.x-floors.stairDoorX)<0){
+   const t=(floors.stairDoorX-a.x)/(b.x-a.x),z=a.z+(b.z-a.z)*t
    if(z>=12&&z<13.34)return false
   }
   const dx=1/(b.x-a.x||1e-9),dz=1/(b.z-a.z||1e-9)
@@ -124,7 +128,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
  g.addColorStop(0,'#000b');g.addColorStop(1,'#0000');ctx.fillStyle=g;ctx.fillRect(0,0,64,64)
  const shadow=new T.Mesh(new T.PlaneGeometry(1.22,.83),new T.MeshBasicMaterial({transparent:true,map:new T.CanvasTexture(canvas),depthWrite:false}))
  shadow.rotation.x=-Math.PI/2;world.add(shadow)
- const patrol=(blind?[[17,15,1],[6,8,1],[25,18,1],[17,15,0],[25,18,0],[17,16,-1],[5,16,-1],[17,15,0],[9,14,0]]:chef?[[16,19.67,-1],[22.86,19.68,-1],[26.83,19.72,-1],[22.84,17.84,-1],[20,19.68,-1]]:[[17.2,14.4,0],[17.1,18,0],[25,18,0],[15,14,1],[5,8,1],[28,17,1],[17,16,-1],[23,19,-1],[31,18,-1],[5,16,-1],[9,14,0]]).map(([x,z,l])=>({x,z,l}))
+ const patrol=(blind?[[17,15,1],[6,8,1],[25,18,1],[17,15,0],[23.18,17.73,0],[17,16,-1],[5,16,-1],[17,15,0],[9,14,0]]:chef?[[16,19.67,-1],[22.86,19.68,-1],[26.83,19.72,-1],[16.98,17.84,-1],[20,19.68,-1]]:[[17.2,14.4,0],[17.1,18,0],[23.18,17.73,0],[15,14,1],[5,8,1],[28,17,1],[17,16,-1],[23,19.77,-1],[29.55,19.81,-1],[5,16,-1],[9,14,0]]).map(([x,z,l])=>({x,z,l}))
  const p={x:0,z:0,l:0}
  let swingTurn=0,originAngle=0
  let time,phase,angle,goal,route,index,seen,refresh,attack,cool,speed,run
@@ -190,8 +194,9 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
   const toward=attack?angle:next?Math.atan2(next.x-p.x,next.z-p.z):angle
   const delta=angleDiff(toward-angle)
   angle+=Math.sign(delta)*Math.min(Math.abs(delta),dt*(seen?7:4))
-  const nearDoor=p.l===0&&p.z>12&&p.z<13.35&&Math.abs(p.x-19.44)<.39
-  const halt=blind&&clear&&range<.79&&Math.abs(delta)<1.35||health.stun||(!attack&&seen&&clear&&range<1.28&&Math.abs(delta)>.54)||!next||attack||nearDoor&&door<1.28||seen&&clear&&range<1.06
+  const nearDoor=p.l===0&&p.z>12&&p.z<13.35&&Math.abs(p.x-floors.stairDoorX)<.39
+  const waiting=p.l===1&&!floors.serverIsOpen&&p.x>19.98&&p.x<21.1&&Math.abs(p.z-12.13)<.34
+  const halt=waiting||blind&&clear&&range<.79&&Math.abs(delta)<1.35||health.stun||(!attack&&seen&&clear&&range<1.28&&Math.abs(delta)>.54)||!next||attack||nearDoor&&door<1.28||seen&&clear&&range<1.06
   const sprint=!chef&&seen&&!stairs(p)&&(!clear||range>1.65)
   const pace=halt?0:(health.limp?.56:1)*(blind?1.03:chef?.78:sprint?3.37:stairs(p)?1.04:1.32)*Math.max(0,Math.cos(delta))
   speed+=Math.max(-dt*11,Math.min(dt*6,pace-speed))
