@@ -418,7 +418,10 @@ function couch(x,z,angle,n,pallet=false){
   const u=(j+.5-n/2)*.78
   part(u,.427,.027,.772,.228,.83,pallet?0x484849:0xe9dfce)
   part(u,.736,-.342,.772,.652,.195,pallet?0x353338:0xe7ddce,9,'pad',-.103)
-  if(pallet||j%2===0)part(u+.045,.693,-.103,.464,.42,.155,j%2?0xd4c19c:0xf3ebda,9,'pad',-.23)
+  if(pallet){
+   const size=[.48,.39,.51,.425][j%4]
+   part(u+.08*Math.sin(j*4),.539+size*.443,-.102,size,size,.181,[0xb59971,0xeee6d6,0x9e9688,0xd9ceb6][j%4],9,'pad',-.16-.055*j)
+  }else if(j%2===0)part(u+.045,.693,-.103,.464,.42,.155,j%2?0xd4c19c:0xf3ebda,9,'pad',-.23)
  }
 }
 function auditorium(){
@@ -603,7 +606,26 @@ function canteen(){
  }
  // Coffee island, shelves and potted herbs.
  block(16.88,21.254,.785,2.161)
- box(16.88,1.037,21.254,.832,.092,2.178,0x514942,8)
+ box(16.88,1.037,21.254,.832,.092,2.178,white)
+ box(16.88,.078,21.254,.822,.127,2.17,white)
+ // Stacked timber crates. Alternate upright books and flat piles.
+ const spines=[0x333737,0x8b4025,0xe0ca99,0x446063,0xb4a87a,0x304533]
+ for(let i=0;i<4;i++)for(let j=0;j<2;j++){
+  const z=20.47+i*.525,y=j?.578:.142
+  for(let k=0;k<5;k++)box(16.889,y+.21,z+(k-2)*.098,.02,.42,.091,0x735236,8)
+  for(let k=0;k<5;k++){
+   const c=spines[(2*i+j+k)%6],h=.232+.032*((i+3*k+j)%5)
+   if((i+j)%3===0)box(17.093,y+.025+k*.053,z+.023*Math.sin(k),.247,.048,.329,c)
+   else{
+    const v=z-.183+k*.063
+    box(17.08,y+h/2,v,.238,h,.058,c)
+    box(17.201,y+h-.057,v,.006,.011,.05,0xdfcc9f)
+   }
+  }
+ }
+ for(const z of [20.799,21.843])for(let i=0;i<13;i++){
+  ball(17.31+.027*Math.sin(i),1.143-i*.051,z+.063*Math.cos(i*3),.061,.126,.045,i%2?0x364825:0x628139,i*.87)
+ }
  for(const y of [.095,.553])box(16.88,y,21.254,.747,.048,2.121,oak,18)
  for(let i=0;i<=4;i++)box(16.88,.52,20.206+i*.525,.739,.979,.041,0x684c35,8)
  for(let i=0;i<9;i++){
@@ -749,9 +771,18 @@ function upper(){
   box(cx,.57,9.57,.61,.74,.27,white);
   block(cx,9.92,.65,1);
   const sx=cx+(cx<10?-.75:.75);
-  solid(sx,12.16,.55,1,.8,white);
-  cylinder(sx,.82,12.16,.24,.08,steel);
-  box(sx+(cx<10?-.15:.15),1.62,12.16,.04,1.05,.95,steel,10);
+  const side=cx<10?-1:1
+  block(sx,12.16,.55,1)
+  box(cx,.009,11.46,2.017,.012,4.19,0x403f3e,12)
+  const wall=cx<10?8.193:12.457
+  box(wall,1.55,11.46,.032,3.082,4.21,0x3a3736,12)
+  box(wall-side*.084,2.963,11.46,.055,.036,4.21,0xfff9ee,4)
+  box(sx,.767,12.16,.55,.15,1,white)
+  box(sx-.055*side,.845,12.16,.337,.012,.858,0x969694)
+  cylinder(sx+.186*side,.988,12.16,.031,.29,steel,10)
+  box(sx+.104*side,1.122,12.16,.217,.032,.052,steel,10)
+  box(sx+.241*side,1.69,12.16,.058,1.171,1.07,0x515353,19)
+  for(const z of [11.593,12.727])box(sx+.24*side,1.69,z,.044,1.172,.04,0xfff6eb,4)
  }
  Z(22,0,6.63,[[5.57,'ESTE',1.54]],'glass');
  X(4.62,12.55,22,[[20.27,'REUNIÓN',1.37]],'glass');
@@ -1166,13 +1197,13 @@ function firePoint(x,z,angle,bottle=true){
  beam([x+.041,.86,z],[x+.131,.43,z],.014,black)
 }
 function officeGlass(){
- // Draw an abstract street network on clear film. All marks are generated.
- const cn=document.createElement('canvas');cn.width=1024;cn.height=1024
+ // One procedural engineering drawing across the glazing, including the transom.
+ const cn=document.createElement('canvas');cn.width=2304;cn.height=1024
  const g=cn.getContext('2d')
  let state=821
  const pick=()=>((state=Math.imul(state,16807)>>>0)/4294967296)
- for(let i=0;i<35;i++){
-  g.save();g.translate(1024*pick(),1024*pick());g.rotate(pick()*3.14)
+ for(let i=0;i<85;i++){
+  g.save();g.translate(cn.width*pick(),1024*pick());g.rotate(pick()*3.14)
   g.strokeStyle='rgba(36,33,30,.36)';g.lineWidth=.95
   g.beginPath()
   for(let j=-6;j<=6;j++){
@@ -1182,13 +1213,31 @@ function officeGlass(){
   g.stroke();g.restore()
  }
  for(let i=0;i<96;i++){
-  g.beginPath();g.moveTo(-20,1200*pick());g.bezierCurveTo(340,1200*pick(),770,1100*pick(),1066,pick()*1220)
+  g.beginPath();g.moveTo(-20,1200*pick());g.bezierCurveTo(340,1200*pick(),1780,1100*pick(),2310,pick()*1220)
   g.strokeStyle=i%4?'#26202180':'#f9f7efaa';g.lineWidth=1+3*pick();g.stroke()
+ }
+ for(const [cx,cy,r] of [[1670,530,436],[362,819,297],[925,221,192]]){
+  g.save();g.translate(cx,cy)
+  g.strokeStyle='rgba(26,30,36,.56)'
+  for(let j=0;j<29;j++){
+   g.beginPath();g.lineWidth=j%5?1.1:3
+   g.arc(0,0,r*(.11+j*.034),0,Math.PI*2);g.stroke()
+  }
+  for(let j=0;j<180;j++){
+   g.rotate(Math.PI/90);g.beginPath();g.lineWidth=j%5?1:2
+   g.moveTo(j%15?-.96*r:-1.5*r,0);g.lineTo(j%5?-r:j%15?-1.075*r:r,0);g.stroke()
+   if(j%5===0){g.fillStyle='#192028ab';g.font='bold 17px monospace';g.fillText(String(2*j),-r-53,5)}
+  }
+  g.restore()
  }
  const film=new T.MeshBasicMaterial({map:new T.CanvasTexture(cn),transparent:true,depthWrite:false,side:T.DoubleSide})
  function panel(z,w,y,h){
   box(22,y,z,.035,h,w,0xd0d8db,6)
-  const panel=new T.Mesh(new T.PlaneGeometry(w,h),film)
+  const geometry=new T.PlaneGeometry(w,h),uv=geometry.attributes.uv
+  for(let i=0;i<uv.count;i++){
+   uv.setXY(i,(z+(uv.getX(i)-.5)*w-15.38)/7.12,(y+(uv.getY(i)-.5)*h)/H)
+  }
+  const panel=new T.Mesh(geometry,film)
   panel.rotation.y=-Math.PI/2;panel.position.set(21.971,y,z);panel.renderOrder=2;building.add(panel)
  }
  for(const [z,w] of [[16.09,1.42],[20.58,3.84]]){
@@ -1213,11 +1262,13 @@ function reception(){
  core();
  // A recessed worktop behind the visitor counter.
  block(20.18,17.04,3.12,.72)
- box(20.18,.59,17.37,3.08,.967,.08,0xd7cabc)
+ box(20.18,.59,17.37,3.08,.967,.08,0xf4f1ed)
  box(20.18,1.093,17.04,3.16,.052,.8,white)
  box(20.18,.096,17.337,3.04,.052,.063,0xfff5d9,4)
+ for(const x of [18.669,21.689])box(x,.098,17.049,.041,.048,.654,0xfff5e3,4)
+ for(let i=0;i<3;i++)box(19.41+i*.77,.59,17.413,.004,.953,.004,0xb7b7b7)
  box(20.18,.754,16.89,3.08,.052,.76,0xb4997d,8)
- for(const x of [18.666,21.69])box(x,.59,17.04,.058,.97,.72,0xc3ab91,8)
+ for(const x of [18.666,21.69])box(x,.59,17.04,.058,.97,.72,0xe8e6e3)
  box(20.44,1.05,16.82,.62,.33,.045,black)
  chair(19.96,16.19,-1,white)
  box(21.49,1.38,17.04,.236,.52,.131,black);box(21.49,1.43,17.112,.185,.305,.009,0xc6deed,4)
@@ -1301,12 +1352,24 @@ function furnish(){
  }
  box(8.93,1.57,20.68,.1,.94,1.75,black);
  box(8.67,1.57,20.68,.1,.94,1.75,black);
- for(let x of [7.45,11.62]){
-  solid(x,8.14,2.28,.65,.81,charcoal);
-  box(x,1.62,7.61,2.29,1.47,.09,0x93a3ac);
-  for(let s of [-.55,.55]){
-   box(x+s,.844,8.13,.85,.09,.48,white);box(x+s,.895,8.13,.65,.012,.34,grey);
-   cylinder(x+s,1,7.91,.033,.3,steel);box(x+s,1.15,8,.05,.05,.21,steel);
+ // Charcoal washroom lining, floating ceramic basins and light reveals.
+ for(const x of [6.092,13.908])box(x,1.55,9.65,.034,3.079,4.12,0x3c3837,12)
+ box(10,.007,9.65,7.83,.012,4.12,0x464342,12)
+ box(10,1.55,7.589,7.83,3.09,.027,0x393939,12)
+ for(const x of [7.45,11.62]){
+  box(x,2.947,7.757,2.44,.052,.077,0xfff5e8,4)
+  box(x,2.865,7.717,2.44,.112,.215,0x383838)
+  box(x,1.721,7.658,2.09,1.28,.059,0x515353,19)
+  for(const sign of [-1,1]){
+   box(x+sign*1.067,1.723,7.651,.047,1.212,.037,0xfff5e8,4)
+   const u=x+.563*sign
+   block(u,7.944,1.012,.64)
+   box(u,.769,7.94,1.01,.137,.646,white)
+   box(u,.839,8.001,.899,.014,.395,0xa6a4a0)
+   cylinder(u,.851,7.968,.042,.013,steel,10)
+   cylinder(u,1.002,7.742,.032,.333,steel,10)
+   box(u,1.153,7.835,.056,.034,.235,steel,10)
+   cylinder(u,.569,7.907,.031,.288,steel,10)
   }
   solid(x+1.46,9.64,.16,2.96,2.28,charcoal);cylinder(x+1.91,.212,8.5,.244,.42,white);
  }
@@ -1521,6 +1584,14 @@ function bake(){
      float u=uv.x+v.x*.41;
      col*=.72+.11*sin(4.1*u)+.22*cos(8.5*u)+.11*hash(floor(vec2(uv.y*600.,u*1.4)))+.22*rim;
      col+=.24*pow(abs(sin(u*2.6)),17.);
+    #elif K==19
+     // Smoked mirror with a view-dependent ceiling reveal and diffused light strips.
+     vec3 ray=reflect(-v,n);
+     vec2 projected=uv+vec2(abs(n.x)>.6?ray.z:ray.x,ray.y)*1.8/max(.15,dot(ray,n));
+     float mirrorStrip=abs(mod(projected.x,2.16)-1.08);
+     float cove=exp(-abs(projected.y-2.96)*10.);
+     col*=.42+.6*rim+.1*grain+.26*smoothstep(.2,.22,mirrorStrip);
+     col+=vec3(.69,.73,.76)*(cove+.49*exp(-mirrorStrip*21.)*(1.-smoothstep(2.,2.4,projected.y)));
     #elif K==15
      col*=.62+.65*hash(floor(uv*160.));
      col+=vec3(.052)*smoothstep(.2,.8,fract(uv.y*34.));
