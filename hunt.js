@@ -8,7 +8,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
  const pos=i=>({x:(i%W+.5)/5,z:(Math.floor(i/W)%D+.5)/5,l:Math.floor(i/N)-1})
  const id=(x,z,l)=>(l+1)*N+Math.floor(z*5)*W+Math.floor(x*5)
  const stairs=p=>p.x>14&&p.x<22&&p.z>7.5&&p.z<12
- const height=p=>(p.l+(stairs(p)?(p.x<18?1:-1)*.5*Math.max(0,Math.min(1,(11.8-p.z)/2.8)):0))*rise
+ const height=p=>stairs(p)?floors.stairHeight(p.x,p.z,p.l):p.l*rise
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
  function open(x,z,l,r){
   if(x<r||x>35-r||z<r||z>22.5-r||x>19.19&&x<22&&z>13.32&&z<15.35)return false
