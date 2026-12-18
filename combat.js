@@ -15,7 +15,38 @@ window.makeDamage=function(T,world,actor){
    regions.set(o,region)
   })
  }
- function pick(ray){
+ // A volley reuses local bounds across its rays. Each band covers four
+ // complete rows of the original mesh, including both boundary rings.
+ const bands=new WeakMap(),localRay=new T.Ray(),inverse=new T.Matrix4()
+ function pickVolley(ray,targets){
+  const hits=[]
+  for(const o of targets){
+   const g=o.geometry,attr=g.attributes.position,r=o.userData.rings
+   if(!r||attr.count<1000||Number.isFinite(g.drawRange.count)){
+    o.raycast(ray,hits);continue
+   }
+   localRay.copy(ray.ray).applyMatrix4(inverse.copy(o.matrixWorld).invert())
+   if(!g.boundingSphere)g.computeBoundingSphere()
+   if(!localRay.intersectsSphere(g.boundingSphere))continue
+   let data=bands.get(g)
+   if(!data||data.version!==attr.version){
+    data={version:attr.version,list:[]};bands.set(g,data)
+    const v=point()
+    for(let i=0;i<r.rows;i+=4){
+     const end=Math.min(i+4,r.rows),box=new T.Box3()
+     for(let j=i*(r.columns+1);j<(end+1)*(r.columns+1);j++)box.expandByPoint(v.fromBufferAttribute(attr,j))
+     data.list.push({box,start:i*r.columns*6,count:(end-i)*r.columns*6})
+    }
+   }
+   try{
+    for(const band of data.list)if(localRay.intersectsBox(band.box)){
+     g.setDrawRange(band.start,band.count);o.raycast(ray,hits)
+    }
+   }finally{g.setDrawRange(0,Infinity)}
+  }
+  return hits.sort((a,b)=>a.distance-b.distance)[0]
+ }
+ function pick(ray,volley=false){
   if(!root.visible||state.dead)return
   root.updateMatrixWorld(true)
   // Reject distant actors before testing the detailed face and clothing.
@@ -24,7 +55,7 @@ window.makeDamage=function(T,world,actor){
    for(let p=o;p;p=p.parent)if(!p.visible)return false
    return true
   })
-  const h=ray.intersectObjects(visible,false)[0]
+  const h=volley?pickVolley(ray,visible):ray.intersectObjects(visible,false)[0]
   if(h)return {...h,region:regions.get(h.object)}
  }
  // A frozen copy keeps the current pose, including bent joints.
@@ -135,17 +166,20 @@ window.makeDamage=function(T,world,actor){
   item.visible=false;state.disarmed=true
  }
  // Project a stylized tear onto the hit triangles. The patch follows animation.
- function scar(hit){
+ function scar(hit,pellet){
   const o=hit.object,geo=o.geometry,pos=geo.attributes.position,indices=geo.index
   const center=o.worldToLocal(hit.point.clone()),scale=o.getWorldScale(point()).x
   const normal=hit.face.normal.clone(),axis=point().set(1,.52,.21).projectOnPlane(normal).normalize()
   const up=point().crossVectors(normal,axis),verts=[],uv=[],q=point()
   for(let k=0;k<indices.count;k+=3){
+   const radius2=(pellet?.084:.135)**2/(scale*scale)
+   if(q.fromBufferAttribute(pos,indices.getX(k)).distanceToSquared(center)>radius2&&
+      q.fromBufferAttribute(pos,indices.getX(k+1)).distanceToSquared(center)>radius2&&
+      q.fromBufferAttribute(pos,indices.getX(k+2)).distanceToSquared(center)>radius2)continue
    const ids=[indices.getX(k),indices.getX(k+1),indices.getX(k+2)]
-   if(ids.every(i=>q.fromBufferAttribute(pos,i).distanceTo(center)*scale>.135))continue
    for(const i of ids){
     q.fromBufferAttribute(pos,i).sub(center).multiplyScalar(scale)
-    uv.push(q.dot(axis)/.176+.5,q.dot(up)/.044+.5,q.dot(normal))
+    uv.push(q.dot(axis)/(pellet?.074:.176)+.5,q.dot(up)/(pellet?.066:.044)+.5,q.dot(normal))
     verts.push(i)
    }
   }
@@ -159,6 +193,12 @@ window.makeDamage=function(T,world,actor){
     float width=.41*(1.-abs(x));if(d>width||abs(v.z)>.023)discard;
     gl_FragColor=vec4(d<width*.6?vec3(.15,.025,.03):vec3(.57,.08,.061),1.);
    }`})
+  if(pellet)material.fragmentShader=`varying vec3 v;void main(){
+    vec2 p=v.xy-.5;float a=atan(p.y,p.x);
+    float d=length(p)+.036*sin(9.*a)+.022*cos(17.*a);
+    if(d>.48||abs(v.z)>.021)discard;
+    gl_FragColor=vec4(mix(vec3(.055,.014,.017),vec3(.62,.085,.043),smoothstep(.15,.43,d)),1.);
+  }`
   const obj=new T.Mesh(patch,material);obj.frustumCulled=false;o.add(obj)
   const update=()=>{for(let j=0;j<verts.length;j++)P.copyAt(j,pos,verts[j]);P.needsUpdate=true}
   update();marks.push({obj,update})
@@ -166,8 +206,18 @@ window.makeDamage=function(T,world,actor){
  }
  function erase(obj){obj.removeFromParent();obj.geometry.dispose();obj.material.dispose()}
  function apply(h,weapon){
-  const r=h.region,action=weapon.effects[r.type]||'mark'
+  const r=h.region
   state.stun=weapon.stun
+  if(weapon.pellets){
+   for(const hit of weapon.pellets)if(!['head','neck'].includes(hit.region.type))scar(hit,true)
+   if(weapon.headshot)sever(anatomy.find(a=>a.type==='neck'),.57)
+   if(weapon.lethal){
+    state.dead=true
+    for(const a of anatomy)if(a.weapon)drop(a.weapon)
+   }
+   return
+  }
+  const action=weapon.effects[r.type]||'mark'
   if(action==='cut'||action==='fatal'){
    sever(r,r.surface===h.object?h.uv.y:r.endpoint)
    if(action==='fatal'){
@@ -210,7 +260,7 @@ window.makeDamage=function(T,world,actor){
   for(const a of anatomy)if(a.weapon)a.weapon.visible=true
   Object.assign(state,{dead:false,disarmed:false,stun:0,limp:false})
  }
- return {state,pick,apply,tick,reset,lowest}
+ return {parts,state,pick,apply,tick,reset,lowest}
 }
 
 // Separate first-person pass: the tool cannot clip into furniture.
@@ -309,5 +359,5 @@ window.makeAxe=function(T,hud,screen,fx){
   const clear=renderer.autoClear;renderer.autoClear=false
   renderer.clearDepth();renderer.render(layer,camera);renderer.autoClear=clear
  }
- return {tick,draw,strike,reset}
+ return {ui,tick,draw,strike,reset}
 }

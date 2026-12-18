@@ -22,7 +22,7 @@ let walls,batches,rooms,level=0,atlas,a,building;
 function beginFloor(index){
  level=index;
  building=new T.Group();building.position.y=index*rise;world.add(building);
- walls=[];batches={};rooms=[];floors[index]={walls,rooms,building};
+ walls=[];batches={};rooms=[];floors[index]={walls,rooms,building,opaque:[]};
  atlas=document.createElement('canvas');atlas.width=1792;atlas.height=1152;
  a=atlas.getContext('2d');a.scale(51.2,51.2);a.fillStyle='white';a.fillRect(0,0,35,22.5);
 }
@@ -76,6 +76,7 @@ function partition(vertical,fixed,start,end,doors=[],style='wall'){
  function run(lo,hi){
   let u=(lo+hi)/2,l=hi-lo;if(l<.01)return;
   block(vertical?fixed:u,vertical?u:fixed,vertical?.14:l,vertical?l:.14);
+  if(style!=='glass'&&style!=='window')floors[level].opaque.push({vertical,fixed,lo,hi})
   if(style==='glass'){
    piece(u,l,1.55,H,.035,0xbcd7e5,6);
    for(let j=lo;j<hi-.16;j+=1.32)piece(j,.035,1.55,H,.08,black);
@@ -250,12 +251,12 @@ function basementDoor(){
  }
 }
 function swing(dt){
- const near=!exploring&&[hunter,wanderer].some(hunter=>hunter&&!hunter.health.dead&&hunter.p.l===0&&Math.abs(hunter.p.x-stairDoorX)<1.65&&hunter.p.z>11.1&&hunter.p.z<13.52)||level===0&&Math.abs(x-stairDoorX)<1.95&&z>11.1&&z<13.52;
+ const near=!exploring&&(survival?horde.live:[hunter,wanderer]).some(hunter=>hunter&&!hunter.health.dead&&hunter.p.l===0&&Math.abs(hunter.p.x-stairDoorX)<1.65&&hunter.p.z>11.1&&hunter.p.z<13.52)||level===0&&Math.abs(x-stairDoorX)<1.95&&z>11.1&&z<13.52;
  const target=near?Math.PI*.5:0;
  openAngle+=Math.sign(target-openAngle)*Math.min(dt*3.65,Math.abs(target-openAngle));
  leaf.rotation.y=-openAngle;
  const atServer=(u,v)=>Math.abs(u-17.45)<1.05&&Math.abs(v-12.41)<1
- const open=level===1&&atServer(x,z)||!exploring&&[hunter,wanderer].some(c=>c&&c.p.l===1&&atServer(c.p.x,c.p.z))
+ const open=level===1&&atServer(x,z)||!exploring&&(survival?horde.live:[hunter,wanderer]).some(c=>c&&c.p.l===1&&atServer(c.p.x,c.p.z))
  serverGap+=Math.sign(+open-serverGap)*Math.min(dt*3,Math.abs(+open-serverGap))
  floors.serverIsOpen=serverGap>.83
  serverDoor.position.z=12.41-1.11*serverGap
@@ -2231,9 +2232,12 @@ let x,z,yaw,pitch,moving=0,joyX=0,joyY=0,drag,joyId,storm=0;
 const keys=new Set();
 function clear(){vertical=0;keys.clear();drag=null;joyId=null;joyX=joyY=0;stick.firstChild.style.transform=''}
 function free(u,v){
+ if(survival&&horde.live.some(e=>!e.health.dead&&e.p.l===level&&Math.hypot(e.p.x-u,e.p.z-v)<.57&&Math.hypot(e.p.x-u,e.p.z-v)<Math.hypot(e.p.x-x,e.p.z-z)))return false
+ if(!survival){
  if(chef&&level===-1&&!chef.health.dead&&Math.hypot(chef.p.x-u,chef.p.z-v)<.65&&Math.hypot(chef.p.x-u,chef.p.z-v)<Math.hypot(chef.p.x-x,chef.p.z-z))return false;
  for(const enemy of [wanderer])if(enemy&&!enemy.health.dead&&enemy.p.l===level&&Math.hypot(enemy.p.x-u,enemy.p.z-v)<.6&&Math.hypot(enemy.p.x-u,enemy.p.z-v)<Math.hypot(enemy.p.x-x,enemy.p.z-z))return false;
  if(hunter&&!hunter.health.dead&&hunter.p.l===level&&Math.hypot(hunter.p.x-u,hunter.p.z-v)<.59&&Math.hypot(hunter.p.x-u,hunter.p.z-v)<Math.hypot(hunter.p.x-x,hunter.p.z-z))return false;
+ }
  if(obstructs(u,v))return false;
  for(const [l,r,t,b] of walls){
   if(u>l-.235&&u<r+.235&&v>t-.235&&v<b+.235)return false;
@@ -2331,8 +2335,9 @@ function label(){
  for(const i of [-1,0,1])for(const m of floors[i].building.children)if(m.userData.ink)m.material.color.setHex(m.userData.ink).multiplyScalar(night ? .19 : 1);
  uniforms.dim.value=+night;uniforms.flashlight.value=+torch;
 }
-mode.onclick=()=>{night=!night;storm=performance.now()+3100;label()};
+mode.onclick=()=>{if(survival)return;night=!night;storm=performance.now()+3100;label()};
 lamp.onclick=()=>{torch=!torch;label()};
+let survival=false,horde,axe
 let wanderer, wandererLoad, chef, chefLoad, hunter, loading, combat
 const bruise=document.createElement('div')
 bruise.style.cssText='position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse,transparent 23%,#9c0c06b8 100%)'
@@ -2340,6 +2345,11 @@ root.append(bruise)
 function fx(kind,d){
  if(!audio||!noise||audio.state!=='running'||d>14)return
  const vol=Math.min(1,2.3/(d+.1))
+ if(kind==='blast'){
+  const t=audio.currentTime
+  layer(4100,.62,t,.095);layer(390,1.35,t,.42);layer(105,1.5,t,.68);layer(870,.22,t+.089,.39)
+ }
+ if(kind==='pump'){layer(2800,.22,audio.currentTime,.11);layer(950,.33,audio.currentTime+.105,.086)}
  if(kind==='step')layer(145,.39*vol,audio.currentTime,.18)
  if(kind==='swing')layer(1700,.18*vol,audio.currentTime,.24)
  if(kind==='hit'){layer(230,.84,audio.currentTime,.31);layer(840,.28,audio.currentTime,.14)}
@@ -2369,7 +2379,7 @@ function tick(t){
  requestAnimationFrame(tick);
  const dtLift=Math.max(0,(t-lastTime)/1000);
  const dt=Math.min(.05,dtLift);lastTime=t;
- if(editor.open)return
+ if(editor.open||survival&&horde.over)return
  swing(dt);
  advanceLift(Math.min(.25,dtLift));
  const key=c=>+keys.has(c);
@@ -2388,7 +2398,7 @@ function tick(t){
  eye.rotation.set(pitch,yaw,0,'YXZ');
  const name=rooms.find(([,l,a,r,b])=>x>=l&&x<=r&&z>=a&&z<=b)?.[0];
  const place=passenger?'Ascensor · '+floorCode(Math.round(carY/rise)):inCar()?floorCode(level)+' · Ascensor':floorCode(level)+' · '+(onStairs()?'Escalera':name||'Distribuidor');
- if(!exploring)showLift();
+ if(!exploring&&!survival)showLift();
  if(root.querySelector('b').textContent!==place)root.querySelector('b').textContent=place;
  if(t>storm){
   storm=t+12000+rnd()*14000
@@ -2396,11 +2406,11 @@ function tick(t){
  }
  if(exploring)uniforms.pulse.value=0;
  uniforms.pulse.value*=Math.exp(-dt*3.2);
- const flash=uniforms.pulse.value
+ const flash=uniforms.pulse.value+(survival?horde.flash:0)
  fill.intensity=(night?.12:1.34)+flash
  key.intensity=night?.08:1.42
  rim.intensity=(night?.34:1.1)+flash*2
- if(!exploring){
+ if(!exploring&&!survival){
  hunter?.tick(dt,{x,z,l:level},passenger||inCar()||inThreshold(),openAngle)
  wanderer?.tick(dt,{x,z,l:level},passenger||inCar()||inThreshold(),openAngle)
  if(passenger&&wanderer)wanderer.root.visible=false
@@ -2412,7 +2422,7 @@ function tick(t){
  const view=[flyY,wanderer?.root.visible,chef?.root.visible,hunter?.root.visible,state,destination,carY,doorGap,openAngle,serverGap,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
  const swinging=!exploring&&combat.tick(dt,eye,[hunter,chef,wanderer].filter(Boolean),{x,z,l:level},openAngle,passenger||inCar()||inThreshold(),night,torch,moving)
  if(view===lastView&&!wanderer?.root.visible&&!chef?.root.visible&&!hunter?.root.visible&&!swinging)return;
- if(lastView!==view)inspectPC();
+ if(!survival&&lastView!==view)inspectPC();
  lastView=view;
  if(post&&dt>.04)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);
  if(!exploring&&slowFrames>=18){
@@ -2429,11 +2439,17 @@ function bind(){
  addEventListener('blur',clear);
  addEventListener('keydown',e=>{
   if(!game.active)return;
+  if(survival&&horde.over){
+   if(['KeyM','Escape'].includes(e.code))leave()
+   if(!e.repeat&&e.code==='Enter')restart()
+   return
+  }
+  if(survival&&e.code==='KeyR'&&!e.repeat)horde.reload()
   if(editor.open||e.target.matches?.('select,input'))return
   keys.add(e.code);
   if(e.repeat)return;
   if(e.code==='Escape'||e.code==='KeyM')leave();
-  if(e.code==='KeyE'&&!togglePC()&&!exploring)callLift()
+  if(!survival&&e.code==='KeyE'&&!togglePC()&&!exploring)callLift()
   if(e.code==='KeyF')lamp.click()
   if(e.code==='KeyL')mode.click()
   if(exploring){
@@ -2463,7 +2479,7 @@ function bind(){
  };
  screen.onlostpointercapture=()=>drag=null;
  screen.onclick=e=>{
-  if(exploring||aimLift(e))return;
+  if(exploring||survival&&horde.over||!survival&&aimLift(e))return;
   if(e.pointerType!=='touch'&&e.button===0)combat.strike();
   if(e.pointerType==='mouse'&&screen.requestPointerLock&&!document.pointerLockElement){
     try{screen.requestPointerLock()?.catch(()=>{})}catch{}
@@ -2738,7 +2754,11 @@ function updateOutside(t){
  exteriorLighting.seed.value=(storm%999)*.041;
 }
 
-function enter(explore=false){
+function restart(){
+ clear();setLevel(0);x=17.28;z=21.51;yaw=-.135;pitch=-.046;moving=0
+ torch=true;label();resetLift();horde.reset();lastTime=performance.now()
+}
+function enter(explore=false,zombies=false){
  if(game.active)return;
  root.hidden=false;
  if(!renderer){
@@ -2748,11 +2768,17 @@ function enter(explore=false){
    eye=new T.PerspectiveCamera(72,1,.035,185);
    beginFloor(0);architecture();reception();furnish();bake();
    beginFloor(1);upper();bake();
-   beginFloor(-1);basement();bake();setLevel(0);makePost();makeOutside();buildCar();combat=makeAxe(T,root,screen,fx);bind();
+   beginFloor(-1);basement();bake();setLevel(0);makePost();makeOutside();buildCar();axe=makeAxe(T,root,screen,fx)
+   horde=makeSurvival({T,world,root,eye,floors,rise,fx,struck,lightActor,restart,leave,reduce,uniforms})
+   bind();
   }catch(err){
    console.error(err);hint.textContent='No se pudo iniciar el entorno 3D. Comprueba que WebGL esté disponible.';return;
   }
  }
+ survival=zombies
+ combat=survival?horde:axe
+ axe.ui.hidden=survival
+ mode.hidden=survival
  exploring=!!explore
  root.classList.toggle('exploring',exploring);root.classList.remove('clean')
  shuffleWallpapers()
@@ -2760,22 +2786,26 @@ function enter(explore=false){
  flyY=1.61;eye.fov=72;moving=0;slowFrames=0
  game.active=true;$('main').inert=true;scene.classList.remove('haunt');
  lastView="";setLevel(0);resetLift();clear();x=17.28;z=21.51;yaw=-.135;pitch=-.046;
- exteriorLighting.dim.value=1;night=false;torch=false;label();quality=1;resizeGame();combat.reset()
- if(exploring){
+ exteriorLighting.dim.value=1;night=survival;torch=survival;label();quality=1;resizeGame();combat.reset()
+ if(survival){
+  for(const npc of [hunter,chef,wanderer])npc?.reset()
+ }else if(exploring){
   if(!post){makePost();resizeGame()}
   for(const npc of [hunter,chef,wanderer])npc?.reset()
   const saved=survey.fromURL()
   if(saved)flyTo(saved)
  }else spawn()
  hint.textContent=matchMedia('(pointer:coarse)').matches?'Lleva el círculo al borde para correr · Arrastra para mirar':'WASD · Moverse   /   Shift · Correr   /   Clic o espacio · Hacha   /   M · Menú';
+ if(survival)hint.textContent=matchMedia('(pointer:coarse)').matches?'Arrastra para apuntar · 10 bajas = +1 vida':'Clic o espacio · Disparar    /    R · Recargar    /    10 bajas = +1 vida'
  hint.style.opacity=1;tip=setTimeout(()=>hint.style.opacity=0,4300);
  lastTime=performance.now();storm=lastTime+6500;requestAnimationFrame(tick);
 }
 function leave(){
+ if(survival)horde.stop()
  game.active=false;root.hidden=true;motor(false);clear();clearTimeout(tip);
  if(document.pointerLockElement)document.exitPointerLock();
  if(exploring&&survey.fromURL())history.replaceState(null,'',location.pathname+location.search)
- $('main').inert=false;items[exploring?1:0].focus();
+ $('main').inert=false;items[exploring?2:survival?1:0].focus();
 }
 exit.onclick=leave
 function openView(){

@@ -1,12 +1,21 @@
 'use strict';
 // Gonzalo V3. The mesh is built in millimetres, with +Z facing forward.
-window.makeGonzalo=function(images){
+window.makeGonzalo=function(images,cache){
 let texIndex=0;
 function cloth(rgb){return mat(new THREE.Color(...rgb.map(x=>(x/255)**2.2)))}
 function mapped(p,n,h,W,H,fn,rough=.86){
  const image=images[texIndex++]
+ // Share rigid meshes and maps across the horde. Joint deformation needs private buffers.
+ const moving=/^(Brazo|Pierna)/.test(p.name)
+ if(cache?.has(image)){
+  const src=cache.get(image),o=mesh(p,moving?src.geometry.clone():src.geometry,src.material)
+  o.userData.rings=src.userData.rings
+  return o
+ }
  const map=new T.Texture(image);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;map.needsUpdate=true
- return grid(p,mat(0xffffff,rough,0,map),n,h,fn)
+ const o=grid(p,mat(0xffffff,rough,0,map),n,h,fn)
+ if(cache)cache.set(image,{geometry:moving?o.geometry.clone():o.geometry,material:o.material,userData:o.userData})
+ return o
 }
 const T=THREE,pi=Math.PI,{sin,cos,abs,pow,sqrt,exp,max,min}=Math,V=(...a)=>new T.Vector3(...a),mix=(a,b,t)=>a+(b-a)*t,cl=t=>max(0,min(1,t)),g=(x,s)=>exp(-(x*x)/(s*s))
 const root=new T.Group();root.name="Gonzalo";root.scale.setScalar(.001)
@@ -82,6 +91,7 @@ head.rotation.x=.023
 const neck=mapped(root,52,30,512,256,(u,v,col)=>{let a=(2*u-1)*pi,y=1355+v*213
  return [(61+12*g(y-1425,50))*sin(a),y,-3+v*10+67*cos(a)+10*g(y-1443,42)*max(0,cos(a))+2*g(y-1410,32)*max(0,cos(a))]})
 const threads=[0x140f10,0x221916,0x342824,0x483a31,0x211c1c,0x55463c].map(c=>mat(c,.72))
+if(!cache?.has("hair")){
 function fiber(curve,r,m){
  const points=curve.getPoints(16),axis=V(0,0,1)
  grid(head,m,1,16,(u,v)=>{
@@ -127,6 +137,7 @@ for(let s of [-1,1]){
  let path=[a,a.clone().add(V(s*(4+11*rnd()),5+7*rnd(),3*rnd())),a.clone().lerp(b,.47).add(V(0,3+7*rnd(),rnd()*9)),b]
  fiber(new T.CatmullRomCurve3(path),.11+.13*rnd(),threads[i%6])
  }
+}
 }
 let body=part("Punto de lana")
 const H=y=>(1500-y)*1.2
@@ -197,7 +208,8 @@ function digit(points,radii){
  }
 }
 // Batch the hair into six meshes. Keep a lower-detail scalp beyond close range.
-const strands=new T.Group();head.add(strands)
+const strands=cache?.get("hair")?.clone()||new T.Group();head.add(strands)
+if(!strands.children.length)
 for(const m of threads){
  const xyz=[],uv=[],norm=[],indices=[]
  for(const o of [...head.children])if(o.material===m){
@@ -210,6 +222,7 @@ for(const m of threads){
  for(const [k,a,n] of [['position',xyz,3],['uv',uv,2],['normal',norm,3]])geo.setAttribute(k,new T.Float32BufferAttribute(a,n))
  geo.setIndex(indices);mesh(strands,geo,m)
 }
+if(cache&&!cache.has('hair'))cache.set('hair',strands)
 const hips=part('Cadera'),spine=part('Columna',hips,0,940,0)
 function parentAt(child,parent,y){
  parent.add(child);child.position.y-=y

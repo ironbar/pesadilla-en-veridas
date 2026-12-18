@@ -224,7 +224,7 @@ function start(){
 intro.querySelector('button').onclick=finish;
 items.forEach((el,i)=>{
   el.onpointerenter=el.onfocus=()=>select(i);
-  el.onclick=()=>{select(i);if(i===0)start();else if(i===1)office.enter(true);else panel(i-2)};
+  el.onclick=()=>{select(i);if(i===0)start();else if(i===1)office.enter(false,true);else if(i===2)office.enter(true);else panel(i-3)};
 });
 document.onkeydown=e=>{
   if(window.office?.active)return;

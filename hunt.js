@@ -1,10 +1,10 @@
 'use strict';
 // Navigation grid derived from the same furniture and walls as the player.
 // The middle of the U-shaped landing is the only link between floors.
-window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
+window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde){
  const blind=actor.blind,chef=actor.kitchen,inside=p=>p.l===-1&&p.x>14&&p.x<28&&p.z>17&&p.z<22.5
  const W=175,D=113,N=W*D,L=N*3,R=.27
- const grid=new Uint8Array(L),parents=new Int32Array(L),queue=new Int32Array(L)
+ const grid=horde?.grid||new Uint8Array(L),parents=new Int32Array(L),queue=new Int32Array(L)
  const pos=i=>({x:(i%W+.5)/5,z:(Math.floor(i/W)%D+.5)/5,l:Math.floor(i/N)-1})
  const id=(x,z,l)=>(l+1)*N+Math.floor(z*5)*W+Math.floor(x*5)
  const stairs=p=>floors.onStairs(p.x,p.z,p.l)
@@ -14,11 +14,12 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
   if(x<r||x>35-r||z<r||z>22.5-r||x>19.19&&x<22&&z>13.32&&z<15.35)return false
   return !floors[l].walls.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r)
  }
- for(let i=0;i<L;i++){
+ if(!horde?.grid)for(let i=0;i<L;i++){
   const {x,z,l}=pos(i)
   grid[i]=+(open(x,z,l,R)&&(!chef||l===-1&&x>14.35&&x<27.65&&z>17.35&&z<22.15))
   if(stairs({x,z,l})&&(l===1&&x<floors.seam&&z<9.1||l===-1&&x>=floors.seam))grid[i]=0
  }
+ if(horde)horde.grid=grid
  function link(i,d){
   const col=i%W,row=Math.floor(i/W)%D
   if(row>=38&&row<45){
@@ -99,7 +100,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
   if(!fall){
    // Prefer falling backwards, but turn into the aisle when furniture blocks it.
    turn=0
-   for(const offset of [0,.52,-.52,1,-1,1.55,-1.55,2.2,-2.2,Math.PI]){
+   for(const offset of [horde?(Math.random()-.5)*1.5:0,.52,-.52,1,-1,1.55,-1.55,2.2,-2.2,Math.PI]){
     const a=angle+offset
     if(line(p,{x:p.x-1.31*Math.sin(a),z:p.z-1.31*Math.cos(a),l:p.l},.23)){
      turn=offset;break
@@ -111,7 +112,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
   const reach=ease(fall/.74),land=ease((fall-.12)/.69)
   const bounce=.064*Math.sin(Math.PI*ease((fall-.81)/.19))
   const yaw=angle+turn*reach,tilt=-Math.PI*.5*land+bounce
-  pose(time,phase,Math.min(1,speed/1.24)*(1-reach),0,0,2,0)
+  pose(horde&&fall===1?0:time,phase,Math.min(1,speed/1.24)*(1-reach),0,0,2,0)
   actor.rest?.(reach,Math.sin(Math.PI*reach))
   for(const s of spread)s.pivot.rotation.z=s.angle*ease(fall/.91)
   root.rotation.set(tilt,yaw,0,'YXZ')
@@ -159,6 +160,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
   if(!blind&&(chef||time>3.9)&&clear&&(seen||range<3||Math.abs(angleDiff(aim-angle))<1.29)){
    seen={...player,until:time+6}
   }
+  if(horde)seen={...player,until:Infinity}
   if(seen&&time>seen.until)seen=null
   if(!health.disarmed&&!health.stun&&!attack&&cool<=0&&seen&&clear&&range<1.28&&Math.abs(angleDiff(aim-angle))<.54)attack=.001
   // Proximity only triggers the swing. The heading is independent of player bearing.
@@ -198,12 +200,15 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
   const waiting=p.l===1&&!floors.serverIsOpen&&p.z>11.85&&p.z<12.97&&Math.abs(p.x-17.555)<.34
   const halt=waiting||blind&&clear&&range<.79&&Math.abs(delta)<1.35||health.stun||(!attack&&seen&&clear&&range<1.28&&Math.abs(delta)>.54)||!next||attack||nearDoor&&door<1.28||seen&&clear&&range<1.06
   const sprint=!chef&&seen&&!stairs(p)&&(!clear||range>1.65)
-  const pace=halt?0:(health.limp?.56:1)*(blind?1.03:chef?.78:sprint?3.37:stairs(p)?1.04:1.32)*Math.max(0,Math.cos(delta))
+  const pace=halt?0:(health.limp?.56:1)*(blind?1.03:chef?.78:sprint?(horde?horde.speed:3.37):stairs(p)?1.04:1.32)*Math.max(0,Math.cos(delta))
   speed+=Math.max(-dt*11,Math.min(dt*6,pace-speed))
   let step=halt?0:Math.min(dt*speed,dist(p,next))
   if(step){
    const k=step/dist(p,next),old=p.x
-   p.x+=(next.x-p.x)*k;p.z+=(next.z-p.z)*k
+   const nx=p.x+(next.x-p.x)*k,nz=p.z+(next.z-p.z)*k
+   const blocked=horde&&horde.live.some(e=>e.p!==p&&!e.health.dead&&e.p.l===p.l&&
+    Math.hypot(e.p.x-nx,e.p.z-nz)<.56&&dist(e.p,p)>Math.hypot(e.p.x-nx,e.p.z-nz)&&dist(e.p,player)<=range)
+   if(!blocked){p.x=nx;p.z=nz}
    if(chef){p.x=Math.max(14.35,Math.min(27.65,p.x));p.z=Math.max(17.35,Math.min(22.15,p.z))}
    if(stairs(p)&&p.z<9.1&&(old<floors.seam)!==(p.x<floors.seam))p.l+=p.x>old?1:-1
   }
@@ -231,5 +236,8 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
   attack=0;cool=1.2;if(!blind)seen={...player,until:time+6}
   return damage.apply(h,weapon)
  }
- return {tick,reset,p,root,aim,hit,health}
+ return {tick,reset,p,root,aim,hit,health,path,shadow,parts:damage.parts,pick:damage.pick,
+  settled:()=>fall===1&&damage.parts.every(o=>o.settled),
+  place(at,player){reset();Object.assign(p,at);angle=Math.atan2(player.x-p.x,player.z-p.z);phase=Math.random()*6.28}
+ }
 }
