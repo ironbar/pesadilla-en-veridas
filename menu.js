@@ -119,19 +119,24 @@ async function prepareVisitor(){
   camera.position.set(0,1.35,4)
   const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'})
   renderer.setSize(342,189,false)
-  scene.querySelector('i').append(renderer.domElement)
   room.add(actor.root,new T.HemisphereLight(0x9fc5db,0x384548,.55))
   for(const [color,i,x,y,z] of [[0xffffd9,4,-2,4,-3],[0xbcd9de,.85,3,2,1]]){
    const lamp=new T.DirectionalLight(color,i)
    lamp.position.set(x,y,z);room.add(lamp)
   }
-  renderer.render(room,camera) // Warm up shaders before the timed appearance.
-  let previous=-1
+  // Never display a shader warm-up frame or a stale pose from a previous visit.
+  await renderer.compileAsync(room,camera)
+  renderer.render(room,camera)
+  renderer.clear()
+  scene.querySelector('i').append(renderer.domElement)
+  let finished=false
   visitor=t=>{
-   if(t>=4){if(previous!==-1)renderer.clear();previous=-1;return}
-   const frame=Math.floor(t*24)
-   if(frame===previous)return
-   previous=frame
+   if(t>=4){
+    if(!finished)renderer.clear()
+    finished=true
+    return
+   }
+   finished=false
    const glance=Math.exp(-((t-2)**2)/.32)
    actor.root.position.x=-1.42+.71*t
    actor.root.rotation.y=1.48-.37*glance
@@ -144,17 +149,20 @@ async function prepareVisitor(){
 function frame(t){
   if(window.office?.active){requestAnimationFrame(frame);return}
   requestAnimationFrame(frame);
+  if(t>haunt-2200&&!visitor&&!preparing&&intro.hidden&&!reduce.checked)prepareVisitor()
+  if(t>haunt && visitor && intro.hidden && !reduce.checked){
+    crossing=t;scene.classList.add('haunt');
+    haunt=t+34000+random()*28000;
+  }
+  if(scene.classList.contains('haunt')){
+    const elapsed=(t-crossing)/1000
+    visitor(elapsed)
+    if(elapsed>=7)scene.classList.remove('haunt')
+  }
   if(t-last<16)return;
   const dt=Math.min(45,t-last);last=t;
   ctx.clearRect(0,0,w,h);
   if(t>next)flash(t);
-  if(t>haunt-2200&&!visitor&&!preparing&&intro.hidden&&!reduce.checked)prepareVisitor()
-  if(t>haunt && visitor && intro.hidden && !reduce.checked){
-    crossing=t;scene.classList.add('haunt');
-    setTimeout(()=>scene.classList.remove('haunt'),7200);
-    haunt=t+34000+random()*28000;
-  }
-  if(scene.classList.contains('haunt'))visitor((t-crossing)/1000)
   const age=t-strike;
   if(age<1300 && light.checked){
     const k=Math.exp(-age/330);
