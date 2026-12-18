@@ -17,13 +17,13 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
  for(let i=0;i<L;i++){
   const {x,z,l}=pos(i)
   grid[i]=+(open(x,z,l,R)&&(!chef||l===-1&&x>14.35&&x<27.65&&z>17.35&&z<22.15))
-  if(stairs({x,z,l})&&(l===1&&x<18||l===-1&&x>=18))grid[i]=0
+  if(stairs({x,z,l})&&(l===1&&x<floors.seam&&z<9.1||l===-1&&x>=floors.seam))grid[i]=0
  }
  function link(i,d){
   const col=i%W,row=Math.floor(i/W)%D
   if(row>=38&&row<45){
-   if(col===89&&d===1)return i+1+N
-   if(col===90&&d===-1)return i-1-N
+   if(col===Math.round(floors.seam*5)-1&&d===1)return i+1+N
+   if(col===Math.round(floors.seam*5)&&d===-1)return i-1-N
   }
   return i+d
  }
@@ -60,8 +60,8 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
    // The two halves of each landing share the same height.
    if(r>.05||!stairs(a)||!stairs(b)||a.z>8.95||b.z>8.95||Math.abs(height(a)-height(b))>.1)return false
   }
-  if(!floors.serverIsOpen&&a.l===1&&(a.x-14.105)*(b.x-14.105)<0){
-   const u=a.z+(b.z-a.z)*(14.105-a.x)/(b.x-a.x)
+  if(!floors.serverIsOpen&&a.l===1&&(a.x-17.555)*(b.x-17.555)<0){
+   const u=a.z+(b.z-a.z)*(17.555-a.x)/(b.x-a.x)
    if(u>11.85&&u<12.97)return false
   }
   if(closed&&a.l===0&&(a.x-floors.stairDoorX)*(b.x-floors.stairDoorX)<0){
@@ -128,7 +128,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
  g.addColorStop(0,'#000b');g.addColorStop(1,'#0000');ctx.fillStyle=g;ctx.fillRect(0,0,64,64)
  const shadow=new T.Mesh(new T.PlaneGeometry(1.22,.83),new T.MeshBasicMaterial({transparent:true,map:new T.CanvasTexture(canvas),depthWrite:false}))
  shadow.rotation.x=-Math.PI/2;world.add(shadow)
- const patrol=(blind?[[17,15,1],[6,8,1],[25,18,1],[17,15,0],[23.18,17.73,0],[17,16,-1],[5,16,-1],[17,15,0],[9,14,0]]:chef?[[16,19.67,-1],[22.86,19.68,-1],[26.83,19.72,-1],[16.98,17.84,-1],[20,19.68,-1]]:[[17.2,14.4,0],[17.1,18,0],[23.18,17.73,0],[15,14,1],[5,8,1],[28,17,1],[17,16,-1],[23,19.77,-1],[29.55,19.81,-1],[5,16,-1],[9,14,0]]).map(([x,z,l])=>({x,z,l}))
+ const patrol=(blind?[[18.4,15,1],[4.1,8,1],[25,18,1],[17,15,0],[23.18,17.73,0],[17,16,-1],[5,16,-1],[17,15,0],[9,14,0]]:chef?[[16,19.67,-1],[22.86,19.68,-1],[26.83,19.72,-1],[16.98,17.84,-1],[20,19.68,-1]]:[[17.2,14.4,0],[17.1,18,0],[23.18,17.73,0],[18.4,14,1],[8.3,6.1,1],[28,17,1],[17,16,-1],[23,19.77,-1],[29.55,19.81,-1],[5,16,-1],[9,14,0]]).map(([x,z,l])=>({x,z,l}))
  const p={x:0,z:0,l:0}
  let swingTurn=0,originAngle=0
  let time,phase,angle,goal,route,index,seen,refresh,attack,cool,speed,run
@@ -195,7 +195,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
   const delta=angleDiff(toward-angle)
   angle+=Math.sign(delta)*Math.min(Math.abs(delta),dt*(seen?7:4))
   const nearDoor=p.l===0&&p.z>12&&p.z<13.35&&Math.abs(p.x-floors.stairDoorX)<.39
-  const waiting=p.l===1&&!floors.serverIsOpen&&p.z>11.85&&p.z<12.97&&Math.abs(p.x-14.105)<.34
+  const waiting=p.l===1&&!floors.serverIsOpen&&p.z>11.85&&p.z<12.97&&Math.abs(p.x-17.555)<.34
   const halt=waiting||blind&&clear&&range<.79&&Math.abs(delta)<1.35||health.stun||(!attack&&seen&&clear&&range<1.28&&Math.abs(delta)>.54)||!next||attack||nearDoor&&door<1.28||seen&&clear&&range<1.06
   const sprint=!chef&&seen&&!stairs(p)&&(!clear||range>1.65)
   const pace=halt?0:(health.limp?.56:1)*(blind?1.03:chef?.78:sprint?3.37:stairs(p)?1.04:1.32)*Math.max(0,Math.cos(delta))
@@ -205,7 +205,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
    const k=step/dist(p,next),old=p.x
    p.x+=(next.x-p.x)*k;p.z+=(next.z-p.z)*k
    if(chef){p.x=Math.max(14.35,Math.min(27.65,p.x));p.z=Math.max(17.35,Math.min(22.15,p.z))}
-   if(stairs(p)&&p.z<9.1&&(old<18)!==(p.x<18))p.l+=p.x>old?1:-1
+   if(stairs(p)&&p.z<9.1&&(old<floors.seam)!==(p.x<floors.seam))p.l+=p.x>old?1:-1
   }
   run=Math.min(1,Math.max(0,(speed-1.32)/2.05))
   const last=phase

@@ -203,20 +203,25 @@ function lights(){
 }
 // Both staircases wrap around two landings.
 const crossStart=16.48,crossRun=3.04,stepHeight=rise/20
+// The upper flight runs under the west corridor before turning south.
+const seam=floors.seam=19.6, upperStart=18.42, upperDepth=(20.4-upperStart)/7
 floors.stairHeight=(x,z,l)=>{
- const left=x<18,lower=left?l:l-1
+ const left=x<seam,lower=left?l:l-1
  const clamp=t=>Math.max(0,Math.min(t,1))
  if(l===1&&z>=11.5)return rise-stepHeight*4*clamp((x-19.2)/1.2)
- if(l===1&&x>=19.52)return 16*stepHeight
+ if(lower===0){
+  if(x<=16.48)return stepHeight*4*clamp((11.8-z)/1.2)
+  return stepHeight*(4+7*clamp((x-upperStart)/(7*upperDepth))+5*clamp((z-9.08)/1.55))
+ }
  const short=4*clamp((11.8-z)/1.2)
  const across=12*clamp((x-crossStart)/crossRun)
  return lower*rise+stepHeight*(across+(left?short:8-short))
 }
 function slab(y,h,c,k){
  // Only the ground ceiling and first floor share the extended stair opening.
- const apron=(level===0&&k===2||level===1&&k===1)
-  ?[[0,12,19.2,13.32],[22,12,35,13.32],[0,13.32,35,22.5]]:[[0,12,35,22.5]]
- for(const [l,t,r,b] of [[0,0,35,7.5],...apron,[0,7.5,14,12],[22,7.5,35,12]])
+ const upperOpening=level===0&&k===2||level===1&&k===1
+ const edge=upperOpening?19.2:14, end=upperOpening?13.32:12
+ for(const [l,t,r,b] of [[0,0,35,7.5],[0,end,35,22.5],[0,7.5,edge,end],[22,7.5,35,end]])
   box((l+r)/2,y,(t+b)/2,r-l,h,b-t,c,k);
 }
 let leaf,openAngle=0,serverDoor,serverGap=0;
@@ -249,7 +254,7 @@ function swing(dt){
  const target=near?Math.PI*.5:0;
  openAngle+=Math.sign(target-openAngle)*Math.min(dt*3.65,Math.abs(target-openAngle));
  leaf.rotation.y=-openAngle;
- const atServer=(u,v)=>Math.abs(u-14)<1.35&&Math.abs(v-12.41)<1
+ const atServer=(u,v)=>Math.abs(u-17.45)<1.05&&Math.abs(v-12.41)<1
  const open=level===1&&atServer(x,z)||!exploring&&[hunter,wanderer].some(c=>c&&c.p.l===1&&atServer(c.p.x,c.p.z))
  serverGap+=Math.sign(+open-serverGap)*Math.min(dt*3,Math.abs(+open-serverGap))
  floors.serverIsOpen=serverGap>.83
@@ -259,9 +264,9 @@ function swing(dt){
 }
 function core(){
  const finish=level<0?'linen':'taupe'
- X(7.5,14,22,[],level===0?'dark':finish);if(level!==1)Z(14,7.5,13,[],level===0?'dark':finish);Z(22,7.5,level===1?13.32:13,[],finish)
+ X(7.5,level===1?19.2:14,22,[],level===0?'dark':finish);if(level!==1)Z(14,7.5,13,[],level===0?'dark':finish);Z(22,7.5,level===1?13.32:13,[],finish)
  if(level<0)X(12,16.48,22,[],finish)
- else if(level===1)X(11.5,14,16.48,[],finish)
+ else if(level===1)Z(19.2,7.5,11.5,[],finish)
  else solid(19.9,12,.76,.14,2.71,charcoal)
  if(level===0)basementDoor();
  if(level===0){
@@ -274,22 +279,23 @@ function core(){
   for(const u of [16.48,18,19.49])cylinder(u,.8,11.946,.021,1.58,steel,10)
   box(16.45,.987,9.86,.02,1.12,1.65,0xaabdc2,6)
   box(19.513,1.55,10.54,.05,3.1,2.91,charcoal)
-  for(let i=0;i<12;i++){
-   const h=.17*(5+i),u=crossStart+crossRun*(i+.5)/12
-   box(u,h+.457,9.077,crossRun/12-.003,.927,.018,0xa5bdc1,6)
+  for(let i=0;i<7;i++){
+   const h=.17*(5+i),u=upperStart+(i+.5)*upperDepth
+   box(u,h+.457,9.077,upperDepth-.003,.927,.018,0xa5bdc1,6)
   }
-  beam([16.4,1.66,9.034],[19.63,3.79,9.034],.034,steel)
-  for(let j=0;j<4;j++){
-   const x=16.48+j*1.012,y=.84+j*.68
-   cylinder(x,y+.427,9.034,.022,.894,steel,10)
+  box(17.45,1.14,9.077,1.94,.92,.018,0xa5bdc1,6)
+  beam([16.4,1.66,9.034],[upperStart,1.66,9.034],.034,steel)
+  beam([upperStart,1.66,9.034],[20.4,2.85,9.034],.034,steel)
+  for(const x of [16.48,17.45,upperStart,19.41,20.4]){
+   const y=.68+Math.max(0,x-upperStart)*1.19/1.98
+   cylinder(x,y+.48,9.034,.022,.96,steel,10)
   }
  }else if(level<0)solid(18,10.54,3.04,2.92,H,0xc4b8ac)
  else{
-  solid(18.44,10.29,3.92,2.42,H,0x99938a)
-  box(16.6,-.08,11.75,5.2,.16,.5,0xe5e1db,1)
+  solid(19.835,10.29,1.13,2.42,H,0x99938a)
   box(20.96,1.2,13.34,2.08,3.8,.08,0x99938a)
  }
- if(level!==0)block(level===1?15.26:20.74,10.54,2.5,2.92);
+ if(level<0)block(20.74,10.54,2.5,2.92);
  if(level===0)box(20.75,-.08,11.9,2.46,.16,.2,grey);
  if(level<1)box(15.26,-.08,11.9,2.46,.16,.2,grey);
  // Lift opens towards the staircase, on the west face of the shaft.
@@ -907,13 +913,8 @@ function lounge(){
  for(const z of [19.694,20.514,21.496])box(15.274,.183,z,.031,.227,.03,white)
  for(let i=0;i<4;i++)box(15.08,.31+i*.041,20.11,.253,.04,.35,[oak,white,charcoal,white][i])
 
- firePoint(16.32,11.62,0,false)
- box(15.36,1.315,11.695,.717,.734,.202,0x807a70,10)
- beam([14.811,3.088,11.621],[14.811,1.467,11.621],.024,steel)
- beam([14.811,1.467,11.621],[15.056,1.467,11.621],.024,steel)
- for(const h of [1.617,2.75])cylinder(14.811,h,11.621,.032,.066,steel,10)
- box(15.102,1.312,11.805,.119,.114,.038,0x551815)
- textPanel('BIE',15.36,2.09,11.60,.275,.26,0,'#a41c23')
+ firePoint(19.64,11.59,0,false)
+
 }
 function roller(x,z,w,vertical=false,h=1.47){
  box(x,2.54-h/2,z,vertical?.037:w,h,vertical?w:.037,0x222327,9)
@@ -944,22 +945,22 @@ function upper(){
  Z(0,0,22.5,[],'window');Z(35,0,22.5,[],'window');
  core();lights();
  function rug(l,t,r,b){box((l+r)/2,.002,(t+b)/2,r-l,.004,b-t,0x575a61,3)}
- rug(0,17.15,14.7,22.5);rug(13,0,22,4.62);rug(22,6.63,30,14.85);
+ rug(0,17.15,14.7,22.5);rug(17.45,0,22,4.62);rug(22,6.63,30,14.85);
  // Two work areas, connected through the central lobby.
- Z(9.95,7.5,15.78,[],'taupe')
- Z(12.55,0,7.5,[[5.67,'OESTE',1.47]])
- X(7.5,9.95,14)
- X(13.34,9.95,14,[],'dark')
- Z(11.975,13.34,15.78,[],'dark')
- X(15.78,9.95,14,[[10.96,'WC',1.04],[12.99,'WC',1.04]],'dark')
- Z(14,7.5,11.85,[],'taupe')
- Z(14,12.97,15.78,[],'taupe')
- box(14,2.69,12.41,.14,.82,1.12,0x99938a)
- for(const z of [11.85,12.97])box(14,1.15,z,.16,2.3,.062,white)
- box(14,2.283,12.41,.16,.067,1.19,white)
+ Z(13.4,7.5,15.78,[],'taupe')
+ Z(17.45,0,7.5,[[6.03,'OESTE',1.47]],'taupe')
+ X(7.5,13.4,17.45)
+ X(13.34,13.4,17.45,[],'dark')
+ Z(15.425,13.34,15.78,[],'dark')
+ X(15.78,13.4,17.45,[[14.41,'WC',1.04],[16.44,'WC',1.04]],'dark')
+ Z(17.45,7.5,11.85,[],'taupe')
+ Z(17.45,12.97,15.78,[],'taupe')
+ box(17.45,2.69,12.41,.14,.82,1.12,0x99938a)
+ for(const z of [11.85,12.97])box(17.45,1.15,z,.16,2.3,.062,white)
+ box(17.45,2.283,12.41,.16,.067,1.19,white)
  serverDoor=new T.Group()
  serverDoor.rotation.y=-Math.PI/2
- serverDoor.position.set(14.105,0,12.41)
+ serverDoor.position.set(17.555,0,12.41)
  building.add(serverDoor)
  function trim(x,y,z,w,h,d,c){
    const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color:c}))
@@ -972,12 +973,17 @@ function upper(){
   trim(0,1.807,-.03,.319,.164,.007,0x265880)
   trim(0,1.663,-.03,.319,.102,.007,0x628499)
   for(let i=0;i<6;i++)trim(0,1.57-i*.023,-.03,.24,.007,.006,grey)
- textPanel('SERVIDORES',14.081,2.45,12.41,.84,.16,Math.PI/2)
- room('Servidores',9.95,7.5,14,13.34)
- room('Aseos',9.95,13.34,14,15.78)
- room('Sala oeste',0,0,9.95,17.15);room('Sala oeste',9.95,0,12.55,7.5)
+ textPanel('SERVIDORES',17.531,2.45,12.41,.84,.16,Math.PI/2)
+ room('Servidores',13.4,7.5,17.45,13.34)
+ room('Aseos',13.4,13.34,17.45,15.78)
+ room('Sala oeste',0,0,13.4,17.15);room('Sala oeste',13.4,0,17.45,7.5)
+ room('Pasillo oeste',17.45,4.62,19.2,11.5)
+ for(const z of [8.44,10.73]){
+  box(18.32,3.08,z,.59,.025,.59,steel)
+  box(18.32,3.06,z,.55,.02,.55,0xfffcf4,4)
+ }
  for(let j=0;j<6;j++){
-  const cx=10.62+(j%3)*.94,cz=j<3?8.23:10.7
+  const cx=14.07+(j%3)*.94,cz=j<3?8.23:10.7
   solid(cx,cz,.88,1.03,2.18,black);
   for(let n=0;n<16;n++){
    box(cx,.19+n*.12,cz+.53,.8,.103,.055,0x33383e);
@@ -985,11 +991,11 @@ function upper(){
    for(let k=0;k<3;k++)box(cx+.18+k*.047,.19+n*.12,cz+.566,.018,.014,.012,rnd()<.87?0x7affa1:0xffb746,5);
   }
  }
- for(const cx of [10.96,12.99]){
+ for(const cx of [14.41,16.44]){
   cylinder(cx,.24,14.01,.305,.46,white)
   box(cx,.57,13.58,.61,.74,.27,white)
   block(cx,13.93,.65,1)
-  const side=cx<12?-1:1,sx=cx+side*.69
+  const side=cx<15.45?-1:1,sx=cx+side*.69
   block(sx,15.09,.45,.75)
   box(cx,.009,14.56,1.87,.012,2.28,0x403f3e,12)
   box(sx,.767,15.09,.45,.15,.75,white)
@@ -999,10 +1005,10 @@ function upper(){
   box(sx+.21*side,1.69,15.09,.035,1.17,.77,0x515353,19)
  }
  Z(22,0,6.63,[[5.57,'ESTE',1.54]],'glass');
- X(4.62,12.55,22,[[20.27,'REUNIÓN',1.37]],'glass');
- meeting(16.9,2.32,5.36,6);
- box(12.66,1.58,2.42,.1,1.28,2.32,black);
- plant(21.27,.77);room('Reunión',12.55,0,22,4.62);
+ X(4.62,17.45,22,[[20.27,'REUNIÓN',1.37]],'glass');
+ meeting(19.75,2.28,2.78,3);
+ box(17.56,1.58,2.42,.1,1.28,2.32,black);
+ plant(21.27,.77);room('Reunión',17.45,0,22,4.62);
  const cuts=[0,3.32,6.07,10.53,14.7],titles=['RR. HH.','Reunión','Despacho','Contabilidad'];
  const holes=[];
  for(let j=0;j<4;j++){
@@ -1050,8 +1056,8 @@ function upper(){
   box(cx,1.046,cz,.04,.51,n*1.56-.04,0xd1c7ac,9)
   box(cx,1.31,cz,.044,.018,n*1.56-.04,steel,10)
  }
- for(const x of [2.2,5.75,9.64])bench(x,2.92,3)
- for(const x of [1.67,4.96,8.25])bench(x,10.9,4)
+ for(const x of [2.2,6.65,11.1])bench(x,2.92,3)
+ for(const x of [2.1,6.25,10.4])bench(x,10.9,4)
  for(const x of [23.84,26.99,30.14,33.29]){
   bench(x,2.91,3)
   bench(x,19.46,3)
@@ -1060,15 +1066,15 @@ function upper(){
   bench(31.23,z,2,[1])
   bench(34.56,z,2,[-1])
  }
- for(const [cx,cz] of [[.62,.68],[9.36,6.89],[13.16,6.98],[30.56,14.32],[34.34,.5],[34.4,21.99]])plant(cx,cz)
+ for(const [cx,cz] of [[.62,.68],[9.36,6.89],[14.16,6.98],[30.56,14.32],[34.34,.5],[34.4,21.99]])plant(cx,cz)
  lounge()
- for(const [x,z] of [[6.94,16.784],[9.5,15.32]]){
+ for(const [x,z] of [[6.94,16.784],[12.9,15.32]]){
   solid(x,z,.619,.449,.771,white)
   box(x,.88,z,.514,.194,.345,0x242528,9,'pad')
   box(x,.987,z,.404,.055,.271,0x333333)
   box(x,1.022,z,.286,.014,.206,white)
  }
- for(const [x,z] of [[4.56,11.21],[1.99,8.05]]){
+ for(const [x,z] of [[5.85,11.21],[2.42,8.05]]){
   for(let i=0;i<6;i++)box(x+(i%3)*.075,.787+.006*i,z+.044*Math.sin(i),.124,.033,.268,i%2?0xbb4327:0x9d3218,9,'pad',.13*i)
  }
  for(const z of [2.24,6.14,12.55,15.16])roller(.21,z,2.35,true)
@@ -1080,13 +1086,13 @@ function upper(){
   box(x,.009,z,.296,.016,.267,steel,10)
   box(x,.018,z,.264,.004,.238,0x87827c)
  }
- for(const [x,z] of [[7.55,4.69],[6.51,13.99],[31.5,16.48]]){
+ for(const [x,z] of [[8.84,4.69],[8.46,13.99],[31.5,16.48]]){
   solid(x,z,.398,.398,H,0xc1bdb4,12)
  }
 }
 function floorCode(i){return i===-1?'−1':'0'+i}
 function setLevel(i){level=i;walls=floors[i].walls;rooms=floors[i].rooms}
-floors.onStairs=(x,z,l)=>x>14&&x<22&&z>7.5&&(l===1?z<11.5||x>19.2&&z<13.32:z<12)
+floors.onStairs=(x,z,l)=>x>14&&x<22&&z>7.5&&(l===1?x>19.2&&z<13.32:z<12)
 function onStairs(){return floors.onStairs(x,z,level)}
 function nearStairDoors(){return x>13&&x<23&&z>=12&&z<16}
 // The upstairs enclosure is visible through the open entrance to the flight.
@@ -1103,12 +1109,12 @@ function elevation(){
 }
 function walk(dx,dz){
  const old=x;
- if(level===1&&serverGap<.83&&Math.abs(x+dx-14.08)<.25&&Math.abs(z-12.41)<.68)dx=0;
+ if(level===1&&serverGap<.83&&Math.abs(x+dx-17.555)<.25&&Math.abs(z-12.41)<.68)dx=0;
  if(level===0&&z>12&&z<13.34&&openAngle<1.28&&Math.abs(x+dx-stairDoorX)<.27)dx=0;
  if(free(x+dx,z))x+=dx;
  if(free(x,z+dz))z+=dz;
  // Switch storeys at the midpoint of the transverse flight.
- if(onStairs()&&z<9.1&&(old<18)!==(x<18))setLevel(level+(x>old?1:-1));
+ if(onStairs()&&z<9.1&&(old<seam)!==(x<seam))setLevel(level+(x>old?1:-1));
 }
 // A single car serves three independent landing doors. Heights are in metres.
 const lift=document.createElement('div');
@@ -1381,7 +1387,7 @@ function showLift(){
 }
 
 function stairFlights(){
- // Four steps, a turn, twelve transverse steps and four to the landing.
+ // The upper flight splits the middle twelve treads around the corner.
  const below=level<0,stone=below?0xe0d4bf:0x645e56
  function tread(x,y,z,w,d,dx,dz){
   if(below){
@@ -1399,19 +1405,25 @@ function stairFlights(){
   if(below)tread(20.74,.17*(i+17),10.75+.3*i,2.44,.3,0,-1)
   else tread(20.25-.3*i,.17*(i+17),12.41,.3,1.82,1,0)
  }
- for(let i=0;i<12;i++)tread(crossStart+crossRun*(i+.5)/12,.17*(5+i),8.29,crossRun/12,1.58,-1,0)
+ if(below){
+  for(let i=0;i<12;i++)tread(crossStart+crossRun*(i+.5)/12,.17*(5+i),8.29,crossRun/12,1.58,-1,0)
+ }else{
+  box((crossStart+upperStart)/2,.594,8.29,upperStart-crossStart,.172,1.58,stone,12)
+  for(let i=0;i<7;i++)tread(upperStart+(i+.5)*upperDepth,.17*(5+i),8.29,upperDepth,1.58,-1,0)
+  for(let i=0;i<5;i++)tread(21.18,.17*(12+i),9.235+i*.31,1.56,.31,0,-1)
+ }
  for(const [x,y] of [[15.26,.68],[20.74,2.72]]){
   if(!below&&x>18){
-   box(x,y-.086,8.29,2.44,.172,1.58,stone,12)
-   box(21.18,y-.086,11.2,1.56,.172,4.24,stone,12)
-   box(19.96,3.06,10.29,.88,.68,2.42,0x99938a)
+   box(21.18,1.784,8.29,1.56,.172,1.58,stone,12)
+   box(21.18,y-.086,11.975,1.56,.172,2.69,stone,12)
+   box(19.96,2.55,10.29,.88,1.7,2.42,0x99938a)
    continue
   }
   const d=3.1;box(x,y-.086,7.5+d/2,2.44,.172,d,stone,below?1:12)
  }
  // Wall-mounted continuous stainless handrail and return brackets.
  const path=[[14.17,.97,11.94],[14.17,1.65,10.59],[14.17,1.65,7.69],[16.48,1.65,7.69],[19.52,3.69,7.69],[21.83,3.69,7.69],[21.83,3.69,10.59],[21.83,4.37,11.94]]
- if(!below)path.splice(6,2,[21.83,3.69,13.18],[20.4,3.69,13.18],[19.2,4.37,13.18])
+ if(!below)path.splice(3,5,[upperStart,1.65,7.69],[20.4,2.84,7.69],[21.83,2.84,7.69],[21.83,2.84,9.08],[21.83,3.69,10.63],[21.83,3.69,13.18],[20.4,3.69,13.18],[19.2,4.37,13.18])
  for(let j=1;j<path.length;j++)beam(path[j-1],path[j],.034,steel)
  for(const [x,y,z] of path){
   const side=z>7.7&&(below||z<13)
@@ -1433,7 +1445,7 @@ function stairFlights(){
  for(const x of [14,22])box(x,3.25,10.25,.14,.3,5.5,below?0xc4b8ac:0x99938a)
  box(18,3.25,7.5,8,.3,.14,below?0xc4b8ac:0x99938a)
  if(below)box(18,3.25,10.505,3.04,.3,2.85,0x99938a)
- else box(18,3.25,10.29,3.04,.3,2.42,0xb0a899)
+ else box(19.2,3.25,8.29,.14,.3,1.58,0xb0a899)
  if(below)box(18,3.25,12,3.04,.3,.14,0x99938a)
 }
 function firePoint(x,z,angle,bottle=true){
@@ -2140,7 +2152,7 @@ function bake(){
     #if K==14
      float halo=1.-smoothstep(.012,.167,mod(P.y+.001,.17));
      if(abs(n.y)>.6){
-      float along=P.x<16.48?11.8-P.z:P.z>11.49?20.4-P.x:P.x-16.48;
+      float along=P.x<16.48?11.8-P.z:P.z>11.49?20.4-P.x:P.z>9.08?P.z-9.08:P.x-18.42;
       float gap=P.z<9.1&&P.x>16.48&&P.x<19.52?3.04/12.:.3;
       halo=pow(clamp(mod(along,gap)/gap,0.,1.),3.);
      }

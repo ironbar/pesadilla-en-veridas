@@ -9,7 +9,7 @@ function makeExplorer(root, go, capture, nudge){
   ['Pasillo',13.49,1.61,14.57,1.57,0],
   ['Escalera',15.29,1.61,12.58,0,.12],
   ['Distribuidor',18.39,5.01,15.95,3.14,-.06],
-  ['Sala oeste',7.19,5.01,15.48,.57,-.09],
+  ['Sala oeste',15.85,5.01,6.06,1.51,-.09],
   ['Sala este',23.11,5.01,16.18,-1.94,-.09],
   ['Reuniones',32.89,5.01,10.87,1.57,-.06],
   ['Rellano',15.32,-1.79,12.55,0,.06],
@@ -24,7 +24,8 @@ function makeExplorer(root, go, capture, nudge){
   ['Pizarra',23.28,1.59,11.42,1.57,-.04],
   ['Servidores',19.91,4.62,12.41,1.571,-.055],
   ['Entrada al comedor',17.12,-1.79,16.67,-2.61,-.19],
-  ['Escalera abierta',16.3,1.58,18.3,-.17,-.05]
+  ['Escalera abierta',16.3,1.58,18.3,-.17,-.05],
+  ['Pasillo oeste',18.34,5.01,12.52,0,-.08]
  ]
  const panel=document.createElement('div')
  panel.id='survey'
