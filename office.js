@@ -1658,6 +1658,7 @@ function glassBoard(){
  strokes.push([[294,347],[305,402],[312,366],[329,415],[345,342],[354,399],[371,356],[395,354],[448,368],[479,374],[593,376]])
  redrawInk()
 }
+const builderWallpaper=2
 function wallpaper(brand){
  if(wallpapers[brand])return wallpapers[brand]
  const cn=document.createElement('canvas');cn.width=768;cn.height=432
@@ -1668,7 +1669,21 @@ function wallpaper(brand){
   g.beginPath();g.moveTo(-20,248+i*6);g.bezierCurveTo(323,630,550,180+i*5,810,340+i*5)
   g.strokeStyle='#7adaff55';g.stroke()
  }
- if(brand){
+ if(brand===builderWallpaper){
+  const photo=new Image()
+  photo.onload=()=>{
+   // Extend the edge colours behind the portrait, keeping the whole photo visible.
+   const w=Math.round(cn.height*photo.width/photo.height)
+   g.filter='blur(18px)'
+   g.drawImage(photo,-48,-48,864,528)
+   g.filter='none'
+   g.fillStyle='#14133166';g.fillRect(0,0,768,432)
+   g.drawImage(photo,(768-w)/2,0,w,432)
+   map.needsUpdate=true
+   lastView=''
+  }
+  photo.src='albanil.webp'
+ }else if(brand){
   g.fillStyle='#11192b';g.beginPath();g.arc(257,201,101,0,7);g.fill()
   g.font='64px Arial';g.fillStyle='white';g.fillText('das',241,224)
   g.fillStyle='#254d96';g.fillText('·nano',362,224)
@@ -1680,7 +1695,7 @@ function wallpaper(brand){
 }
 function registerPC(x,z,s){
  const point=quarterTurn?{x:z+s*.033,z:-x}:{x,z:z+s*.033}
- workstations.push({...point,sideways:quarterTurn,s,level,building,brand:Math.floor(workstations.length/2)%2})
+ workstations.push({...point,sideways:quarterTurn,s,level,building,brand:workstations.length%9===0?builderWallpaper:Math.floor(workstations.length/2)%2})
 }
 function togglePC(){
  if(boardReady){
