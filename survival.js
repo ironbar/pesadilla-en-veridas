@@ -394,14 +394,14 @@ window.makeSurvival=function({loadCiego,T,world,root,eye,floors,rise,fx,struck,l
    }
   }
   showBodies(player)
-  if(cool>.46&&cool-dt<=.46)fx('pump',0)
+  if(cool>.54&&cool-dt<=.54)fx('pump',0)
   cool=Math.max(0,cool-dt);mode.flash=Math.max(0,mode.flash-dt*11)
   if(cool<.66)cross.classList.remove('hit')
   if(queued&&!mode.over)fire(player)
   if((wantsReload||!ammo)&&!cool&&!load){
    wantsReload=false;load=.51
   }
-  if(load>0&&(load-=dt)<=0){fx('pump',0);load=++ammo<6?.48:0}
+  if(load>0&&(load-=dt)<=0){fx('shell',0);load=++ammo<6?.48:0}
   updateSpray(dt)
   gun.animate(eye.aspect,walk,cool,load,mode.flash,reduce.checked)
   hud()

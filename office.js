@@ -2342,14 +2342,43 @@ let wanderer, wandererLoad, chef, chefLoad, hunter, loading, combat
 const bruise=document.createElement('div')
 bruise.style.cssText='position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse,transparent 23%,#9c0c06b8 100%)'
 root.append(bruise)
+// Carmelomike, Real shotgun (shot & reload), CC BY 4.0. See in-game credits.
+// One mono buffer, in seconds: three reports, action, cartridge.
+let shotgunBuffer, loadingShotgun=false, lastReport=-1
+async function prepareShotgun(){
+ if(!audio||loadingShotgun||shotgunBuffer)return
+ loadingShotgun=true
+ try{
+  const response=await fetch('shotgun.wav')
+  if(!response.ok)throw Error(response.status)
+  shotgunBuffer=await audio.decodeAudioData(await response.arrayBuffer())
+ }catch(error){console.warn('Escopeta sin muestra de audio',error)}
+ finally{loadingShotgun=false}
+}
+prepareShotgun()
+function playShotgun(kind){
+ if(!shotgunBuffer)return false
+ const source=audio.createBufferSource()
+ source.buffer=shotgunBuffer
+ source.connect(master)
+ if(kind==='blast'){
+  lastReport=lastReport<0?Math.floor(Math.random()*3):(lastReport+1+Math.floor(Math.random()*2))%3
+  source.start(0,lastReport*.8,.8)
+ }else if(kind==='pump')source.start(0,2.4,.42)
+ else source.start(0,2.82,.34)
+ return true
+}
 function fx(kind,d){
  if(!audio||!noise||audio.state!=='running'||d>14)return
+ // Retain a procedural fallback if the recording is unavailable.
+ if((kind==='blast'||kind==='pump'||kind==='shell')&&playShotgun(kind))return
  const vol=Math.min(1,2.3/(d+.1))
  if(kind==='burst'){layer(620,.82,audio.currentTime+.05,.27);layer(2500,.22,audio.currentTime+.1,.32)}
  if(kind==='blast'){
   const t=audio.currentTime
   layer(4100,.62,t,.095);layer(390,1.35,t,.42);layer(105,1.5,t,.68);layer(870,.22,t+.089,.39)
  }
+ if(kind==='shell')layer(2100,.18,audio.currentTime,.12)
  if(kind==='pump'){layer(2800,.22,audio.currentTime,.11);layer(950,.33,audio.currentTime+.105,.086)}
  if(kind==='step')layer(145,.39*vol,audio.currentTime,.18)
  if(kind==='swing')layer(1700,.18*vol,audio.currentTime,.24)
@@ -2765,6 +2794,7 @@ function restart(){
 }
 function enter(explore=false,zombies=false){
  if(game.active)return;
+ if(zombies)prepareShotgun()
  root.hidden=false;
  if(!renderer){
   try{
