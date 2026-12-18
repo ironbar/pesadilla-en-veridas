@@ -206,21 +206,28 @@ const crossStart=16.48,crossRun=3.04,stepHeight=rise/20
 floors.stairHeight=(x,z,l)=>{
  const left=x<18,lower=left?l:l-1
  const clamp=t=>Math.max(0,Math.min(t,1))
- if(l===1&&z>=10.5)return rise
- const short=4*clamp(((l===1?10.5:11.8)-z)/1.2)
+ if(l===1&&z>=11.5)return rise-stepHeight*4*clamp((x-19.2)/1.2)
+ if(l===1&&x>=19.52)return 16*stepHeight
+ const short=4*clamp((11.8-z)/1.2)
  const across=12*clamp((x-crossStart)/crossRun)
  return lower*rise+stepHeight*(across+(left?short:8-short))
 }
 function slab(y,h,c,k){
- for(const [l,t,r,b] of [[0,0,35,7.5],[0,12,35,22.5],[0,7.5,14,12],[22,7.5,35,12]])
+ // Only the ground ceiling and first floor share the extended stair opening.
+ const apron=(level===0&&k===2||level===1&&k===1)
+  ?[[0,12,19.2,13.32],[22,12,35,13.32],[0,13.32,35,22.5]]:[[0,12,35,22.5]]
+ for(const [l,t,r,b] of [[0,0,35,7.5],...apron,[0,7.5,14,12],[22,7.5,35,12]])
   box((l+r)/2,y,(t+b)/2,r-l,h,b-t,c,k);
 }
 let leaf,openAngle=0,serverDoor,serverGap=0;
 const stairDoorX=floors.stairDoorX=20.28;
 function basementDoor(){
  // Recess the fire door behind the lift fascia.
- Z(stairDoorX,12,13.34,[[12.67,'SÓTANO  ↓',1.20]],'dark');
- box(20.72,1.55,13.314,2.56,3.1,.045,charcoal);block(20.72,13.314,2.56,.045);
+ // The lintel sits below the returning treads.
+ for(const z of [12.035,13.305])solid(stairDoorX,z,.14,.07,2.7,charcoal)
+ box(stairDoorX,2.535,12.67,.14,.33,1.2,charcoal)
+ textPanel('SÓTANO  ↓',stairDoorX-.081,2.507,12.67,.94,.205,-Math.PI/2)
+ box(20.72,1.33,13.314,2.56,2.66,.045,charcoal);block(20.72,13.314,2.56,.045);
  Z(22,13,13.32,[],'dark');
  leaf=new T.Group();leaf.position.set(stairDoorX-.01,0,13.23);building.add(leaf);
  function panel(x,y,z,w,h,d,color){
@@ -242,20 +249,20 @@ function swing(dt){
  const target=near?Math.PI*.5:0;
  openAngle+=Math.sign(target-openAngle)*Math.min(dt*3.65,Math.abs(target-openAngle));
  leaf.rotation.y=-openAngle;
- const atServer=(u,v)=>u>19.62&&u<21.58&&v>11.05&&v<13.36
+ const atServer=(u,v)=>Math.abs(u-14)<1.35&&Math.abs(v-12.41)<1
  const open=level===1&&atServer(x,z)||!exploring&&[hunter,wanderer].some(c=>c&&c.p.l===1&&atServer(c.p.x,c.p.z))
  serverGap+=Math.sign(+open-serverGap)*Math.min(dt*3,Math.abs(+open-serverGap))
  floors.serverIsOpen=serverGap>.83
- serverDoor.position.x=20.54+1.11*serverGap
+ serverDoor.position.z=12.41-1.11*serverGap
  serverDoor.children.forEach(m=>m.material.color.copy(m.userData.day??=m.material.color.clone()).multiplyScalar(night?(torch?.54:.11):1))
  leaf.children.forEach(part=>part.material.color.copy(part.userData.day??=part.material.color.clone()).multiplyScalar(night?(torch ? .54:.11):1));
 }
 function core(){
  const finish=level<0?'linen':'taupe'
- X(7.5,14,22,[],level===0?'dark':finish);Z(14,7.5,13,[],level===0?'dark':finish);Z(22,7.5,13,[],finish)
+ X(7.5,14,22,[],level===0?'dark':finish);if(level!==1)Z(14,7.5,13,[],level===0?'dark':finish);Z(22,7.5,level===1?13.32:13,[],finish)
  if(level<0)X(12,16.48,22,[],finish)
- else if(level===1)X(12,14,16.48,[],finish)
- else X(12,19.52,stairDoorX,[],'dark')
+ else if(level===1)X(11.5,14,16.48,[],finish)
+ else solid(19.9,12,.76,.14,2.71,charcoal)
  if(level===0)basementDoor();
  if(level===0){
   block(18,10.54,3.04,2.92)
@@ -278,9 +285,9 @@ function core(){
   }
  }else if(level<0)solid(18,10.54,3.04,2.92,H,0xc4b8ac)
  else{
-  solid(18,9.84,3.04,1.52,H,0x99938a)
-  solid(17.24,11.335,1.52,1.47,H,0x99938a)
-  box(19.985,-.08,11.25,3.97,.16,1.5,0xe5e1db,1)
+  solid(18.44,10.29,3.92,2.42,H,0x99938a)
+  box(16.6,-.08,11.75,5.2,.16,.5,0xe5e1db,1)
+  box(20.96,1.2,13.34,2.08,3.8,.08,0x99938a)
  }
  if(level!==0)block(level===1?15.26:20.74,10.54,2.5,2.92);
  if(level===0)box(20.75,-.08,11.9,2.46,.16,.2,grey);
@@ -298,39 +305,7 @@ function core(){
   stairFlights()
   return
  }
- if(level===1){
-  // Technical closet at the head of the stairs, with a sliding pocket door.
-  block(19.63,12.13,.7,.14);block(21.55,12.13,.9,.14)
-  Z(19.28,12.13,13.34,[],'taupe')
-  box(19.456,1.55,13.319,.273,H,.04,0xaaa49d)
-  box(20.64,2.68,12.13,2.72,.84,.12,0xaaa49d)
-  for(const u of [19.64,21.55])box(u,1.135,12.13,u<20?.69:.89,2.27,.127,0xaaa49d)
-  for(const u of [19.98,21.1])box(u,1.15,12.062,.062,2.3,.16,white)
-  box(20.54,2.283,12.062,1.19,.067,.16,white)
-  serverDoor=new T.Group();serverDoor.position.set(20.54,0,11.967);building.add(serverDoor)
-  function trim(x,y,z,w,h,d,c){
-   const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color:c}))
-   m.position.set(x,y,z);serverDoor.add(m)
-  }
-  trim(0,1.13,0,1.082,2.25,.04,0xd4cfc5)
-  trim(-.38,1.027,-.058,.039,.127,.072,steel)
-  trim(-.325,1.061,-.102,.157,.028,.023,black)
-  trim(0,1.655,-.024,.34,.516,.006,white)
-  trim(0,1.807,-.03,.319,.164,.007,0x265880)
-  trim(0,1.663,-.03,.319,.102,.007,0x628499)
-  for(let i=0;i<6;i++)trim(0,1.57-i*.023,-.03,.24,.007,.006,grey)
-  textPanel('SERVIDORES',20.54,2.45,12.055,.79,.153,Math.PI)
-  room('Servidores',19.28,12.13,22,13.34)
-  for(const u of [19.64,21.58]){
-   solid(u,12.763,.53,.937,2.13,black)
-   const f=u<20?1:-1
-   for(let j=0;j<14;j++){
-    box(u+f*.27,.21+j*.128,12.76,.022,.106,.792,0x34383b)
-    box(u+f*.284,.21+j*.128,12.55,.012,.021,.036,0x77edab,5)
-   }
-  }
-  return
- }
+ if(level===1)return
  stairFlights()
  textPanel('SALIDA   →',15.37,2.63,7.59,.558,.213,0,'#13634a')
  box(15.37,2.813,7.625,.356,.097,.112,white)
@@ -932,13 +907,13 @@ function lounge(){
  for(const z of [19.694,20.514,21.496])box(15.274,.183,z,.031,.227,.03,white)
  for(let i=0;i<4;i++)box(15.08,.31+i*.041,20.11,.253,.04,.35,[oak,white,charcoal,white][i])
 
- firePoint(16.32,12.22,0,false)
- box(15.36,1.315,12.218,.717,.734,.202,0x807a70,10)
- beam([14.811,3.088,12.221],[14.811,1.467,12.221],.024,steel)
- beam([14.811,1.467,12.221],[15.056,1.467,12.221],.024,steel)
- for(const h of [1.617,2.75])cylinder(14.811,h,12.221,.032,.066,steel,10)
- box(15.102,1.312,12.332,.119,.114,.038,0x551815)
- textPanel('BIE',15.36,2.09,12.11,.275,.26,0,'#a41c23')
+ firePoint(16.32,11.62,0,false)
+ box(15.36,1.315,11.695,.717,.734,.202,0x807a70,10)
+ beam([14.811,3.088,11.621],[14.811,1.467,11.621],.024,steel)
+ beam([14.811,1.467,11.621],[15.056,1.467,11.621],.024,steel)
+ for(const h of [1.617,2.75])cylinder(14.811,h,11.621,.032,.066,steel,10)
+ box(15.102,1.312,11.805,.119,.114,.038,0x551815)
+ textPanel('BIE',15.36,2.09,11.60,.275,.26,0,'#a41c23')
 }
 function roller(x,z,w,vertical=false,h=1.47){
  box(x,2.54-h/2,z,vertical?.037:w,h,vertical?w:.037,0x222327,9)
@@ -971,40 +946,57 @@ function upper(){
  function rug(l,t,r,b){box((l+r)/2,.002,(t+b)/2,r-l,.004,b-t,0x575a61,3)}
  rug(0,17.15,14.7,22.5);rug(13,0,22,4.62);rug(22,6.63,30,14.85);
  // Two work areas, connected through the central lobby.
- Z(8.1,6.32,17.15,[[15.5,'',1.34]],'taupe');
- Z(12.55,0,13.64,[[5.37,'OESTE',1.47],[8.14,'SISTEMAS']]);
- X(6.32,8.1,12.55);X(9.27,8.1,12.55,[],'dark');
- Z(10.36,9.27,13.64,[],'dark');
- X(13.64,8.1,12.55,[[9.52,'WC',1.04],[11.24,'WC',1.04]],'dark');
- room('Sistemas',8.1,6.32,12.55,9.27);
- room('Aseos',8.1,9.27,12.55,13.64);
- room('Sala oeste',0,0,8.1,17.15);room('Sala oeste',8.1,0,12.55,6.32);
- for(let j=0;j<3;j++){
-  const cx=8.83+j*.94;
-  solid(cx,7.04,.88,1.03,2.18,black);
+ Z(9.95,7.5,15.78,[],'taupe')
+ Z(12.55,0,7.5,[[5.67,'OESTE',1.47]])
+ X(7.5,9.95,14)
+ X(13.34,9.95,14,[],'dark')
+ Z(11.975,13.34,15.78,[],'dark')
+ X(15.78,9.95,14,[[10.96,'WC',1.04],[12.99,'WC',1.04]],'dark')
+ Z(14,7.5,11.85,[],'taupe')
+ Z(14,12.97,15.78,[],'taupe')
+ box(14,2.69,12.41,.14,.82,1.12,0x99938a)
+ for(const z of [11.85,12.97])box(14,1.15,z,.16,2.3,.062,white)
+ box(14,2.283,12.41,.16,.067,1.19,white)
+ serverDoor=new T.Group()
+ serverDoor.rotation.y=-Math.PI/2
+ serverDoor.position.set(14.105,0,12.41)
+ building.add(serverDoor)
+ function trim(x,y,z,w,h,d,c){
+   const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color:c}))
+   m.position.set(x,y,z);serverDoor.add(m)
+  }
+  trim(0,1.13,0,1.082,2.25,.04,0xd4cfc5)
+  trim(-.38,1.027,-.058,.039,.127,.072,steel)
+  trim(-.325,1.061,-.102,.157,.028,.023,black)
+  trim(0,1.655,-.024,.34,.516,.006,white)
+  trim(0,1.807,-.03,.319,.164,.007,0x265880)
+  trim(0,1.663,-.03,.319,.102,.007,0x628499)
+  for(let i=0;i<6;i++)trim(0,1.57-i*.023,-.03,.24,.007,.006,grey)
+ textPanel('SERVIDORES',14.081,2.45,12.41,.84,.16,Math.PI/2)
+ room('Servidores',9.95,7.5,14,13.34)
+ room('Aseos',9.95,13.34,14,15.78)
+ room('Sala oeste',0,0,9.95,17.15);room('Sala oeste',9.95,0,12.55,7.5)
+ for(let j=0;j<6;j++){
+  const cx=10.62+(j%3)*.94,cz=j<3?8.23:10.7
+  solid(cx,cz,.88,1.03,2.18,black);
   for(let n=0;n<16;n++){
-   box(cx,.19+n*.12,7.57,.8,.103,.055,0x33383e);
-   box(cx-.1,.19+n*.12,7.605,.52,.046,.016,black);
-   for(let k=0;k<3;k++)box(cx+.18+k*.047,.19+n*.12,7.606,.018,.014,.012,rnd()<.87?0x7affa1:0xffb746,5);
+   box(cx,.19+n*.12,cz+.53,.8,.103,.055,0x33383e);
+   box(cx-.1,.19+n*.12,cz+.565,.52,.046,.016,black);
+   for(let k=0;k<3;k++)box(cx+.18+k*.047,.19+n*.12,cz+.566,.018,.014,.012,rnd()<.87?0x7affa1:0xffb746,5);
   }
  }
- for(const cx of [9.2,11.42]){
-  cylinder(cx,.24,10,.305,.46,white);
-  box(cx,.57,9.57,.61,.74,.27,white);
-  block(cx,9.92,.65,1);
-  const sx=cx+(cx<10?-.75:.75);
-  const side=cx<10?-1:1
-  block(sx,12.16,.55,1)
-  box(cx,.009,11.46,2.017,.012,4.19,0x403f3e,12)
-  const wall=cx<10?8.193:12.457
-  box(wall,1.55,11.46,.032,3.082,4.21,0x3a3736,12)
-  box(wall-side*.084,2.963,11.46,.055,.036,4.21,0xfff9ee,4)
-  box(sx,.767,12.16,.55,.15,1,white)
-  box(sx-.055*side,.845,12.16,.337,.012,.858,0x969694)
-  cylinder(sx+.186*side,.988,12.16,.031,.29,steel,10)
-  box(sx+.104*side,1.122,12.16,.217,.032,.052,steel,10)
-  box(sx+.241*side,1.69,12.16,.058,1.171,1.07,0x515353,19)
-  for(const z of [11.593,12.727])box(sx+.24*side,1.69,z,.044,1.172,.04,0xfff6eb,4)
+ for(const cx of [10.96,12.99]){
+  cylinder(cx,.24,14.01,.305,.46,white)
+  box(cx,.57,13.58,.61,.74,.27,white)
+  block(cx,13.93,.65,1)
+  const side=cx<12?-1:1,sx=cx+side*.69
+  block(sx,15.09,.45,.75)
+  box(cx,.009,14.56,1.87,.012,2.28,0x403f3e,12)
+  box(sx,.767,15.09,.45,.15,.75,white)
+  box(sx,.845,15.09,.32,.012,.59,0x969694)
+  cylinder(sx+.15*side,.988,15.09,.031,.29,steel,10)
+  box(sx+.08*side,1.122,15.09,.18,.032,.052,steel,10)
+  box(sx+.21*side,1.69,15.09,.035,1.17,.77,0x515353,19)
  }
  Z(22,0,6.63,[[5.57,'ESTE',1.54]],'glass');
  X(4.62,12.55,22,[[20.27,'REUNIÓN',1.37]],'glass');
@@ -1033,7 +1025,7 @@ function upper(){
  box(21.849,1.474,17.204,.012,.053,.089,black)
  box(21.907,1.059,17.177,.04,.095,.201,white)
 
- Z(22,6.63,7.5,[],'dark');Z(22,13,14.85,[],'dark');Z(30,6.63,14.85,[[10.87,'REUNIÓN']],'glass');
+ Z(22,6.63,7.5,[],'dark');Z(22,13.32,14.85,[],'dark');Z(30,6.63,14.85,[[10.87,'REUNIÓN']],'glass');
  X(6.63,22,30,[[23.07,'A'],[25.72,'B'],[28.36,'C']],'glass');
  X(9.31,22,30);X(11.99,22,30);
  X(14.85,22,30,[[25.04,'D'],[26.96,'E']],'glass');
@@ -1050,32 +1042,35 @@ function upper(){
  room('Reuniones',22,9.31,30,11.99);
  meeting(25.64,10.65,4.83,5,true);box(22.12,1.52,10.65,.07,1.08,1.94,black);
  room('Sala este',22,0,35,22.5);room('Distribuidor',0,0,35,22.5);
- for(const z of [2.61,6.69,10.77,14.85]){
-  for(const x of [1.86,3.46,5.06])for(const side of [-1,1])desk(x,z+.4*side,side);
+ // Longitudinal benches. Single-sided desks leave a cross aisle at the meeting door.
+ function bench(cx,cz,n,sides=[-1,1]){
+  quarterTurn=true
+  for(let j=0;j<n;j++)for(const side of sides)desk(-cz+(j-(n-1)/2)*1.56,cx+.39*side,side)
+  quarterTurn=false
+  box(cx,1.046,cz,.04,.51,n*1.56-.04,0xd1c7ac,9)
+  box(cx,1.31,cz,.044,.018,n*1.56-.04,steel,10)
  }
- for(let cx of [8.16,9.76])for(let side of [-1,1])desk(cx,2.61+.4*side,side);
- for(let cx of [24.49,26.09,27.69,29.29,30.89,32.49])for(let cz of [2.85,19.37])for(let side of [-1,1])desk(cx,cz+.4*side,side);
- for(const cz of [7.48,10.77,14.06])desk(33.49,cz,1);
- for(const [cx,cz] of [[.62,.68],[7.44,6.89],[13.16,6.98],[30.67,14.32],[34.34,.68],[34.4,21.79]])plant(cx,cz);
+ for(const x of [2.2,5.75,9.64])bench(x,2.92,3)
+ for(const x of [1.67,4.96,8.25])bench(x,10.9,4)
+ for(const x of [23.84,26.99,30.14,33.29]){
+  bench(x,2.91,3)
+  bench(x,19.46,3)
+ }
+ for(const z of [8.44,13.3]){
+  bench(31.23,z,2,[1])
+  bench(34.56,z,2,[-1])
+ }
+ for(const [cx,cz] of [[.62,.68],[9.36,6.89],[13.16,6.98],[30.56,14.32],[34.34,.5],[34.4,21.99]])plant(cx,cz)
  lounge()
- for(const z of [2.61,6.69,10.77,14.85]){
-  box(3.46,1.056,z,4.72,.552,.04,0xbaa98c,9)
-  box(3.46,1.331,z,4.72,.019,.044,0xe2dacf)
- }
- for(const z of [2.85,19.37]){
-  box(28.49,1.046,z,9.56,.51,.04,0xd1c7ac,9)
-  for(let j=0;j<6;j++)box(24.49+j*1.6,1.047,z,.06,.57,.082,white)
- }
- for(const [x,z] of [[6.94,16.784],[7.71,12.197]]){
+ for(const [x,z] of [[6.94,16.784],[9.5,15.32]]){
   solid(x,z,.619,.449,.771,white)
   box(x,.88,z,.514,.194,.345,0x242528,9,'pad')
   box(x,.987,z,.404,.055,.271,0x333333)
   box(x,1.022,z,.286,.014,.206,white)
  }
- for(const [x,z] of [[4.555,11.062],[2.107,7.562]]){
+ for(const [x,z] of [[4.56,11.21],[1.99,8.05]]){
   for(let i=0;i<6;i++)box(x+(i%3)*.075,.787+.006*i,z+.044*Math.sin(i),.124,.033,.268,i%2?0xbb4327:0x9d3218,9,'pad',.13*i)
  }
- for(const x of [8.36,12.36])box(x,1.221,13.732,.124,.091,.029,white)
  for(const z of [2.24,6.14,12.55,15.16])roller(.21,z,2.35,true)
  for(const x of [2.49,6.22,9.98,24.02,27.85,32.22])roller(x,.223,3.12,false,x===27.85?.65:1.44)
  for(const z of [3.02,8.33,15.88,19.47])roller(34.79,z,3.1,true)
@@ -1085,20 +1080,21 @@ function upper(){
   box(x,.009,z,.296,.016,.267,steel,10)
   box(x,.018,z,.264,.004,.238,0x87827c)
  }
- for(const [x,z] of [[6.83,4.69],[6.83,13.21],[31.5,16.48]]){
+ for(const [x,z] of [[7.55,4.69],[6.51,13.99],[31.5,16.48]]){
   solid(x,z,.398,.398,H,0xc1bdb4,12)
  }
 }
 function floorCode(i){return i===-1?'−1':'0'+i}
 function setLevel(i){level=i;walls=floors[i].walls;rooms=floors[i].rooms}
-function onStairs(){return x>14&&x<22&&z<12&&z>7.5}
+floors.onStairs=(x,z,l)=>x>14&&x<22&&z>7.5&&(l===1?z<11.5||x>19.2&&z<13.32:z<12)
+function onStairs(){return floors.onStairs(x,z,level)}
 function nearStairDoors(){return x>13&&x<23&&z>=12&&z<16}
 // The upstairs enclosure is visible through the open entrance to the flight.
 function showStorey(i){
  if(passenger)return false
  if(i===level)return true
  if(Math.abs(i-level)!==1)return false
- if(onStairs()||nearStairDoors())return true
+ if(onStairs()||nearStairDoors()||level===1&&z>=11.5&&x>14&&x<22)return true
  return i>=0&&level>=0&&z>=12&&z<=22.5&&x>13&&x<22
 }
 function elevation(){
@@ -1107,7 +1103,7 @@ function elevation(){
 }
 function walk(dx,dz){
  const old=x;
- if(level===1&&serverGap<.83&&Math.abs(z+dz-11.97)<.25&&x>19.86&&x<21.2)dz=0;
+ if(level===1&&serverGap<.83&&Math.abs(x+dx-14.08)<.25&&Math.abs(z-12.41)<.68)dx=0;
  if(level===0&&z>12&&z<13.34&&openAngle<1.28&&Math.abs(x+dx-stairDoorX)<.27)dx=0;
  if(free(x+dx,z))x+=dx;
  if(free(x,z+dz))z+=dz;
@@ -1400,33 +1396,44 @@ function stairFlights(){
  }
  for(let i=0;i<4;i++){
   tread(15.26,.17*(i+1),11.65-.3*i,2.44,.3,0,1)
-  tread(20.74,.17*(i+17),(below?10.75:9.45)+.3*i,2.44,.3,0,-1)
+  if(below)tread(20.74,.17*(i+17),10.75+.3*i,2.44,.3,0,-1)
+  else tread(20.25-.3*i,.17*(i+17),12.41,.3,1.82,1,0)
  }
  for(let i=0;i<12;i++)tread(crossStart+crossRun*(i+.5)/12,.17*(5+i),8.29,crossRun/12,1.58,-1,0)
  for(const [x,y] of [[15.26,.68],[20.74,2.72]]){
-  const d=!below&&x>18?1.8:3.1;box(x,y-.086,7.5+d/2,2.44,.172,d,stone,below?1:12)
+  if(!below&&x>18){
+   box(x,y-.086,8.29,2.44,.172,1.58,stone,12)
+   box(21.18,y-.086,11.2,1.56,.172,4.24,stone,12)
+   box(19.96,3.06,10.29,.88,.68,2.42,0x99938a)
+   continue
+  }
+  const d=3.1;box(x,y-.086,7.5+d/2,2.44,.172,d,stone,below?1:12)
  }
  // Wall-mounted continuous stainless handrail and return brackets.
  const path=[[14.17,.97,11.94],[14.17,1.65,10.59],[14.17,1.65,7.69],[16.48,1.65,7.69],[19.52,3.69,7.69],[21.83,3.69,7.69],[21.83,3.69,10.59],[21.83,4.37,11.94]]
- if(!below){path[6][2]-=1.3;path[7][2]-=1.3}
+ if(!below)path.splice(6,2,[21.83,3.69,13.18],[20.4,3.69,13.18],[19.2,4.37,13.18])
  for(let j=1;j<path.length;j++)beam(path[j-1],path[j],.034,steel)
  for(const [x,y,z] of path){
-  const side=z>7.7
+  const side=z>7.7&&(below||z<13)
   beam([x,y,z],[x,y-.115,z],.016,steel)
-  beam([x,y-.115,z],[side?(x<18?14.05:21.95):x,y-.115,side?z:7.55],.018,steel)
+  beam([x,y-.115,z],[side?(x<18?14.05:21.95):x,y-.115,side?z:z>13?13.3:7.55],.018,steel)
  }
  for(const [x,y,k] of [[16.38,.17,1],[19.62,3.4,-1]]){
-  const shift=!below&&x>18?1.3:0;for(const z of [11.67,10.68]){
+  if(!below&&x>18){
+   beam([20.4,3.61,11.59],[19.2,4.29,11.59],.036,steel)
+   continue
+  }
+  for(const z of [11.67,10.68]){
    const bottom=y+(11.67-z)*k*.515
-   cylinder(x,bottom+.43,z-shift,.024,.86,steel,10)
+   cylinder(x,bottom+.43,z,.024,.86,steel,10)
   }
   if(!below&&x<18)beam([x,y+1.365,10.67],[x,y+1.365,9.035],.034,steel)
-  beam([x,y+.86-.093*k,11.85-shift],[x,y+.86+.515*k,10.67-shift],.036,steel)
+  beam([x,y+.86-.093*k,11.85],[x,y+.86+.515*k,10.67],.036,steel)
  }
  for(const x of [14,22])box(x,3.25,10.25,.14,.3,5.5,below?0xc4b8ac:0x99938a)
  box(18,3.25,7.5,8,.3,.14,below?0xc4b8ac:0x99938a)
  if(below)box(18,3.25,10.505,3.04,.3,2.85,0x99938a)
- else box(17.225,3.35,10.505,1.55,.1,2.85,0xb0a899)
+ else box(18,3.25,10.29,3.04,.3,2.42,0xb0a899)
  if(below)box(18,3.25,12,3.04,.3,.14,0x99938a)
 }
 function firePoint(x,z,angle,bottle=true){
@@ -1768,7 +1775,7 @@ function desk(x,z,s){
   box(x-.42,.8,z-s*.172,.217,.062,.141,0x363539)
   for(let i=0;i<3;i++)box(x-.5+i*.03,.803,z-s*.099,.018,.009,.006,steel)
  }
- table(x,z,1.55,.76);chair(x,z+s*.65,s);
+ table(x,z,1.55,.76);chair(x,z+s*(quarterTurn&&level===1?.55:.65),s);
  if(index%3!==0){
  box(x+.51,.34,z,.43,.68,.6,white);
  for(let i=1;i<4;i++)box(x+.51,i*.17,z+s*.305,.4,.01,.01,grey);
@@ -2103,8 +2110,8 @@ function bake(){
     #if K==14
      float halo=1.-smoothstep(.012,.167,mod(P.y+.001,.17));
      if(abs(n.y)>.6){
-      float along=P.x<16.48?11.8-P.z:P.x>19.52?P.z-9.3:P.x-16.48;
-      float gap=P.x>16.48&&P.x<19.52?3.04/12.:.3;
+      float along=P.x<16.48?11.8-P.z:P.z>11.49?20.4-P.x:P.x-16.48;
+      float gap=P.z<9.1&&P.x>16.48&&P.x<19.52?3.04/12.:.3;
       halo=pow(clamp(mod(along,gap)/gap,0.,1.),3.);
      }
      float stepGlow=1.-smoothstep(.0,.132,abs(mod(P.y+.197,.17)-.115));
@@ -2338,7 +2345,7 @@ function tick(t){
  eye.position.set(x,exploring?flyY:(passenger?carY:elevation())+1.61+(reduce.checked?0:.017*Math.sin(moving)),z);
  eye.rotation.set(pitch,yaw,0,'YXZ');
  const name=rooms.find(([,l,a,r,b])=>x>=l&&x<=r&&z>=a&&z<=b)?.[0];
- const place=passenger?'Ascensor · '+floorCode(Math.round(carY/rise)):inCar()?floorCode(level)+' · Ascensor':floorCode(level)+' · '+(onStairs()&&!(level===1&&z>=10.5)?'Escalera':name||'Distribuidor');
+ const place=passenger?'Ascensor · '+floorCode(Math.round(carY/rise)):inCar()?floorCode(level)+' · Ascensor':floorCode(level)+' · '+(onStairs()?'Escalera':name||'Distribuidor');
  if(!exploring)showLift();
  if(root.querySelector('b').textContent!==place)root.querySelector('b').textContent=place;
  if(t>storm){

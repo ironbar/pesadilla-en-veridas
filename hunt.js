@@ -7,7 +7,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
  const grid=new Uint8Array(L),parents=new Int32Array(L),queue=new Int32Array(L)
  const pos=i=>({x:(i%W+.5)/5,z:(Math.floor(i/W)%D+.5)/5,l:Math.floor(i/N)-1})
  const id=(x,z,l)=>(l+1)*N+Math.floor(z*5)*W+Math.floor(x*5)
- const stairs=p=>p.x>14&&p.x<22&&p.z>7.5&&p.z<12
+ const stairs=p=>floors.onStairs(p.x,p.z,p.l)
  const height=p=>stairs(p)?floors.stairHeight(p.x,p.z,p.l):p.l*rise
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
  function open(x,z,l,r){
@@ -17,7 +17,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
  for(let i=0;i<L;i++){
   const {x,z,l}=pos(i)
   grid[i]=+(open(x,z,l,R)&&(!chef||l===-1&&x>14.35&&x<27.65&&z>17.35&&z<22.15))
-  if(stairs({x,z})&&(l===1&&x<18||l===-1&&x>=18))grid[i]=0
+  if(stairs({x,z,l})&&(l===1&&x<18||l===-1&&x>=18))grid[i]=0
  }
  function link(i,d){
   const col=i%W,row=Math.floor(i/W)%D
@@ -60,9 +60,9 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
    // The two halves of each landing share the same height.
    if(r>.05||!stairs(a)||!stairs(b)||a.z>8.95||b.z>8.95||Math.abs(height(a)-height(b))>.1)return false
   }
-  if(!floors.serverIsOpen&&a.l===1&&(a.z-12.13)*(b.z-12.13)<0){
-   const u=a.x+(b.x-a.x)*(12.13-a.z)/(b.z-a.z)
-   if(u>19.98&&u<21.1)return false
+  if(!floors.serverIsOpen&&a.l===1&&(a.x-14.105)*(b.x-14.105)<0){
+   const u=a.z+(b.z-a.z)*(14.105-a.x)/(b.x-a.x)
+   if(u>11.85&&u<12.97)return false
   }
   if(closed&&a.l===0&&(a.x-floors.stairDoorX)*(b.x-floors.stairDoorX)<0){
    const t=(floors.stairDoorX-a.x)/(b.x-a.x),z=a.z+(b.z-a.z)*t
@@ -195,7 +195,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
   const delta=angleDiff(toward-angle)
   angle+=Math.sign(delta)*Math.min(Math.abs(delta),dt*(seen?7:4))
   const nearDoor=p.l===0&&p.z>12&&p.z<13.35&&Math.abs(p.x-floors.stairDoorX)<.39
-  const waiting=p.l===1&&!floors.serverIsOpen&&p.x>19.98&&p.x<21.1&&Math.abs(p.z-12.13)<.34
+  const waiting=p.l===1&&!floors.serverIsOpen&&p.z>11.85&&p.z<12.97&&Math.abs(p.x-14.105)<.34
   const halt=waiting||blind&&clear&&range<.79&&Math.abs(delta)<1.35||health.stun||(!attack&&seen&&clear&&range<1.28&&Math.abs(delta)>.54)||!next||attack||nearDoor&&door<1.28||seen&&clear&&range<1.06
   const sprint=!chef&&seen&&!stairs(p)&&(!clear||range>1.65)
   const pace=halt?0:(health.limp?.56:1)*(blind?1.03:chef?.78:sprint?3.37:stairs(p)?1.04:1.32)*Math.max(0,Math.cos(delta))
