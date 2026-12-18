@@ -124,7 +124,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
  g.addColorStop(0,'#000b');g.addColorStop(1,'#0000');ctx.fillStyle=g;ctx.fillRect(0,0,64,64)
  const shadow=new T.Mesh(new T.PlaneGeometry(1.22,.83),new T.MeshBasicMaterial({transparent:true,map:new T.CanvasTexture(canvas),depthWrite:false}))
  shadow.rotation.x=-Math.PI/2;world.add(shadow)
- const patrol=(blind?[[17,15,1],[6,8,1],[25,18,1],[17,15,0],[25,18,0],[17,16,-1],[5,16,-1],[17,15,0],[9,14,0]]:chef?[[16,18,-1],[26.9,18,-1],[27,21,-1],[21.7,21,-1],[21.7,18,-1]]:[[17.2,14.4,0],[17.1,18,0],[25,18,0],[15,14,1],[5,8,1],[28,17,1],[17,16,-1],[23,19,-1],[31,18,-1],[5,16,-1],[9,14,0]]).map(([x,z,l])=>({x,z,l}))
+ const patrol=(blind?[[17,15,1],[6,8,1],[25,18,1],[17,15,0],[25,18,0],[17,16,-1],[5,16,-1],[17,15,0],[9,14,0]]:chef?[[16,19.67,-1],[22.86,19.68,-1],[26.83,19.72,-1],[22.84,17.84,-1],[20,19.68,-1]]:[[17.2,14.4,0],[17.1,18,0],[25,18,0],[15,14,1],[5,8,1],[28,17,1],[17,16,-1],[23,19,-1],[31,18,-1],[5,16,-1],[9,14,0]]).map(([x,z,l])=>({x,z,l}))
  const p={x:0,z:0,l:0}
  let swingTurn=0,originAngle=0
  let time,phase,angle,goal,route,index,seen,refresh,attack,cool,speed,run
@@ -132,7 +132,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
   damage.reset();fall=0;root.rotation.set(0,0,0,'YXZ')
   shadow.scale.setScalar(1);shadow.rotation.y=0
   for(const s of spread)s.pivot.rotation.z=0
-  Object.assign(p,blind?{x:17,z:18,l:1}:chef?{x:21.7,z:19.5,l:-1}:{x:11.7,z:14.5,l:0})
+  Object.assign(p,blind?{x:17,z:18,l:1}:chef?{x:21.7,z:19.66,l:-1}:{x:11.7,z:14.5,l:0})
   time=phase=index=refresh=attack=cool=speed=run=0
   angle=Math.PI/2;seen=null;goal=null;route=[]
   root.visible=shadow.visible=false
