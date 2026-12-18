@@ -1695,7 +1695,22 @@ function wallpaper(brand){
 }
 function registerPC(x,z,s){
  const point=quarterTurn?{x:z+s*.033,z:-x}:{x,z:z+s*.033}
- workstations.push({...point,sideways:quarterTurn,s,level,building,brand:workstations.length%9===0?builderWallpaper:Math.floor(workstations.length/2)%2})
+ workstations.push({...point,sideways:quarterTurn,s,level,building})
+}
+function shuffleWallpapers(){
+ // Deal equal shares without tying any wallpaper to the order desks were built.
+ const deck=workstations.map((_,i)=>[0,1,builderWallpaper][i%3])
+ for(let i=deck.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1))
+  const tmp=deck[i];deck[i]=deck[j];deck[j]=tmp
+ }
+ workstations.forEach((pc,i)=>{
+  pc.brand=deck[i]
+  if(pc.mesh){
+   pc.mesh.visible=false
+   pc.mesh.material=wallpaper(pc.brand)
+  }
+ })
 }
 function togglePC(){
  if(boardReady){
@@ -2728,7 +2743,7 @@ function enter(explore=false){
  }
  exploring=!!explore
  root.classList.toggle('exploring',exploring);root.classList.remove('clean')
- for(const pc of workstations)if(pc.mesh)pc.mesh.visible=false
+ shuffleWallpapers()
  focusedPC=null;boardReady=false;pcAction.hidden=true
  flyY=1.61;eye.fov=72;moving=0;slowFrames=0
  game.active=true;$('main').inert=true;scene.classList.remove('haunt');
