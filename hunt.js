@@ -1,7 +1,7 @@
 'use strict';
 // Navigation grid derived from the same furniture and walls as the player.
 // The middle of the U-shaped landing is the only link between floors.
-window.makeHunt=function(T,world,floors,rise,actor,impact,sound,post){
+window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor){
  const blind=actor.blind,chef=actor.kitchen,inside=p=>p.l===-1&&p.x>14&&p.x<28&&p.z>17&&p.z<22.5
  const W=175,D=113,N=W*D,L=N*3,R=.27
  const grid=new Uint8Array(L),parents=new Int32Array(L),queue=new Int32Array(L)
@@ -72,14 +72,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,post){
   return true
  }
  const {root,pose}=actor
- // The office post pass expects display colors. Three writes linear RGB
- // into intermediate targets, unlike its direct-to-screen output.
- if(post)root.traverse(o=>{
-  if(o.material?.isMeshStandardMaterial)o.material.onBeforeCompile=shader=>{
-   shader.fragmentShader=shader.fragmentShader.replace('#include <colorspace_fragment>',
-    'gl_FragColor = sRGBTransferOETF(gl_FragColor);')
-  }
- })
+ lightActor(root)
  world.add(root)
  const damage=makeDamage(T,world,actor),health=damage.state
  // Rotate around local shoulders and hips, independent of the facing direction.
@@ -126,8 +119,6 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,post){
   shadow.scale.set(1+.23*land,1+1.7*land,1)
   shadow.position.set(p.x-.52*land*dx,height(p)+.023,p.z-.52*land*dz)
  }
- const fill=new T.HemisphereLight(0xe0ebff,0xb3a59c),key=new T.DirectionalLight(0xffe8ce),rim=new T.DirectionalLight(0xa5ceff)
- key.position.set(-3,5,2);rim.position.set(2,4,-4);if(!chef&&!blind)world.add(fill,key,rim)
  const canvas=document.createElement('canvas');canvas.width=canvas.height=64
  const ctx=canvas.getContext('2d'),g=ctx.createRadialGradient(32,32,1,32,32,32)
  g.addColorStop(0,'#000b');g.addColorStop(1,'#0000');ctx.fillStyle=g;ctx.fillRect(0,0,64,64)
@@ -148,7 +139,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,post){
  }
  reset()
  const angleDiff=a=>Math.atan2(Math.sin(a),Math.cos(a))
- function tick(dt,player,safe,door,night,beam,flash){
+ function tick(dt,player,safe,door){
   time+=dt;refresh-=dt;cool-=dt
   damage.tick(dt)
   if(health.dead){
@@ -224,11 +215,6 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,post){
    if(health.stun)root.rotation.x=-.12*Math.sin(Math.min(1,health.stun/.42)*Math.PI)
    else root.rotation.x=0
    damage.tick(0)
-  }
-  if(!chef&&!blind){
-   fill.intensity=(night?.12:1.34)+flash
-   key.intensity=(night?.08:1.42)+beam*3
-   rim.intensity=(night?.34:1.1)+flash*2
   }
  }
  function aim(ray,player,door){

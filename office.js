@@ -272,25 +272,9 @@ function garage(){
  for(const z of [2.08,6.58])box(3.44,.009,z,6.15,.016,.073,yellow);
  for(const side of [-1,1])box(4.56,.009,4.33+side*.25,.84,.015,.103,white,0,'cube',-side*.67);
  box(5.22,.009,4.33,1.88,.015,.103,white);
- // Parked cars facing the aisle
- for(const [z,paint] of [[15.85,0x405166],[9.25,0xaeb2b0],[19.15,0x713436]]){
-  const x=3;block(x,z,4.21,1.86);
-  box(x,.63,z,4.24,.81,1.86,paint,13,'pad');
-  box(x-.24,1.04,z,2.64,.84,1.68,0x1e303d,13,'pad');
-  box(x-.29,1.445,z,2.16,.086,1.52,paint,13,'pad');
-  for(const s of [-1,1]){
-   box(x-.42,1.19,z+s*.847,.093,.53,.052,paint);
-   box(x+1,1.08,z+s*.76,.103,.85,.094,paint,0,'cube',0,.41);
-   box(x+1.97,.844,z+s*.625,.306,.156,.46,0xb9c5c9,10,'pad');
-   box(x+.86,1.055,z+s*.964,.24,.14,.2,paint,13,'pad');
-   for(const end of [-1,1]){
-    box(x+end*1.31,.349,z+s*.86,.69,.223,.69,0x151619,0,'tube',0,0,Math.PI/2);
-    box(x+end*1.31,.349,z+s*.976,.454,.027,.454,steel,10,'tube',0,0,Math.PI/2);
-   }
-  }
-  box(x+2.116,.63,z,.037,.295,1.01,black);
-  box(x+2.147,.55,z,.019,.138,.49,white);
- }
+ const parked=[['estate',3,0,15.85,0,0x405166],['van',3,0,9.25,0,0xaeb2b0],['saloon',3,0,19.15,0,0x892c33]]
+ for(const [,x,,z] of parked)block(x,z,4.28,1.97)
+ fleet(building,parked)
 }
 function laboratory(){
  solid(18,.6,7.13,.91,.86,0xb6c2c9);
@@ -994,7 +978,8 @@ function bake(){
    }`,
    fragmentShader:`varying vec3 P,N,C;
    uniform sampler2D shade;
-   uniform float base,dim,flashlight,pulse;
+   uniform float base,dim,pulse;
+   ${torchGLSL}
    float hash(vec2 p){vec3 v=fract(p.xyx*.1031);v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);}
    float grainField(vec2 p){
     vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -1081,7 +1066,7 @@ function bake(){
     }
     vec3 viewDir=normalize(vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]));
     float cone=max(0.,dot(v,viewDir));
-    lightColor+=flashlight*(pow(cone,21.)+.44*pow(cone,100.))*vec3(1.,.945,.81)*min(1.2,6./(1.+dist));
+    lightColor+=torchLight(cone,dist);
     #if K==1 || K==2
      col*=1.-grid(uv/.6)*.106;
      col*=.96+.055*grainField(uv*4.)+.028*grain;
@@ -1177,6 +1162,32 @@ function free(u,v){
 }
 // View-space contact shading. Keep the direct path on older graphics hardware.
 let post;
+const fill=new T.HemisphereLight(0xe0ebff,0xb3a59c),key=new T.DirectionalLight(0xffe8ce),rim=new T.DirectionalLight(0xa5ceff)
+key.position.set(-3,5,2);rim.position.set(2,4,-4)
+// The same view-space cone for the building, actors and vehicles.
+const torchGLSL=`
+ uniform float flashlight;
+ vec3 torchLight(float cone,float dist){
+  return flashlight*(pow(cone,21.)+.44*pow(cone,100.))*vec3(1.,.945,.81)*min(1.2,6./(1.+dist));
+ }`
+function lightActor(actor){
+ actor.traverse(o=>{
+  if(!o.material?.isMeshStandardMaterial)return
+  o.material.onBeforeCompile=shader=>{
+   shader.uniforms.flashlight=uniforms.flashlight
+   shader.fragmentShader=torchGLSL+"\n"+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    if(flashlight>0.){
+     vec3 V=normalize(vViewPosition);
+     float incidence=max(0.,dot(normal,V));
+     vec3 beam= torchLight(max(0.,V.z),length(vViewPosition));
+     outgoingLight+=beam*(diffuseColor.rgb*(.21+.85*incidence)+vec3(.09*pow(incidence,32.)));
+    }
+    #include <opaque_fragment>`).replace('#include <colorspace_fragment>',
+     'gl_FragColor = sRGBTransferOETF(gl_FragColor);')
+  }
+ })
+}
+
 function makePost(){
  if(!renderer.capabilities.isWebGL2||!renderer.capabilities.maxSamples)return;
  const target=new T.WebGLRenderTarget(1,1,{samples:Math.min(4,renderer.capabilities.maxSamples)});
@@ -1261,14 +1272,14 @@ function spawn(){
  if(wanderer)wanderer.reset()
  else if(!wandererLoad)wandererLoad=Promise.all(['ciego','jersey','sleeves','limbs'].map(name=>fetch(name+'.json').then(r=>r.json()))).then(data=>Promise.all(data.flat().map(async url=>{
   const im=new Image();im.src=url;await im.decode();return im
- }))).then(images=>{wanderer=makeHunt(T,world,floors,rise,makeCiego(images),struck,fx,post)}).catch(e=>{wandererLoad=null;console.error(e)})
+ }))).then(images=>{wanderer=makeHunt(T,world,floors,rise,makeCiego(images),struck,fx,lightActor)}).catch(e=>{wandererLoad=null;console.error(e)})
  if(chef)chef.reset()
  else if(!chefLoad)chefLoad=fetch("chef.json").then(r=>r.json()).then(data=>Promise.all(data.map(async url=>{
   const im=new Image();im.src=url;await im.decode();return im
- }))).then(images=>{chef=makeHunt(T,world,floors,rise,makeChef(images),struck,fx,post)}).catch(e=>{chefLoad=null;console.error(e)})
+ }))).then(images=>{chef=makeHunt(T,world,floors,rise,makeChef(images),struck,fx,lightActor)}).catch(e=>{chefLoad=null;console.error(e)})
  if(hunter){hunter.reset();return}
  if(!loading)loading=gonzaloImages().then(images=>{
-   hunter=makeHunt(T,world,floors,rise,makeGonzalo(images),struck,fx,post)
+   hunter=makeHunt(T,world,floors,rise,makeGonzalo(images),struck,fx,lightActor)
  }).catch(err=>{
    console.error(err);loading=null;hint.textContent='No se pudo cargar a Gonzalo. Vuelve al menú y reintenta.';hint.style.opacity=1
  })
@@ -1300,13 +1311,14 @@ function tick(t){
  if(root.querySelector('b').textContent!==place)root.querySelector('b').textContent=place;
  if(t>storm){storm=t+12000+rnd()*14000;thunder();uniforms.pulse.value=light.checked&&night?1:0}
  uniforms.pulse.value*=Math.exp(-dt*3.2);
- const enemy=hunter?.p
- const direction=enemy?Math.atan2(x-enemy.x,z-enemy.z):0
- const beam=torch&&enemy?Math.max(0,Math.cos(direction-yaw)*Math.cos(pitch))**22:0
- hunter?.tick(dt,{x,z,l:level},passenger||inCar()||inThreshold(),openAngle,night,beam,uniforms.pulse.value)
- wanderer?.tick(dt,{x,z,l:level},passenger||inCar()||inThreshold(),openAngle,night,beam,uniforms.pulse.value)
+ const flash=uniforms.pulse.value
+ fill.intensity=(night?.12:1.34)+flash
+ key.intensity=night?.08:1.42
+ rim.intensity=(night?.34:1.1)+flash*2
+ hunter?.tick(dt,{x,z,l:level},passenger||inCar()||inThreshold(),openAngle)
+ wanderer?.tick(dt,{x,z,l:level},passenger||inCar()||inThreshold(),openAngle)
  if(passenger&&wanderer)wanderer.root.visible=false
- chef?.tick(dt,{x,z,l:level},passenger,openAngle,night,beam,uniforms.pulse.value)
+ chef?.tick(dt,{x,z,l:level},passenger,openAngle)
  if(passenger&&chef)chef.root.visible=false
  if(passenger&&hunter)hunter.root.visible=false;
  // A still viewpoint doesn't need to redraw the full scene between lightning strikes.
@@ -1373,7 +1385,9 @@ function bind(){
 // Local axes: the entrance and Calle M are at +Z. The south car park is at +X.
 // Geometry is deliberately coarse beyond the surrounding industrial estate.
 let exterior,sky;
+const fleet=makeFleet(T,uniforms,torchGLSL)
 function makeOutside(){
+ const parked=[]
  exterior=new T.Group();world.add(exterior);
  const parts=new Map();
  function put(key,x,y,z,w,h,d,color,ry=0){
@@ -1423,23 +1437,9 @@ function makeOutside(){
  }
  function car(x,z,turn=0){
   const color=[0x424d60,0x9c3935,0xced2d4,0x303538,0xe3e1dd,0x737f89][Math.floor(rnd()*6)];
-  const s=Math.sin(turn),c=Math.cos(turn);
-  function piece(dx,y,dz,w,h,d,col,key='round'){
-   put(key,x+dx*c+dz*s,y,z-dx*s+dz*c,w,h,d,col,turn);
-  }
-  piece(0,-.113,0,4.46,.025,1.96,0x222727);
-  piece(0,.418,0,4.18,.75,1.82,color);
-  piece(-.17,.885,0,2.83,.85,1.65,0x22303a);
-  piece(-.17,1.27,0,2.28,.13,1.49,color);
-  for(const j of [-1,1]){
-   piece(-.21,1,j*.819,.098,.54,.03,color,'box');
-   piece(1.92,.61,j*.6,.36,.136,.46,0xd7e0e3);
-   piece(-2.057,.586,j*.58,.093,.163,.46,0x8d2823);
-   for(const k of [-1,1]){
-    piece(k*1.31,.184,j*.85,.66,.66,.23,ink,'ball');
-    piece(k*1.31,.184,j*.96,.38,.38,.064,0x8f9290,'ball');
-   }
-  }
+  const type=['estate','saloon','estate','van','saloon','estate','saloon'][parked.length%7]
+  parked.push([type,x,-.13,z,turn,type==='van'&&color===0x9c3935?0xdedfde:color])
+
  }
  // The long axis of each car is local X, with headlights at +X.
  const pi=Math.PI;
@@ -1471,9 +1471,8 @@ function makeOutside(){
  sign('P    MOTO',37.06,2.28,22.3,1,.42,pi/2,'#23539a')
  for(let i=0;i<4;i++){
   const z=21.35-i*1.17
-  for(const x of [37.66,39.08])put('ball',x,.16,z,.62,.62,.16,ink)
-  put('round',38.4,.55,z,1.32,.59,.54,[0xae2722,0x222729,0x204273,0x262628][i])
-  rect(38.85,.89,z,.91,.15,.5,ink);rect(37.8,1,z,.1,.076,.83,steel)
+  parked.push(['bike',38.4,-.132,z,Math.PI+.17*(i%3-1),[0xba2921,0x222729,0x204273,0x262628][i]])
+
   rect(38.44,-.106,z+.55,2.61,.015,.053,0xe3ad3d)
  }
  // Gated rear service court and the parked cars behind the fins.
@@ -1561,6 +1560,7 @@ function makeOutside(){
   const a=j*6.283/36;
   put('ball',17+Math.cos(a)*113,-4,12+Math.sin(a)*113,47,23+12*rnd(),42,0x65726a);
  }
+ fleet(exterior,parked)
  for(const [kind,list] of parts){
   const geom=kind==='trunk'?new T.CylinderGeometry(.41,.5,1,9):kind==='ball'||kind==='foliage'?new T.SphereGeometry(.5,9,7):kind==='round'?padding():new T.BoxGeometry();
   const mat=new T.ShaderMaterial({uniforms,defines:{STYLE:({lit:1,wall:2,foliage:3,round:4})[kind]||0},
@@ -1646,7 +1646,7 @@ function enter(){
  if(!renderer){
   try{
    renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-   screen=renderer.domElement;root.prepend(screen);world=new T.Scene();
+   screen=renderer.domElement;root.prepend(screen);world=new T.Scene();world.add(fill,key,rim);
    eye=new T.PerspectiveCamera(72,1,.035,185);
    beginFloor(0);architecture();reception();furnish();bake();
    beginFloor(1);upper();bake();
