@@ -2345,6 +2345,7 @@ root.append(bruise)
 function fx(kind,d){
  if(!audio||!noise||audio.state!=='running'||d>14)return
  const vol=Math.min(1,2.3/(d+.1))
+ if(kind==='burst'){layer(620,.82,audio.currentTime+.05,.27);layer(2500,.22,audio.currentTime+.1,.32)}
  if(kind==='blast'){
   const t=audio.currentTime
   layer(4100,.62,t,.095);layer(390,1.35,t,.42);layer(105,1.5,t,.68);layer(870,.22,t+.089,.39)
@@ -2358,11 +2359,15 @@ function struck(){
  fx('hit',0)
  bruise.animate([{opacity:1},{opacity:0}],{duration:reduce.checked?350:670,easing:'ease-out'})
 }
+let ciegoImages
+function loadCiego(){
+ return ciegoImages??=Promise.all(['ciego','jersey','sleeves','limbs'].map(name=>fetch(name+'.json').then(r=>r.json()))).then(data=>Promise.all(data.flat().map(async url=>{
+  const im=new Image();im.src=url;await im.decode();return im
+ }))).catch(err=>{ciegoImages=null;throw err})
+}
 function spawn(){
  if(wanderer)wanderer.reset()
- else if(!wandererLoad)wandererLoad=Promise.all(['ciego','jersey','sleeves','limbs'].map(name=>fetch(name+'.json').then(r=>r.json()))).then(data=>Promise.all(data.flat().map(async url=>{
-  const im=new Image();im.src=url;await im.decode();return im
- }))).then(images=>{wanderer=makeHunt(T,world,floors,rise,makeCiego(images),struck,fx,lightActor)}).catch(e=>{wandererLoad=null;console.error(e)})
+ else if(!wandererLoad)wandererLoad=loadCiego().then(images=>{wanderer=makeHunt(T,world,floors,rise,makeCiego(images),struck,fx,lightActor)}).catch(e=>{wandererLoad=null;console.error(e)})
  if(chef)chef.reset()
  else if(!chefLoad)chefLoad=fetch("chef.json").then(r=>r.json()).then(data=>Promise.all(data.map(async url=>{
   const im=new Image();im.src=url;await im.decode();return im
@@ -2383,15 +2388,15 @@ function tick(t){
  swing(dt);
  advanceLift(Math.min(.25,dtLift));
  const key=c=>+keys.has(c);
- yaw+=dt*1.84*(key('ArrowLeft')-key('ArrowRight'));
+ if(!(survival&&horde.intro))yaw+=dt*1.84*(key('ArrowLeft')-key('ArrowRight'));
  const f=key('KeyW')+key('ArrowUp')-key('KeyS')-key('ArrowDown')-joyY;
  const s=key('KeyD')-key('KeyA')+joyX;
  const speed=(keys.has('ShiftLeft')||keys.has('ShiftRight')||Math.hypot(joyX,joyY)>.94?4.1:2.24)*dt/Math.max(1,Math.hypot(f,s));
  const dx=(s*Math.cos(yaw)-f*Math.sin(yaw))*speed,dz=(-f*Math.cos(yaw)-s*Math.sin(yaw))*speed;
- if(exploring)fly(dt,f,s,key);else if(!passenger){
+ if(exploring)fly(dt,f,s,key);else if(!passenger&&!(survival&&horde.intro)){
   walk(dx,dz);
  }
- if(!exploring)moving+=(f||s)?dt*9:0;
+ if(!exploring&&!(survival&&horde.intro))moving+=(f||s)?dt*9:0;
  for(const i of [-1,0,1])floors[i].building.visible=showStorey(i);
  car.visible=passenger||docked();
  eye.position.set(x,exploring?flyY:(passenger?carY:elevation())+1.61+(reduce.checked?0:.017*Math.sin(moving)),z);
@@ -2433,7 +2438,7 @@ function tick(t){
  updateOutside(t);
  if(post)post.draw();else renderer.render(world,eye);if(!exploring)combat.draw(renderer);
 }
-function look(dx,dy){yaw-=dx*.0031;pitch=Math.max(-1.43,Math.min(1.43,pitch-dy*.0031))}
+function look(dx,dy){if(survival&&horde.intro)return;yaw-=dx*.0031;pitch=Math.max(-1.43,Math.min(1.43,pitch-dy*.0031))}
 function bind(){
  addEventListener('resize',resizeGame);
  addEventListener('blur',clear);
@@ -2756,7 +2761,7 @@ function updateOutside(t){
 
 function restart(){
  clear();setLevel(0);x=17.28;z=21.51;yaw=-.135;pitch=-.046;moving=0
- torch=true;label();resetLift();horde.reset();lastTime=performance.now()
+ torch=true;label();resetLift();horde.reset(true);lastTime=performance.now()
 }
 function enter(explore=false,zombies=false){
  if(game.active)return;
@@ -2769,7 +2774,7 @@ function enter(explore=false,zombies=false){
    beginFloor(0);architecture();reception();furnish();bake();
    beginFloor(1);upper();bake();
    beginFloor(-1);basement();bake();setLevel(0);makePost();makeOutside();buildCar();axe=makeAxe(T,root,screen,fx)
-   horde=makeSurvival({T,world,root,eye,floors,rise,fx,struck,lightActor,restart,leave,reduce,uniforms})
+   horde=makeSurvival({loadCiego,T,world,root,eye,floors,rise,fx,struck,lightActor,restart,leave,reduce,uniforms})
    bind();
   }catch(err){
    console.error(err);hint.textContent='No se pudo iniciar el entorno 3D. Comprueba que WebGL esté disponible.';return;
@@ -2797,7 +2802,8 @@ function enter(explore=false,zombies=false){
  }else spawn()
  hint.textContent=matchMedia('(pointer:coarse)').matches?'Lleva el círculo al borde para correr · Arrastra para mirar':'WASD · Moverse   /   Shift · Correr   /   Clic o espacio · Hacha   /   M · Menú';
  if(survival)hint.textContent=matchMedia('(pointer:coarse)').matches?'Arrastra para apuntar · 10 bajas = +1 vida':'Clic o espacio · Disparar    /    R · Recargar    /    10 bajas = +1 vida'
- hint.style.opacity=1;tip=setTimeout(()=>hint.style.opacity=0,4300);
+ const showTip=()=>{hint.style.opacity=1;tip=setTimeout(()=>hint.style.opacity=0,4300)}
+ if(survival&&horde.intro){hint.style.opacity=0;horde.ready=showTip}else showTip()
  lastTime=performance.now();storm=lastTime+6500;requestAnimationFrame(tick);
 }
 function leave(){

@@ -1,8 +1,12 @@
 'use strict';
-window.makeSurvival=function({T,world,root,eye,floors,rise,fx,struck,lightActor,restart,leave,reduce,uniforms}){
+window.makeSurvival=function({loadCiego,T,world,root,eye,floors,rise,fx,struck,lightActor,restart,leave,reduce,uniforms}){
  const ui=document.createElement('div')
  ui.id='survival';ui.hidden=true
  ui.innerHTML=`<style>
+ #floor.opening :is(header,aside,.stats,#shells,.reticle,#shoot,footer){display:none}
+ #floor #skipOrbit{display:none;position:absolute;bottom:6%;right:4%}
+ #floor.opening #skipOrbit{display:block}
+ #floor.opening #survival output{top:78%}
  #floor.horde footer{bottom:19%;pointer-events:none}#floor.horde small{font-size:13px}
  #survival{font:20px Bebas;letter-spacing:.07em;color:#fff4df;pointer-events:none;position:absolute;inset:0}
  #survival .stats,#floor #shells{position:absolute;background:linear-gradient(100deg,#0c1016f5,#0d131bba);border-left:3px solid #d3513a;border-radius:2px;display:flex;align-items:center;gap:14px;padding:8px 14px;left:3%;bottom:4%;font:21px Bebas;letter-spacing:.07em}
@@ -25,18 +29,19 @@ window.makeSurvival=function({T,world,root,eye,floors,rise,fx,struck,lightActor,
  @media(pointer:coarse){#floor #shoot{display:block}#survival .stats{top:calc(3% + 50px);bottom:auto}}
  @media(max-width:720px){#floor #shells,#survival .stats{font-size:16px;gap:7px;padding:6px 8px}#survival .hearts{font-size:17px}#shells em{height:13px;width:5px}}
  </style>
- <div class="stats"><span class="hearts"></span><span class="kills"></span><time></time></div>
+ <button id="skipOrbit">Saltar</button><div class="stats"><span class="hearts"></span><span class="kills"></span><time></time></div>
  <button id="shells" aria-label="Recargar"><span>${'<em></em>'.repeat(6)}</span><div></div></button>
  <div class="reticle"></div><output></output><button id="shoot">Disparar</button>
  <div class="end" hidden><strong>Supervivencia zombi</strong><h2>Fin de la partida</h2><div class="score"></div><div><button>Reintentar</button><button>Menú</button></div></div>`
  root.append(ui)
  const el=q=>ui.querySelector(q),end=el('.end'),message=el('output'),cross=el('.reticle')
+ el('#skipOrbit').onclick=()=>{skip=true}
  el('#shoot').onpointerdown=e=>{e.preventDefault();strike()}
  el('#shells').onclick=reload
  el('.end button').onclick=restart;el('.end button:last-child').onclick=leave
  const gun=shotgun(T),ray=new T.Raycaster(),frustum=new T.Frustum(),matrix=new T.Matrix4()
  const live=[],bench=[],models=new Map(),bodies=[],templates=new Map()
- const mode={live,reset,stop,tick,draw:gun.draw,strike,reload,over:false,flash:0,speed:2}
+ const mode={live,reset,stop,tick,draw(renderer){if(!mode.intro||progress>0)gun.draw(renderer)},strike,reload,over:false,flash:0,speed:2}
  let lives,kills,time,immune,ammo,cool,load,wantsReload,queued,notice,next,images,active,painted
  const clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')
  function say(s,d=.9){message.textContent=s;notice=d}
@@ -65,9 +70,13 @@ window.makeSurvival=function({T,world,root,eye,floors,rise,fx,struck,lightActor,
   end.hidden=false
  }
  function recycle(e){
-  e.reset();bench.push(e)
+  e.reset();e.bodyMask=0;bench.push(e)
  }
+ let dressed=false,progress=0,skip=false,dressing
  function stop(){
+  clearSpray();mode.intro=false;mode.ready=null;root.classList.remove('opening')
+  eye.fov=72;eye.updateProjectionMatrix()
+
   root.classList.remove('horde');active=false;ui.hidden=true
   live.splice(0).forEach(recycle)
   for(const ref of batches)ref.batch.visible=false
@@ -76,13 +85,19 @@ window.makeSurvival=function({T,world,root,eye,floors,rise,fx,struck,lightActor,
    for(const g of body.marks)g.dispose()
   }
  }
- function reset(){
+ function reset(retry=false){
   stop();root.classList.add('horde');active=true;ui.hidden=false;end.hidden=true
+  skip=retry||reduce.checked;progress=0;mode.intro=!skip||!dressed
+  root.classList.toggle('opening',mode.intro)
+  if(!mode.intro)gun.orbit(1,eye)
+  if(!dressing)dressing=loadCiego().then(images=>{gun.dress(images);dressed=true}).catch(err=>{
+   console.error(err);dressing=null;dressed=true;skip=true
+  })
   mode.over=wantsReload=queued=false;lives=3;ammo=6;next=.35
   kills=time=immune=cool=load=mode.flash=0;painted='';cross.classList.remove('hit')
   hud();say(images?'':'Preparando la horda…',Infinity)
   if(!images)gonzaloImages().then(data=>{images=data;if(active)say('')}).catch(()=>{
-   if(active)say('Error al cargar · Vuelve al menú',Infinity)
+   if(active){mode.intro=false;root.classList.remove('opening');say('Error al cargar · Vuelve al menú',Infinity)}
   })
  }
  function recruit(){
@@ -122,7 +137,7 @@ window.makeSurvival=function({T,world,root,eye,floors,rise,fx,struck,lightActor,
    if(i>18||score<49)break
   }
   if(!best){bench.push(e);return false}
-  e.place(best,player);e.hp=100;live.push(e)
+  e.place(best,player);e.hp=100;e.bodyMask=0;live.push(e)
   return true
  }
  // The last frame of the fall has fixed joint angles. Share its geometry across
@@ -144,7 +159,7 @@ window.makeSurvival=function({T,world,root,eye,floors,rise,fx,struck,lightActor,
  function archive(e){
   const group=new T.Group(),marks=[],pieces=[]
   world.add(group)
-  const kind=e.parts.length>1?'split':'whole'
+  const kind=e.bodyMask||0
   for(const [i,node] of [e.root,e.shadow,...e.parts.map(p=>p.group)].entries()){
    node.visible=true
    node.updateWorldMatrix(true,true)
@@ -159,6 +174,12 @@ window.makeSurvival=function({T,world,root,eye,floors,rise,fx,struck,lightActor,
     }
     // Individual hair strands are already represented by the textured scalp.
     if(o.userData.decoration&&o.geometry.attributes.position.count>10000)return
+    // Shotgun tears vary per arm and per hit. Archive their actual cut rings.
+    if(o.userData.temporary||Number.isFinite(o.geometry.drawRange.count)){
+     const m=new T.Mesh(o.geometry.clone(),o.material)
+     marks.push(m.geometry);m.matrixAutoUpdate=false;m.matrix.copy(o.matrixWorld);group.add(m)
+     return
+    }
     const key=kind+'/'+i+'/'+j++
     if(!templates.has(key)){
      const make=far=>({geometry:frozen(o,far),material:o.material})
@@ -201,6 +222,7 @@ window.makeSurvival=function({T,world,root,eye,floors,rise,fx,struck,lightActor,
   if(!mode.over&&!load&&ammo<6)wantsReload=true
  }
  function strike(){
+  if(mode.intro){skip=true;return}
   if(!mode.over&&images&&cool<=0&&ammo)queued=true
  }
  // Static instance bounds are built once. Test the cone first, then raycast
@@ -247,6 +269,61 @@ window.makeSurvival=function({T,world,root,eye,floors,rise,fx,struck,lightActor,
    return false
   }
  }
+ // Short airborne spray and persistent splashes are separate from pooled actors.
+ const drops=[],dummy=new T.Object3D(),splashes=[]
+ const spray=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshBasicMaterial({vertexColors:false}),512)
+ spray.frustumCulled=false;spray.count=0;world.add(spray)
+ const paint=new T.CircleGeometry(1,9),stain=new T.MeshBasicMaterial({color:0x660d14,transparent:true,opacity:.83,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+ function burst(point,head,side,e){
+  fx('burst',0)
+  const count=reduce.checked?22:head?108:72
+  const forward=eye.getWorldDirection(new T.Vector3())
+  for(let i=0;i<count;i++){
+   const velocity=new T.Vector3().randomDirection().multiplyScalar(.65+Math.random()*2.75)
+   velocity.y+=1.05
+   velocity.addScaledVector(forward,Math.random()*2)
+   if(side)velocity.addScaledVector(new T.Vector3(side,0,0).applyQuaternion(e.root.quaternion),1.05)
+   const size=(head?.035:.028)*(i%9?.21+.55*Math.random():1.32)
+   drops.push({pos:point.clone(),velocity,size,age:0,floor:e.root.position.y,l:e.p.l,
+    color:new T.Color([0x990912,0xbf1015,0x640513,0xe02a1c,0x530913][i%5])})
+  }
+  if(drops.length>512)drops.splice(0,drops.length-512)
+ }
+ function updateSpray(dt){
+  let n=0
+  for(let i=drops.length-1;i>=0;i--){
+   const d=drops[i],p=d.pos,v=d.velocity
+   v.y-=9.81*dt;d.age+=dt
+   p.addScaledVector(v,dt)
+   if(p.y<=d.floor+.019||d.age>1.3){
+    drops.splice(i,1)
+    if(d.size>.011&&!floors.onStairs(p.x,p.z,d.l)){
+     const list=splashes[d.l]??=[]
+     let batch=list.at(-1)
+     if(!batch||batch.count===256){
+      batch=new T.InstancedMesh(paint,stain,256);batch.count=0;batch.frustumCulled=false
+      list.push(batch);world.add(batch)
+     }
+     dummy.position.set(p.x,d.floor+.019,p.z)
+     dummy.rotation.set(-Math.PI/2,0,Math.atan2(-v.z,v.x))
+     dummy.scale.set(d.size*(2+Math.random()*2),d.size*1.6,1)
+     dummy.updateMatrix();batch.setMatrixAt(batch.count++,dummy.matrix);batch.instanceMatrix.needsUpdate=true
+    }
+    continue
+   }
+   if(!floors[d.l].building.visible)continue
+   dummy.position.copy(p);dummy.lookAt(p.x+v.x,p.y+v.y,p.z+v.z)
+   dummy.scale.set(d.size,d.size,d.size*(1+Math.min(3,v.length()*.57)))
+   dummy.updateMatrix();spray.setMatrixAt(n,dummy.matrix);spray.setColorAt(n++,d.color)
+  }
+  spray.count=n;spray.instanceMatrix.needsUpdate=true
+  if(spray.instanceColor)spray.instanceColor.needsUpdate=true
+  for(const l of [-1,0,1])for(const batch of splashes[l]||[])batch.visible=floors[l].building.visible
+ }
+ function clearSpray(){
+  drops.length=spray.count=0
+  for(const l of [-1,0,1])for(const batch of splashes[l]?.splice(0)||[]){batch.removeFromParent();batch.dispose()}
+ }
  function fire(player){
   queued=wantsReload=false;load=0;ammo--;cool=.82;mode.flash=1
   fx('blast',0)
@@ -276,7 +353,11 @@ window.makeSurvival=function({T,world,root,eye,floors,rise,fx,struck,lightActor,
    const headshot=pellets.some(h=>['head','neck'].includes(h.region.type))
    for(const h of pellets)e.hp-=h.region.type==='torso'?23:14
    const lethal=headshot||e.hp<=0
-   e.hit(pellets[0],{pellets,lethal,headshot,stun:.32},player)
+   const blast=(p,head,side)=>{
+    e.bodyMask=(e.bodyMask||0)|(head?1:side<0?2:4)
+    burst(p,head,side,e)
+   }
+   e.hit(pellets[0],{pellets,lethal,burst:blast,stun:.32},player)
    if(!lethal)continue
    kills++
    if(kills%10===0&&lives<3){lives++;say('+1 vida',1.45)}
@@ -284,6 +365,19 @@ window.makeSurvival=function({T,world,root,eye,floors,rise,fx,struck,lightActor,
   }
  }
  function tick(dt,camera,unused,player,door,blocked,night,torch,walk){
+  if(mode.intro){
+   if(!dressed||!images){
+    if(!dressed)say('Preparando a El Ciego…',.2)
+    return true
+   }
+   progress=skip?1:Math.min(1,progress+dt/3.15)
+   gun.animate(eye.aspect,0,0,0,0,reduce.checked)
+   gun.orbit(progress,eye)
+   if(progress===1){
+    mode.intro=false;root.classList.remove('opening');mode.ready?.();say('')
+   }
+   return true
+  }
   eye.updateMatrixWorld()
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
   if(images)time+=dt
@@ -308,6 +402,7 @@ window.makeSurvival=function({T,world,root,eye,floors,rise,fx,struck,lightActor,
    wantsReload=false;load=.51
   }
   if(load>0&&(load-=dt)<=0){fx('pump',0);load=++ammo<6?.48:0}
+  updateSpray(dt)
   gun.animate(eye.aspect,walk,cool,load,mode.flash,reduce.checked)
   hud()
   return true
@@ -345,6 +440,7 @@ function shotgun(T){
   const m=mesh(new T.SphereGeometry(1,24,16),mat,x,y,z,parent);m.scale.set(w,h,d);return m
  }
  tube(.017,.74,0,0,-.60,blue)
+ tube(.013,.002,0,0,-.971,new T.MeshBasicMaterial({color:0x07080a}))
  tube(.016,.54,0,-.037,-.53,iron)
  for(const z of [-.79,-.755,-.32])tube(.0185,.014,0,-.037,z,silver)
  box(.024,.038,.024,0,-.026,-.77,iron)
@@ -368,13 +464,95 @@ function shotgun(T){
    tube(r,h,-.044,y,z,mat).rotation.x=0
  }
  oval(.038,.054,.13,0,-.052,-.066,walnut)
- const hand=oval(.053,.046,.086,-.013,-.076,-.50,leather,pump)
- hand.rotation.z=-.42
- for(let i=0;i<4;i++)oval(.022,.031,.013,.024,-.056,-.565+i*.026,rubber,pump)
- oval(.015,.021,.065,-.044,-.033,-.508,leather,pump).rotation.x=.34
- const arm=tube(.052,.49,-.158,-.191,-.26,iron,pump)
- arm.rotation.set(-1.11,0,-.45)
- tube(.055,.058,-.067,-.105,-.431,rubber,pump).rotation.copy(arm.rotation)
+ // Both grips live on the gun. The left wrist follows the sliding fore-end,
+ // while the shoulder stays fixed and the elbow bends to absorb its travel.
+ const skin=material(0xd59371,.02,.68),nail=material(0xe4ac91,.03,.48)
+ const V=(...v)=>new T.Vector3(...v)
+ function finger(parent,points,r){
+  const path=new T.CatmullRomCurve3(points.map(p=>V(...p)))
+  mesh(new T.TubeGeometry(path,15,r,10,false),skin,0,0,0,parent)
+  const tip=points.at(-1)
+  oval(r,r,r,...tip,skin,parent)
+  return tip
+ }
+ const left=V(-.047,-.098,-.442),right=V(.044,-.092,-.008)
+ oval(.042,.023,.059,-.014,-.085,-.503,skin,pump).rotation.z=-.29
+ oval(.024,.031,.048,-.035,-.086,-.469,skin,pump)
+ for(let i=0;i<4;i++){
+  const z=-.548+i*.021,h=-.032-i*.004
+  const tip=finger(pump,[[-.017,-.09,z],[.016,-.086,z],[.037,-.067,z],[.044,-.047,z],[.037,h,z]],.0105-i*.0005)
+  oval(.003,.007,.006,tip[0]+.009,h-.003,z,nail,pump)
+ }
+ finger(pump,[[-.039,-.085,-.467],[-.05,-.067,-.478],[-.047,-.039,-.504],[-.042,-.028,-.531]],.014)
+ oval(.003,.008,.01,-.055,-.029,-.529,nail,pump)
+ // Pistol grip, trigger guard and cheek rest.
+ oval(.029,.074,.035,0,-.089,-.088,walnut).rotation.x=-.44
+ oval(.038,.063,.125,0,-.049,.011,walnut)
+ box(.065,.11,.015,0,-.056,.124,rubber)
+ const loop=new T.CatmullRomCurve3([V(0,-.05,-.17),V(0,-.084,-.164),V(0,-.084,-.115),V(0,-.049,-.103)])
+ mesh(new T.TubeGeometry(loop,20,.004,10),iron,0,0,0)
+ oval(.006,.016,.006,0,-.061,-.137,iron)
+ oval(.022,.048,.052,.035,-.096,-.055,skin)
+ for(let i=0;i<3;i++){
+  const y=-.095-i*.018
+  finger(gun,[[.039,y,-.066],[.027,y,-.104],[.004,y,-.116],[-.024,y,-.107],[-.029,y,-.087]],.01)
+ }
+ finger(gun,[[.042,-.073,-.077],[.035,-.068,-.129],[.016,-.067,-.149],[-.006,-.066,-.147]],.01)
+ finger(gun,[[.038,-.079,-.04],[.006,-.087,-.038],[-.035,-.067,-.056],[-.038,-.068,-.092]],.014)
+ const arms=[]
+ let body
+ function dress(images){
+  if(body)return
+  body=makeCiego(images).root
+  body.position.set(0,-1.61,.09);body.rotation.y=Math.PI
+  scene.add(body)
+  for(const s of [-1,1]){
+   const sleeve=body.getObjectByName('Brazo '+s),fore=sleeve.getObjectByName('Antebrazo')
+   fore.getObjectByName('Mano').removeFromParent()
+   const upper=sleeve.children[0]
+   upper.geometry.translate(-s*169,-1380,0)
+   scene.add(upper,fore);sleeve.removeFromParent()
+   upper.position.set(-s*.18,-.229,.09-s*.058)
+   const source=V(s*64,-249,0)
+   const roll=new T.Quaternion().setFromAxisAngle(V(0,1,0),Math.PI)
+   const elbowSkin=oval(.043,.043,.043,0,0,0,skin,scene)
+   arms.push(()=>{
+    const wrist=(s===1?pump:gun).localToWorld((s===1?left:right).clone())
+    const delta=wrist.clone().sub(upper.position),d=delta.length()
+    delta.normalize()
+    const out=V(-s*.62,-1,.38).projectOnPlane(delta).normalize()
+    const along=(d*d+.272**2-.252**2)/(2*d)
+    const elbow=upper.position.clone().addScaledVector(delta,along).addScaledVector(out,Math.sqrt(Math.max(.002,.272**2-along**2)))
+    const a=elbow.clone().sub(upper.position),b=wrist.sub(elbow)
+    upper.scale.setScalar(a.length()/source.length())
+    upper.quaternion.setFromUnitVectors(source.clone().applyQuaternion(roll).normalize(),a.normalize()).multiply(roll)
+    fore.position.copy(elbow);elbowSkin.position.copy(elbow)
+    fore.scale.set(.001,b.length()/237,.001)
+    fore.quaternion.setFromUnitVectors(V(0,-1,0),b.normalize()).multiply(roll)
+   })
+  }
+ }
+ function orbit(t,eye){
+  const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
+  const u=ease((t-.1)/.9),a=.45+u*1.48,k=ease((t-.55)/.45)
+  const r=(1.44-.78*u)*(1-k)
+  camera.position.set(-r*Math.sin(a),-.19*(1-u)+.043*Math.sin(Math.PI*u),-r*Math.cos(a)-.19*ease((t-.58)/.19)*(1-ease((t-.86)/.14)))
+  camera.lookAt(0,-.225*(1-u),-.095-.94*ease((t-.38)/.58))
+  camera.fov=60;camera.updateProjectionMatrix()
+  if(body){
+   body.visible=t<.84
+   const low=1-ease((t-.29)/.42)
+   gun.rotation.x-=.4*low
+   gun.rotation.y+=.21*low
+   gun.position.y-=.056*low
+   for(const solve of arms)solve()
+   body.getObjectByName('Cabeza').rotation.y=.14*(1-u)
+  }
+  // Match the office camera to the view-model camera through the whole orbit.
+  eye.position.add(camera.position.clone().applyQuaternion(eye.quaternion))
+  eye.quaternion.multiply(camera.quaternion)
+  eye.fov=60+12*ease((t-.7)/.3);eye.updateProjectionMatrix()
+ }
  const flash=new T.PointLight(0xff9940,0,1.3);flash.position.set(0,.1,-.85);gun.add(flash)
  const flame=new T.Group();gun.add(flame)
  for(let i=0;i<10;i++){
@@ -382,6 +560,7 @@ function shotgun(T){
   m.rotation.set(-Math.PI/2+Math.random()-.5,Math.random()-.5,0)
  }
  return {
+  dress,orbit,
   animate(aspect,walk,cool,load,f,reduced){
    camera.aspect=aspect;camera.updateProjectionMatrix()
    const kick=reduced?0:Math.pow(cool/.82,7),slide=Math.max(0,1-Math.abs(cool-.4)*6)
@@ -389,6 +568,7 @@ function shotgun(T){
    gun.position.set(.158*w+sway,-.157+kick*.016-.029*!!load,.0+kick*.072)
    gun.rotation.set(.059+kick*.12-.095*!!load,.107*w,-.042-(load&&!reduced?.54:0))
    pump.position.z=.087*slide
+   for(const solve of arms)solve()
    flame.visible=f>.19;flash.intensity=f*.85
   },
   draw(renderer){

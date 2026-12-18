@@ -77,6 +77,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   return true
  }
  const {root,pose}=actor
+ const spine=horde&&root.getObjectByName('Columna')
  lightActor(root)
  world.add(root)
  const damage=makeDamage(T,world,actor),health=damage.state
@@ -162,7 +163,8 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   }
   if(horde)seen={...player,until:Infinity}
   if(seen&&time>seen.until)seen=null
-  if(!health.disarmed&&!health.stun&&!attack&&cool<=0&&seen&&clear&&range<1.28&&Math.abs(angleDiff(aim-angle))<.54)attack=.001
+  const lunge=horde&&health.disarmed
+  if((horde||!health.disarmed)&&!health.stun&&!attack&&cool<=0&&seen&&clear&&range<(lunge?.87:1.28)&&Math.abs(angleDiff(aim-angle))<.54)attack=.001
   // Proximity only triggers the swing. The heading is independent of player bearing.
   if(blind&&clear&&range<1.85&&!health.disarmed&&!health.stun&&!attack&&cool<=0){
    originAngle=angle;swingTurn=(Math.random()*2-1)*Math.PI;attack=.001
@@ -174,7 +176,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
     angle=originAngle+swingTurn*f*f*(3-2*f)
    }
    if(before<.44&&attack>=.44)sound('swing',range)
-   if(before<.60&&attack>=.60&&clear&&range<(blind?1.68:1.43)&&Math.abs(angleDiff(aim-angle))<(blind?.91:.57))impact()
+   if(before<.60&&attack>=.60&&clear&&range<(blind?1.68:lunge?.96:1.43)&&Math.abs(angleDiff(aim-angle))<(blind?.91:.57))impact()
    if(attack>1.32){attack=0;cool=1.15}
   }
   const target=seen||patrol[index]
@@ -198,7 +200,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   angle+=Math.sign(delta)*Math.min(Math.abs(delta),dt*(seen?7:4))
   const nearDoor=p.l===0&&p.z>12&&p.z<13.35&&Math.abs(p.x-floors.stairDoorX)<.39
   const waiting=p.l===1&&!floors.serverIsOpen&&p.z>11.85&&p.z<12.97&&Math.abs(p.x-17.555)<.34
-  const halt=waiting||blind&&clear&&range<.79&&Math.abs(delta)<1.35||health.stun||(!attack&&seen&&clear&&range<1.28&&Math.abs(delta)>.54)||!next||attack||nearDoor&&door<1.28||seen&&clear&&range<1.06
+  const halt=waiting||blind&&clear&&range<.79&&Math.abs(delta)<1.35||health.stun||(!attack&&seen&&clear&&range<1.28&&Math.abs(delta)>.54)||!next||attack||nearDoor&&door<1.28||seen&&clear&&range<(lunge?.72:1.06)
   const sprint=!chef&&seen&&!stairs(p)&&(!clear||range>1.65)
   const pace=halt?0:(health.limp?.56:1)*(blind?1.03:chef?.78:sprint?(horde?horde.speed:3.37):stairs(p)?1.04:1.32)*Math.max(0,Math.cos(delta))
   speed+=Math.max(-dt*11,Math.min(dt*6,pace-speed))
@@ -222,6 +224,8 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   shadow.visible=root.visible&&!stairs(p);shadow.position.set(p.x,y+.016,p.z)
   if(root.visible){
    pose(time,phase,Math.min(1,speed/(chef?.78:1.24)),run,attack,range,seen&&clear?Math.max(-.6,Math.min(.6,angleDiff(aim-angle))):.11*Math.sin(time*1.8))
+   // A disarmed zombie has to get close enough to lunge head first.
+   if(lunge&&attack)spine.rotation.x+=.59*Math.exp(-((attack-.60)**2)/.033)
    if(health.stun)root.rotation.x=-.12*Math.sin(Math.min(1,health.stun/.42)*Math.PI)
    else root.rotation.x=0
    damage.tick(0)

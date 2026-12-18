@@ -109,7 +109,7 @@ window.makeDamage=function(T,world,actor){
   }
   update();return {lid,update}
  }
- function sever(r,v){
+ function sever(r,v,blast=false){
   const {surface:m,distal,upper,side=1}=r,old=cuts.get(m)
   const {columns:n,rows}=m.userData.rings,step=n*6
   const at=Math.max(.001,Math.min(rows-.001,v*rows))
@@ -130,8 +130,8 @@ window.makeDamage=function(T,world,actor){
     attr.needsUpdate=true
    }
   }
-  const piece=new T.Group();m.add(piece)
-  if(Math.abs(start-edge)>0||!old){
+  const piece=blast?null:new T.Group();if(piece)m.add(piece)
+  if(piece&&(Math.abs(start-edge)>0||!old)){
    const end=upper?Math.floor(at):Math.ceil(at)
    const gone=slice(Math.min(start,end),Math.max(start,end))
    trim(gone,end,at)
@@ -147,17 +147,27 @@ window.makeDamage=function(T,world,actor){
    for(const name of ['position','normal']){
     dst[name].array.set(source.attributes[name].array);dst[name].needsUpdate=true
    }
-   trim(m.geometry,edge,at);m.geometry.computeBoundingSphere();cap.update()
+   trim(m.geometry,edge,at)
+   if(blast){
+    // Break the silhouette at the last ring instead of leaving a flat axe cut.
+    const pos=dst.position
+    for(let i=0;i<=n;i++){
+     const j=edge*(n+1)+i,a=2*Math.PI*i/n
+     pos.setY(j,pos.getY(j)+8*Math.sin(7*a)+5*Math.cos(13*a))
+    }
+   }
+   m.geometry.computeBoundingSphere();cap.update()
   }
   sync();cuts.set(m,{source,edge,at,lid:cap.lid,sync,distal})
   root.updateMatrixWorld(true)
   const center=m.localToWorld(point().fromBufferAttribute(cap.lid.geometry.attributes.position,0))
   if(!old){
    if(r.weapon)drop(r.weapon)
+   if(blast){distal.visible=false;return}
    const copy=distal.clone(true);copy.matrix.copy(distal.matrixWorld);copy.matrix.decompose(copy.position,copy.quaternion,copy.scale)
    world.add(copy);piece.attach(copy);distal.visible=false
   }
-  release(piece,center,root.position.y,side)
+  if(piece)release(piece,center,root.position.y,side)
  }
  function drop(item){
   if(!item.visible)return
@@ -209,8 +219,22 @@ window.makeDamage=function(T,world,actor){
   const r=h.region
   state.stun=weapon.stun
   if(weapon.pellets){
-   for(const hit of weapon.pellets)if(!['head','neck'].includes(hit.region.type))scar(hit,true)
-   if(weapon.headshot)sever(anatomy.find(a=>a.type==='neck'),.57)
+   const wounds=new Map()
+   for(const hit of weapon.pellets){
+    const region=hit.region
+    if(region.type==='head'||region.type==='neck'){
+     const neck=anatomy.find(a=>a.type==='neck')
+     if(!wounds.has(neck))wounds.set(neck,{hit,v:.48})
+    }else if(region.type==='arm'){
+     // UV.v rises from the cuff to the shoulder. Keep the highest strike per arm.
+     const v=hit.object===region.surface?Math.min(.98,hit.uv.y+.035):.09
+     if(!wounds.has(region)||v>wounds.get(region).v)wounds.set(region,{hit,v})
+    }else scar(hit,true)
+   }
+   for(const [region,{hit,v}] of wounds){
+    sever(region,v,true)
+    weapon.burst(hit.point,region.type==='neck',region.side)
+   }
    if(weapon.lethal){
     state.dead=true
     for(const a of anatomy)if(a.weapon)drop(a.weapon)
