@@ -19,15 +19,26 @@ Marcar una tarea cuando se haya probado en el juego. Mantener la lista por zonas
 - [x] Tres plantas comunicadas por escalera y ascensor.
 - [x] Explorador sin enemigos, arma ni colisiones, con controles de luz y cámara.
 - [x] Saltos a vistas, coordenadas, captura en PNG y enlace reproducible.
-- [ ] Repetir los recorridos y validar proporciones, puertas, ventanas, mobiliario y líneas de visión por zona.
+- [x] Primera comparación de las tres plantas desde el explorador con los dos recorridos y la galería de Tajonar.
+- [x] Separar la luz interior de la hora exterior y conservarla en los enlaces de cámara.
+- [x] Comprobar las rutas desde la entrada a 44 zonas, la escalera en ambos sentidos, el paso al salón y las patrullas.
+- [ ] Revisión de Guillermo. Confirmar las proporciones, puertas y líneas de visión de las zonas corregidas.
   - [ ] Planta 0 · acceso, recepción, mampara, sala grande, despachos, aseos y pasillo.
   - [ ] Planta 1 · escaleras, distribuidor, salas este y oeste, reuniones y servidores.
   - [ ] Sótano · rellano, cocina, comedor, billar y salón de actos.
   - [ ] Sótano · confirmar garaje, almacenes y laboratorio cuando haya referencias.
   - [ ] Fachadas, coches y vistas desde las ventanas.
-- [ ] Volver a recorrer a pie para verificar colisiones, rutas de enemigos y parpadeos. Revisión de Guillermo.
+- [ ] Comprobar parpadeos en movimiento en el dispositivo de juego.
 
-**Uso del explorador.** WASD y arrastrar para mirar. Espacio sube, Q baja, Mayús acelera y Alt ralentiza. L cambia la luz, F la linterna, H oculta o muestra la interfaz y M vuelve al menú. En táctil se usan el joystick, el arrastre y las flechas de altura. La altura Y es absoluta y cada planta mide 3,4 m de suelo a suelo. El selector sitúa la cámara y FOV regula el campo de visión vertical. «Copiar vista» guarda un enlace con posición, ángulos, encuadre y luces. «Foto» descarga una captura sin interfaz con esos valores en el nombre. Para replicar el encuadre horizontal, usar la misma proporción de pantalla.
+**Cambios de la primera revisión**
+
+- Planta 0 · Hojas de vidrio y felpudo en el acceso, mostrador y trasera de recepción, luz de los peldaños y vista a través del núcleo de la escalera.
+- Planta 1 · Distribuidor y rincón de lectura, mamparas satinadas, puestos y cableado. Las puertas junto a RR. HH. abren hacia dentro para dejar libre el paso entre las sillas y la pared.
+- Sótano · Acabados del pasillo, iluminación y equipamiento de cocina, zona del billar y acceso al salón por el césped antes de girar hacia la mesa.
+
+Las alturas, distancias y caras ocultas siguen siendo estimaciones. Si una vista no encaja, anotar el enlace y el minuto del recorrido antes de pedir otra grabación.
+
+**Uso del explorador.** WASD y arrastrar para mirar. Espacio sube, Q baja, Mayús acelera y Alt ralentiza. L cambia la luz interior, el botón de día y noche cambia el exterior, F la linterna, H oculta o muestra la interfaz y M vuelve al menú. En táctil se usan el joystick, el arrastre y las flechas de altura. La altura Y es absoluta y cada planta mide 3,4 m de suelo a suelo. El selector sitúa la cámara y FOV regula el campo de visión vertical. «Copiar vista» guarda un enlace con posición, ángulos, encuadre y luces. «Foto» descarga una captura sin interfaz con esos valores en el nombre. Para replicar el encuadre horizontal, usar la misma proporción de pantalla.
 
 ### 2. Calidad visual
 
@@ -87,4 +98,7 @@ Estas vistas son aproximaciones para repetir la comparación. Los tiempos se cue
 | Planta 1 · 01:33 | [Puestos del oeste](https://ironbar.github.io/pesadilla-en-veridas/#vista=5.72,5.01,5.5,0.58,-0.26,55,0,0) | Separadores, sillas de malla y equipos |
 | Planta 1 · prueba funcional | [Monitor](https://ironbar.github.io/pesadilla-en-veridas/#vista=3.46,4.87,4.4,0,-0.25,56,0,0) | Pulsar E dos veces. Comprobar que solo cambia ese monitor |
 | Sótano · 00:18 | [Comedor](https://ironbar.github.io/pesadilla-en-veridas/#vista=26.65,-1.79,19.66,1.57,-0.07,72,0,0) | Longitud de mesas y ventanas altas |
-| Sótano · 01:12 | [Salón](https://ironbar.github.io/pesadilla-en-veridas/#vista=29.14,-1.79,15.95,-0.46,-0.1,72,0,0) | Transición entre tarima y césped, posición de sofás |
+| Sótano · 01:12 | [Salón](https://ironbar.github.io/pesadilla-en-veridas/#vista=32.19,-1.79,13.43,0.25,-0.106,72,0,0) | Transición entre tarima y césped, posición de sofás |
+| Planta 0 · acceso | [Puertas de día](https://ironbar.github.io/pesadilla-en-veridas/#vista=17.29,1.57,19.1,3.14,-0.12,78,0,0,0) | Alternar el exterior y comparar el vidrio y la calle |
+| Planta 1 · distribuidor | [Lectura](https://ironbar.github.io/pesadilla-en-veridas/#vista=17.72,5.01,16.56,2.69,-0.11,72,0,0,1) | Estantería y paso al distribuidor |
+| Sótano · acceso al salón | [Giro](https://ironbar.github.io/pesadilla-en-veridas/#vista=28.93,-1.79,15.95,-1.19,-0.08,72,0,0,1) | Tabique corto y anchura de la franja de césped |
