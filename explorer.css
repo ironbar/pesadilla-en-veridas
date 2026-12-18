@@ -1,0 +1,21 @@
+#survey,#floor.exploring :is(#aim,#strike,footer),#floor.clean :is(header,#survey,aside,#pcAction){display:none}
+#floor.exploring:not(.clean) #survey{position:absolute;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;bottom:3%;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;gap:5px 9px;padding:10px 12px;background:#090e13e8;border:1px solid #ffffff24;border-radius:6px;box-sizing:border-box;font:13px system-ui}
+#survey select,#floor #survey button{color:#fff;background:#293039;font:17px Bebas;letter-spacing:.06em;padding:8px 11px;border:0;border-radius:3px;cursor:pointer}
+#floor #survey button:hover,#floor #pcAction:hover{background:#86312e}
+#survey label{display:flex;gap:6px;align-items:center}
+#survey input{accent-color:#c94c40;width:90px}
+#survey output,.flyKeys{width:100%;text-align:center;white-space:pre;font:12px monospace}
+.flyKeys{font:12px system-ui;color:#bec6ca}
+.vertical{display:none}
+#floor #pcAction{position:absolute;top:59%;left:50%;transform:translateX(-50%);font-size:17px}
+@media(pointer:coarse),(max-width:620px){
+ .flyKeys{display:none}
+ #floor.exploring:not(.clean) #survey{bottom:2%;gap:4px;padding:6px;width:96%}
+ #survey input{width:58px}
+ #survey output{font-size:clamp(8px,2.4vw,11px);white-space:normal}
+ #survey select,#floor #survey button{font-size:15px;padding:8px 5px}
+ .vertical{display:grid;position:absolute;right:4%;bottom:calc(100% + 15px);gap:8px}
+ #floor #survey .vertical button{width:44px;height:44px;touch-action:none}
+ #floor.exploring aside{bottom:125px}
+}
+@media(max-height:500px){#floor.exploring aside{bottom:85px}#survey output{font-size:10px}}

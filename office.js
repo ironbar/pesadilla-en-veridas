@@ -210,7 +210,7 @@ function basementDoor(){
  }
 }
 function swing(dt){
- const near=[hunter,wanderer].some(hunter=>hunter&&!hunter.health.dead&&hunter.p.l===0&&Math.abs(hunter.p.x-19.44)<1.65&&hunter.p.z>11.1&&hunter.p.z<13.52)||level===0&&Math.abs(x-19.44)<1.95&&z>11.1&&z<13.52;
+ const near=!exploring&&[hunter,wanderer].some(hunter=>hunter&&!hunter.health.dead&&hunter.p.l===0&&Math.abs(hunter.p.x-19.44)<1.65&&hunter.p.z>11.1&&hunter.p.z<13.52)||level===0&&Math.abs(x-19.44)<1.95&&z>11.1&&z<13.52;
  const target=near?Math.PI*.5:0;
  openAngle+=Math.sign(target-openAngle)*Math.min(dt*3.65,Math.abs(target-openAngle));
  leaf.rotation.y=openAngle;
@@ -1302,11 +1302,17 @@ function chair(x,z,dir,c=charcoal){
   cylinder(x+.26*Math.sin(t),.052,z+.26*Math.cos(t),.047,.087,black);
  }
  box(x,.47,z,.49,.098,.46,c,9,'pad');
- box(x,.774,z+dir*.225,.458,.504,.06,c===charcoal?0x25272b:c,c===charcoal?15:9,'pad',0,0,dir*.12);
+ if(c===charcoal){
+  // Woven back suspended between two rails with a curved lumbar support.
+  box(x,.8,z+dir*.228,.425,.503,.012,0x202125,15,'cube',0,0,dir*.13)
+  for(const y of [.55,1.05])box(x,y,z+dir*(.228+(y-.8)*.13),.459,.034,.039,black,0,'pad')
+  box(x,.695,z+dir*.237,.411,.061,.041,black,0,'pad')
+  for(const side of [-1,1])box(x+side*.211,.796,z+dir*.228,.026,.537,.038,black,0,'cube',0,0,dir*.13)
+ }else box(x,.774,z+dir*.225,.458,.504,.06,c,9,'pad',0,0,dir*.12);
  for(const side of [-1,1]){
   box(x+.244*side,.57,z+.07*dir,.023,.215,.03,steel);
   box(x+.244*side,.676,z,.047,.036,.26,black,0,'pad');
-  box(x+.209*side,.746,z+.262*dir,.022,.52,.032,steel,0,'cube',0,0,dir*.12);
+  if(c!==charcoal)box(x+.209*side,.746,z+.262*dir,.022,.52,.032,steel,0,'cube',0,0,dir*.12);
  }
 }
 function table(x,z,w,d){
@@ -1318,14 +1324,114 @@ function meeting(x,z,w,n,compact=false){
  table(x,z,w,.96);box(x,.78,z,.48,.012,.14,grey);
  for(let j=0;j<n;j++)for(let s of [-1,1])chair(x+w*((j+.5)/n-.5),z+s*(compact ? .65:.79),s,white);
 }
+const workstations=[],wallpapers=[],displayPlane=new T.PlaneGeometry(.598,.332)
+const pcAction=document.createElement('button')
+pcAction.id='pcAction';pcAction.hidden=true;root.append(pcAction)
+let focusedPC
+function wallpaper(brand){
+ if(wallpapers[brand])return wallpapers[brand]
+ const cn=document.createElement('canvas');cn.width=768;cn.height=432
+ const g=cn.getContext('2d'),bg=g.createLinearGradient(0,0,768,432)
+ bg.addColorStop(0,brand?'#e8f6ff':'#10143d');bg.addColorStop(1,brand?'#91b6dd':'#263da5')
+ g.fillStyle=bg;g.fillRect(0,0,768,432)
+ for(let i=0;i<34;i++){
+  g.beginPath();g.moveTo(-20,248+i*6);g.bezierCurveTo(323,630,550,180+i*5,810,340+i*5)
+  g.strokeStyle='#7adaff55';g.stroke()
+ }
+ if(brand){
+  g.fillStyle='#11192b';g.beginPath();g.arc(257,201,101,0,7);g.fill()
+  g.font='64px Arial';g.fillStyle='white';g.fillText('das',241,224)
+  g.fillStyle='#254d96';g.fillText('·nano',362,224)
+ }else{
+  g.font='bold 98px Arial';g.textAlign='center';g.fillStyle='white';g.fillText('Veridas',384,239)
+ }
+ const map=new T.CanvasTexture(cn);map.colorSpace=T.SRGBColorSpace
+ return wallpapers[brand]=new T.MeshBasicMaterial({map,toneMapped:false})
+}
+function registerPC(x,z,s){
+ workstations.push({x,z:z+s*.033,s,level,building,brand:Math.floor(workstations.length/2)%2})
+}
+function togglePC(){
+ if(!focusedPC)return false
+ const pc=focusedPC
+ if(!pc.mesh){
+  pc.mesh=new T.Mesh(displayPlane,wallpaper(pc.brand))
+  pc.mesh.position.set(pc.x,1.13,pc.z)
+  pc.mesh.rotation.y=pc.s===1?0:Math.PI
+  pc.building.add(pc.mesh)
+ }else pc.mesh.visible=!pc.mesh.visible
+ lastView=''
+ return true
+}
+pcAction.onclick=togglePC
+const gaze=new T.Vector3(),pcRay=new T.Raycaster()
+function inspectPC(){
+ focusedPC=null
+ eye.getWorldDirection(gaze)
+ if(!passenger&&Math.abs(gaze.z)>.1){
+  for(const pc of workstations){
+   if(pc.level!==level||pc.s*gaze.z>=0)continue
+   const d=(pc.z-z)/gaze.z
+   if(d<=0||d>2.35||Math.abs(x+d*gaze.x-pc.x)>.307||Math.abs(eye.position.y+d*gaze.y-level*rise-1.13)>.176)continue
+   // Only cast into furniture on a potential hit. Don't switch a screen through walls.
+   pcRay.set(eye.position,gaze);pcRay.far=d-.008
+   if(!pcRay.intersectObjects(pc.building.children,false).length)focusedPC=pc
+   break
+  }
+ }
+ pcAction.hidden=!focusedPC
+ if(focusedPC)pcAction.textContent='E · '+(focusedPC.mesh?.visible?'Apagar':'Encender')+' ordenador'
+}
+let exploring=false,flyY=1.61,vertical=0
+function flyTo([u,h,v,a,b,fov,dark,flash]){
+ clear();x=u;flyY=h;z=v;yaw=a;pitch=b
+ eye.fov=fov;eye.updateProjectionMatrix()
+ night=!!dark;torch=!!flash;label();lastView=''
+}
+function photo(filename){
+ if(post)post.draw();else renderer.render(world,eye)
+ screen.toBlob(blob=>{
+  if(!blob)return
+  const link=document.createElement('a')
+  link.download=filename;link.href=URL.createObjectURL(blob);link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+ })
+}
+const survey=makeExplorer(root,flyTo,photo,(control,value)=>{
+ if(control==='vertical')vertical=value
+ else{eye.fov=value;eye.updateProjectionMatrix();lastView=''}
+})
+function fly(dt,f,s,key){
+ const riseKey=key('Space')-key('KeyQ')+vertical
+ const speed=dt*(key('ShiftLeft')||key('ShiftRight')?7:key('AltLeft')||key('AltRight')?.65:2.9)/Math.max(1,Math.hypot(s,f,riseKey))
+ const forward=f*Math.cos(pitch)
+ x=T.MathUtils.clamp(x+speed*(s*Math.cos(yaw)-forward*Math.sin(yaw)),-4,39)
+ z=T.MathUtils.clamp(z-speed*(forward*Math.cos(yaw)+s*Math.sin(yaw)),-4,26.5)
+ flyY=T.MathUtils.clamp(flyY+speed*(riseKey+f*Math.sin(pitch)),-3.34,6.45)
+ setLevel(Math.floor((flyY+.15)/rise))
+ survey.update([x,flyY,z,Math.atan2(Math.sin(yaw),Math.cos(yaw)),pitch,eye.fov,+night,+torch])
+}
+
 function desk(x,z,s){
+ registerPC(x,z,s)
+ // Cable runs stay attached to the desk, including when a row is mirrored.
+ const index=workstations.length
+ const bend=index%2?.13:-.13
+ const cable=[[x,1.055,z-s*.051],[x+bend,.784,z-s*.16],[x+.241,.779,z-s*.26],[x+.362,.781,z-s*.197],[x+.334,.78,z+s*.11],[x+.29,.79,z+s*.24]]
+ for(let j=1;j<cable.length;j++)beam(cable[j-1],cable[j],.004,0x27262a)
+ if(index%3===0){
+  box(x-.42,.8,z-s*.172,.217,.062,.141,0x363539)
+  for(let i=0;i<3;i++)box(x-.5+i*.03,.803,z-s*.099,.018,.009,.006,steel)
+ }
  table(x,z,1.55,.76);chair(x,z+s*.65,s);
+ if(index%3!==0){
  box(x+.51,.34,z,.43,.68,.6,white);
  for(let i=1;i<4;i++)box(x+.51,i*.17,z+s*.305,.4,.01,.01,grey);
+ }
  box(x,.79,z,.27,.03,.21,steel);box(x,.92,z,.06,.28,.04,steel);
  box(x,1.13,z,.63,.365,.052,black);
  box(x,.99,z-s*.029,.31,.13,.046,charcoal);
- box(x+.263,.959,z+s*.028,.009,.004,.006,0xaadeff,5);box(x,1.13,z+s*.028,.6,.335,.006,rnd()<.16?0x42617c:0x202932);
+ box(x+.263,.959,z+s*.028,.009,.004,.006,0xaadeff,5);box(x,1.13,z+s*.028,.6,.335,.006,0x161b22);
  box(x,.789,z+s*.252,.39,.023,.124,charcoal);ball(x+.29,.8,z+s*.27,.062,.04,.105,black);
  if(rnd()<.68){
   cylinder(x-.56,.83,z,.045,.11,rnd()<.6?white:charcoal);
@@ -1455,7 +1561,7 @@ function bake(){
  for(const [key,list] of Object.entries(batches)){
   const [shape,type]=key.split(':'),k=Number(type);
   const geom=shape==='pad'?padding():shape==='cube'?new T.BoxGeometry():shape==='tube'?new T.CylinderGeometry(.5,.5,1,16):new T.SphereGeometry(.5,7,5);
-  const mat=new T.ShaderMaterial({uniforms:lighting,defines:{K:k},transparent:k===6||k===7,depthWrite:k!==6&&k!==7,
+  const mat=new T.ShaderMaterial({uniforms:lighting,defines:{K:k},transparent:k===6||k===7||k===15,depthWrite:k!==6&&k!==7&&k!==15,
    vertexShader:`varying vec3 P,N,C;
    void main(){
     vec4 p=instanceMatrix*vec4(position,1.);
@@ -1593,8 +1699,12 @@ function bake(){
      col*=.42+.6*rim+.1*grain+.26*smoothstep(.2,.22,mirrorStrip);
      col+=vec3(.69,.73,.76)*(cove+.49*exp(-mirrorStrip*21.)*(1.-smoothstep(2.,2.4,projected.y)));
     #elif K==15
-     col*=.62+.65*hash(floor(uv*160.));
-     col+=vec3(.052)*smoothstep(.2,.8,fract(uv.y*34.));
+     vec2 weave=uv*vec2(125.,157.);
+     vec2 cell=abs(fract(weave)-.5);
+     float closeUp=1.-smoothstep(.56,1.44,max(fwidth(weave.x),fwidth(weave.y)));
+     if(max(cell.x,cell.y)<.34*closeUp)discard;
+     col*=.92+.19*grain;
+     col+=vec3(.124)*(1.-closeUp);
     #elif K==16
      col*=.84+.15*grainField(uv*4.)+.094*grain+.024*sin(uv.x*600.);
     #elif K==17
@@ -1646,6 +1756,8 @@ function bake(){
     #endif
     #if K==6
      alpha=.11+.33*rim;rgb+=.07;
+    #elif K==15
+     alpha=.63+.37*closeUp;
     #elif K==4
      rgb=mix(C*1.25,vec3(.09,.12,.16),dim*step(.2,hash(floor(P.xz/3.))));
     #elif K==5
@@ -1677,7 +1789,7 @@ function bake(){
 }
 let x,z,yaw,pitch,moving=0,joyX=0,joyY=0,drag,joyId,storm=0;
 const keys=new Set();
-function clear(){keys.clear();drag=null;joyId=null;joyX=joyY=0;stick.firstChild.style.transform=''}
+function clear(){vertical=0;keys.clear();drag=null;joyId=null;joyX=joyY=0;stick.firstChild.style.transform=''}
 function free(u,v){
  if(chef&&level===-1&&!chef.health.dead&&Math.hypot(chef.p.x-u,chef.p.z-v)<.65&&Math.hypot(chef.p.x-u,chef.p.z-v)<Math.hypot(chef.p.x-x,chef.p.z-z))return false;
  for(const enemy of [wanderer])if(enemy&&!enemy.health.dead&&enemy.p.l===level&&Math.hypot(enemy.p.x-u,enemy.p.z-v)<.6&&Math.hypot(enemy.p.x-u,enemy.p.z-v)<Math.hypot(enemy.p.x-x,enemy.p.z-z))return false;
@@ -1825,17 +1937,17 @@ function tick(t){
  const s=key('KeyD')-key('KeyA')+joyX;
  const speed=(keys.has('ShiftLeft')||keys.has('ShiftRight')||Math.hypot(joyX,joyY)>.94?4.1:2.24)*dt/Math.max(1,Math.hypot(f,s));
  const dx=(s*Math.cos(yaw)-f*Math.sin(yaw))*speed,dz=(-f*Math.cos(yaw)-s*Math.sin(yaw))*speed;
- if(!passenger){
+ if(exploring)fly(dt,f,s,key);else if(!passenger){
   walk(dx,dz);
  }
- moving+=(f||s)?dt*9:0;
+ if(!exploring)moving+=(f||s)?dt*9:0;
  for(const i of [-1,0,1])floors[i].building.visible=showStorey(i);
  car.visible=passenger||docked();
- eye.position.set(x,(passenger?carY:elevation())+1.61+(reduce.checked?0:.017*Math.sin(moving)),z);
+ eye.position.set(x,exploring?flyY:(passenger?carY:elevation())+1.61+(reduce.checked?0:.017*Math.sin(moving)),z);
  eye.rotation.set(pitch,yaw,0,'YXZ');
  const name=rooms.find(([,l,a,r,b])=>x>=l&&x<=r&&z>=a&&z<=b)?.[0];
  const place=passenger?'Ascensor · '+floorCode(Math.round(carY/rise)):inCar()?floorCode(level)+' · Ascensor':floorCode(level)+' · '+(onStairs()?'Escalera':name||'Distribuidor');
- showLift();
+ if(!exploring)showLift();
  if(root.querySelector('b').textContent!==place)root.querySelector('b').textContent=place;
  if(t>storm){storm=t+12000+rnd()*14000;thunder();uniforms.pulse.value=light.checked&&night?1:0}
  uniforms.pulse.value*=Math.exp(-dt*3.2);
@@ -1843,25 +1955,28 @@ function tick(t){
  fill.intensity=(night?.12:1.34)+flash
  key.intensity=night?.08:1.42
  rim.intensity=(night?.34:1.1)+flash*2
+ if(!exploring){
  hunter?.tick(dt,{x,z,l:level},passenger||inCar()||inThreshold(),openAngle)
  wanderer?.tick(dt,{x,z,l:level},passenger||inCar()||inThreshold(),openAngle)
  if(passenger&&wanderer)wanderer.root.visible=false
  chef?.tick(dt,{x,z,l:level},passenger,openAngle)
  if(passenger&&chef)chef.root.visible=false
  if(passenger&&hunter)hunter.root.visible=false;
+ }
  // A still viewpoint doesn't need to redraw the full scene between lightning strikes.
- const view=[wanderer?.root.visible,chef?.root.visible,hunter?.root.visible,state,destination,carY,doorGap,openAngle,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
- const swinging=combat.tick(dt,eye,[hunter,chef,wanderer].filter(Boolean),{x,z,l:level},openAngle,passenger||inCar()||inThreshold(),night,torch,moving)
+ const view=[flyY,wanderer?.root.visible,chef?.root.visible,hunter?.root.visible,state,destination,carY,doorGap,openAngle,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
+ const swinging=!exploring&&combat.tick(dt,eye,[hunter,chef,wanderer].filter(Boolean),{x,z,l:level},openAngle,passenger||inCar()||inThreshold(),night,torch,moving)
  if(view===lastView&&!wanderer?.root.visible&&!chef?.root.visible&&!hunter?.root.visible&&!swinging)return;
+ if(lastView!==view)inspectPC();
  lastView=view;
  if(post&&dt>.04)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);
- if(slowFrames>=18){
+ if(!exploring&&slowFrames>=18){
   if(quality>.76){quality=.75;resizeGame()}
   else{post.target.dispose();post=null;resizeGame()}
   slowFrames=0;
  }
  updateOutside(t);
- if(post)post.draw();else renderer.render(world,eye);combat.draw(renderer);
+ if(post)post.draw();else renderer.render(world,eye);if(!exploring)combat.draw(renderer);
 }
 function look(dx,dy){yaw-=dx*.0031;pitch=Math.max(-1.43,Math.min(1.43,pitch-dy*.0031))}
 function bind(){
@@ -1869,18 +1984,25 @@ function bind(){
  addEventListener('blur',clear);
  addEventListener('keydown',e=>{
   if(!game.active)return;
+  if(e.target.matches?.('select,input'))return
   keys.add(e.code);
   if(e.repeat)return;
   if(e.code==='Escape'||e.code==='KeyM')leave();
-  if(e.code==='KeyE')callLift();
+  if(e.code==='KeyE'&&!togglePC()&&!exploring)callLift()
+  if(e.code==='KeyF')lamp.click()
+  if(e.code==='KeyL')mode.click()
+  if(exploring){
+   if(e.code==='Space')e.preventDefault()
+   if(e.code==='KeyH')root.classList.toggle('clean')
+   return
+  }
   if(e.code==='Space'){e.preventDefault();combat.strike()}
   if(inCar()){
    if(['Digit0','Numpad0'].includes(e.code))selectStop(0);
    if(['Digit1','Numpad1'].includes(e.code))selectStop(1);
    if(['Minus','NumpadSubtract','KeyB'].includes(e.code))selectStop(-1);
   }
-  if(e.code==='KeyF')lamp.click();
-  if(e.code==='KeyL')mode.click();
+
  });
  addEventListener('keyup',e=>keys.delete(e.code));
  document.addEventListener('mousemove',e=>{if(game.active&&document.pointerLockElement===screen)look(e.movementX,e.movementY)});
@@ -1896,7 +2018,7 @@ function bind(){
  };
  screen.onlostpointercapture=()=>drag=null;
  screen.onclick=e=>{
-  if(aimLift(e))return;
+  if(exploring||aimLift(e))return;
   if(e.pointerType!=='touch'&&e.button===0)combat.strike();
   if(e.pointerType==='mouse'&&screen.requestPointerLock&&!document.pointerLockElement){
     try{screen.requestPointerLock()?.catch(()=>{})}catch{}
@@ -2168,7 +2290,7 @@ function updateOutside(t){
  uniforms.seed.value=(storm%999)*.041;
 }
 
-function enter(){
+function enter(explore=false){
  if(game.active)return;
  root.hidden=false;
  if(!renderer){
@@ -2183,9 +2305,20 @@ function enter(){
    console.error(err);hint.textContent='No se pudo iniciar el entorno 3D. Comprueba que WebGL esté disponible.';return;
   }
  }
+ exploring=!!explore
+ root.classList.toggle('exploring',exploring);root.classList.remove('clean')
+ for(const pc of workstations)if(pc.mesh)pc.mesh.visible=false
+ focusedPC=null;pcAction.hidden=true
+ flyY=1.61;eye.fov=72;moving=0;slowFrames=0
  game.active=true;$('main').inert=true;scene.classList.remove('haunt');
  lastView="";setLevel(0);resetLift();clear();x=17.28;z=21.51;yaw=-.135;pitch=-.046;
- night=false;torch=false;label();resizeGame();combat.reset();spawn();
+ night=false;torch=false;label();quality=1;resizeGame();combat.reset()
+ if(exploring){
+  if(!post){makePost();resizeGame()}
+  for(const npc of [hunter,chef,wanderer])npc?.reset()
+  const saved=survey.fromURL()
+  if(saved)flyTo(saved)
+ }else spawn()
  hint.textContent=matchMedia('(pointer:coarse)').matches?'Lleva el círculo al borde para correr · Arrastra para mirar':'WASD · Moverse   /   Shift · Correr   /   Clic o espacio · Hacha   /   M · Menú';
  hint.style.opacity=1;tip=setTimeout(()=>hint.style.opacity=0,4300);
  lastTime=performance.now();storm=lastTime+6500;requestAnimationFrame(tick);
@@ -2193,8 +2326,16 @@ function enter(){
 function leave(){
  game.active=false;root.hidden=true;motor(false);clear();clearTimeout(tip);
  if(document.pointerLockElement)document.exitPointerLock();
- $('main').inert=false;items[0].focus();
+ if(exploring&&survey.fromURL())history.replaceState(null,'',location.pathname+location.search)
+ $('main').inert=false;items[exploring?1:0].focus();
 }
-exit.onclick=leave;
+exit.onclick=leave
+function openView(){
+ if(!survey.fromURL())return
+ if(!game.active)enter(true)
+ else if(exploring)flyTo(survey.fromURL())
+}
+addEventListener('hashchange',openView)
+queueMicrotask(openView)
 return game;
 })();
