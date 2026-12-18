@@ -168,9 +168,19 @@ function architecture(){
  textPanel('das·nano',6.039,1.67,13.939,.554,.28,Math.PI/2,'transparent')
  box(6.092,1.022,14.245,.068,.032,.137,steel,10)
  textPanel('←  SALIDA',13.18,2.31,13.085,.518,.186,0,'#146347')
- X(13,6,14,[[8.15,'',2.09]]);
- Z(10,7.5,11.8,[],'dark');X(11.8,6,10,[[8.2,'WC']],'dark');
- Z(10,11.8,13,[[12.4,'WC',1.02]],'dark');
+ // Shared recessed entrance with opposing WC doors.
+ X(13,6,14,[[10, '',2.8]]);
+ Z(10,7.5,11.8,[],'dark');
+ X(11.8,8.6,11.4,[],'dark');
+ for(const side of [-1,1]){
+  const jamb=10+side*1.4
+  Z(jamb,11.8,13,[[12.4,'WC',1.04]],'dark')
+  // Both leaves open into the rooms, against the corridor wall.
+  solid(jamb+side*.51,12.9,1.02,.046,2.29,white)
+  box(jamb+side*.89,1.02,12.9,.038,.038,.18,steel,10)
+  box(jamb+side*.84,1.02,12.8,.14,.032,.03,steel,10)
+ }
+ carpet(8.67,11.87,11.33,13,0x76716c)
  room('Aseos',6,7.5,14,13);room('Oficina',0,7.5,6,16);room('Sala multiusos',0,0,14,7.5);
  room('Pasillo',6,13,14,16);room('Vestíbulo',14,19.7,22,22.5);
  room('Recepción',14,13,22,19.7);room('Escalera',14,7.5,22,13);
@@ -271,13 +281,14 @@ function core(){
  else solid(19.9,12,.76,.14,2.71,charcoal)
  if(level===0)basementDoor();
  if(level===0){
-  block(18,10.54,3.04,2.92)
-  // Low return beneath the open stair, clear sight through the glass.
-  box(18,.297,10.54,3.04,.594,2.88,0x514f4c)
-  box(18,.624,10.54,3.04,.06,2.88,0x857f77,10)
-  box(18,1.106,11.948,3.02,.96,.022,0x94b6c1,6)
-  beam([16.44,1.58,11.946],[19.51,1.58,11.946],.03,steel)
-  for(const u of [16.48,18,19.49])cylinder(u,.8,11.946,.021,1.58,steel,10)
+  // The lobby floor continues under the open stair. Only its edges block movement.
+  box(18,-.06,10.54,3.04,.12,2.92,0xe3dfd7,1)
+  box(18,.002,10.54,3.04,.004,2.92,0x675f5a,3)
+  block(16.46,10.45,.08,2.74)
+  block(18,9.08,3.04,.08)
+  box(18,.27,9.045,3.04,.54,.07,0x514f4c)
+  box(16.445,.27,9.84,.07,.54,1.52,0x514f4c)
+  block(19.513,10.54,.07,2.92)
   box(16.45,.987,9.86,.02,1.12,1.65,0xaabdc2,6)
   box(19.513,1.55,10.54,.05,3.1,2.91,charcoal)
   for(let i=0;i<7;i++){
@@ -1093,7 +1104,7 @@ function upper(){
 }
 function floorCode(i){return i===-1?'−1':'0'+i}
 function setLevel(i){level=i;walls=floors[i].walls;rooms=floors[i].rooms}
-floors.onStairs=(x,z,l)=>x>14&&x<22&&z>7.5&&(l===1?x>19.2&&z<13.32:z<12)
+floors.onStairs=(x,z,l)=>x>14&&x<22&&z>7.5&&(l===1?x>19.2&&z<13.32:z<12)&&!(l===0&&x>=16.48&&x<=19.52&&z>=9.08)
 function onStairs(){return floors.onStairs(x,z,level)}
 function nearStairDoors(){return x>13&&x<23&&z>=12&&z<16}
 // The upstairs enclosure is visible through the open entrance to the flight.
@@ -1845,7 +1856,11 @@ function plant(x,z){
 }
 function furnish(){
  meeting(11.34,20.56,2.55,3);meeting(12.08,17.14,2.18,2,true);
- desk(5.05,20.96,1);desk(2.99,17.39,1);plant(.65,21.8);plant(8.1,21.8);
+ desk(5.05,20.96,1);meeting(3.21,17.31,3.1,3,true);
+ quarterTurn=true
+ desk(-20.85,1.76,-1)
+ quarterTurn=false
+ plant(.55,21.95);plant(8.1,21.8);
  for(let z of [1.75,5.07,8.4,18.1])meeting(33.23,z,2,2,true);desk(33.42,20.54,1);
  meeting(33,13.45,2.65,3);plant(34.4,10.9);plant(34.4,15.95);
  for(let z of [.13,3.62,6.77,10.27,16.67,19.82]){
