@@ -1,0 +1,67 @@
+"""Run from the repository with python tests/gameplay.py after installing
+Playwright and Chromium. Set CHROMIUM to override the executable.
+The route serves local files and exposes the real game loop only in this test.
+"""
+import os
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+url = "http://127.0.0.1:8011/"
+bridge = """
+Object.assign(window, {
+  floors, jump, movePlayer, keys, restart, leave, enter, workstations, togglePC,
+  actors:()=>[hunter,strongman,wanderer,chef],
+  resetScene:()=>{scenery.reset();for(const e of actors())e.reset()},
+  stand:(u,v,l=0,h=0,a=0,b=0)=>{
+    setLevel(l);x=u;z=v;feet=h;vy=0;grounded=true;yaw=a;pitch=b
+  },
+  state32:()=>({x,z,level,feet,grounded}),
+  swing32:()=>combat.strike(),
+  step:(n=1)=>{while(n-->0)tick(lastTime+50)},
+})
+return game;
+"""
+
+
+def serve(route):
+    name = route.request.url.split('?')[0].split('/')[-1] or "index.html"
+    path = root / name
+    if name not in ("office.js", "survival.js"):
+        return route.fulfill(path=path)
+    code = path.read_text()
+    if name == "office.js":
+        code = (code.replace("requestAnimationFrame(tick);", "")
+                .replace("function struck(){", "function struck(){window.hits++;")
+                .replace("if(post)post.draw();else renderer.render(world,eye);",
+                         "return;")
+                .replace("return game;", bridge))
+    else:
+        code = code.replace(" return mode\n", """
+ Object.assign(window,{mode,lives32:()=>lives,addZombie:(p,player)=>{
+   const e=bench.pop()||recruit()
+   e.place(p,player);e.hp=100;live.push(e);next=100;return e
+ }})
+ return mode
+""")
+    route.fulfill(body=code, content_type="application/javascript")
+
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"),
+                                 args=["--enable-unsafe-swiftshader"])
+    page = browser.new_page(viewport={"width": 700, "height": 430})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route(url + "**", serve)
+    page.goto(url)
+    page.locator("nav button").nth(0).click()
+    page.locator("#intro button").click()
+    page.wait_for_function("actors().every(Boolean)", timeout=60000)
+    page.evaluate((root / "tests/gameplay.js").read_text())
+    page.evaluate("leave();enter(false,true);mode.strike()")
+    page.wait_for_function("!mode.intro||(step(2),false)", timeout=60000)
+    page.evaluate("survivalTest()")
+    assert not errors, errors
+    print("OK - pursuit, destruction, navigation, falls, survival and restart")
+    browser.close()

@@ -12,14 +12,40 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
  function open(x,z,l,r){
   if(x<r||x>35-r||z<r||z>22.5-r||x>19.19&&x<22&&z>13.32&&z<15.35)return false
-  return !floors[l].walls.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r)
+  return !floors.holeAt(l,x,z,r)&&!floors[l].walls.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r)
  }
- if(!horde?.grid)for(let i=0;i<L;i++){
+ function cell(i){
   const {x,z,l}=pos(i)
   grid[i]=+(open(x,z,l,R)&&(!chef||l===-1&&x>14.35&&x<27.65&&z>17.35&&z<22.15))
   if(stairs({x,z,l})&&(l===1&&x<floors.seam&&z<9.1||l===-1&&x>=floors.seam))grid[i]=0
  }
- if(horde)horde.grid=grid
+ if(!horde?.grid){
+  for(let i=0;i<L;i++)cell(i)
+  if(horde)horde.grid=grid
+  if(!floors.changeLog.length)grid.base=grid.slice()
+  grid.epoch=floors.epoch;grid.cursor=floors.changeLog.length
+ }
+ // Shared zombie grid, separate paths. Recompute just the footprint plus radius.
+ let revision=-1,epoch=-1
+ function sync(){
+  if(grid.epoch!==floors.epoch){
+   if(grid.base){grid.set(grid.base);grid.cursor=0}
+   else{
+    for(let i=0;i<L;i++)cell(i)
+    grid.cursor=floors.changeLog.length
+    if(!grid.cursor)grid.base=grid.slice()
+   }
+   grid.epoch=floors.epoch
+  }
+  while(grid.cursor<floors.changeLog.length){
+   const {l,rect:[a,b,c,d]}=floors.changeLog[grid.cursor++]
+   for(let u=Math.max(0,Math.floor((a-R)*5));u<=Math.min(W-1,(b+R)*5);u++)
+    for(let v=Math.max(0,Math.floor((c-R)*5));v<=Math.min(D-1,(d+R)*5);v++)cell((l+1)*N+v*W+u)
+  }
+  if(revision!==grid.cursor||epoch!==grid.epoch){
+   goal=null;route=[];revision=grid.cursor;epoch=grid.epoch
+  }
+ }
  function link(i,d){
   const col=i%W,row=Math.floor(i/W)%D
   if(row>=38&&row<45){
@@ -32,13 +58,14 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   const j=id(p.x,p.z,p.l)
   if(grid[j])return j
   let best=-1,d=Infinity
-  for(let u=-5;u<=5;u++)for(let v=-5;v<=5;v++){
+  for(let u=-11;u<=11;u++)for(let v=-11;v<=11;v++){
    const i=j+u+v*W
-   if(grid[i]&&dist(pos(i),p)<d){best=i;d=dist(pos(i),p)}
+   if(grid[i]&&pos(i).l===p.l&&dist(pos(i),p)<d){best=i;d=dist(pos(i),p)}
   }
   return best
  }
  function path(a,b){
+  sync()
   const from=nearest(a),to=nearest(b)
   if(from<0||to<0)return []
   parents.fill(-1);parents[from]=from;queue[0]=from
@@ -56,7 +83,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   return result.reverse()
  }
  // Segment against expanded boxes. Never skip a landing transition when smoothing.
- function line(a,b,r,closed=false){
+ function line(a,b,r,closed=false,above=false){
   if(a.l!==b.l){
    // The two halves of each landing share the same height.
    if(r>.05||!stairs(a)||!stairs(b)||a.z>8.95||b.z>8.95||Math.abs(height(a)-height(b))>.1)return false
@@ -70,7 +97,14 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
    if(z>=12&&z<13.34)return false
   }
   const dx=1/(b.x-a.x||1e-9),dz=1/(b.z-a.z||1e-9)
-  for(const [x,X,z,Z] of floors[a.l].walls){
+  if(r>.05&&!above)for(const h of floors.holes){
+   if(h.l!==a.l)continue
+   const u=(h.x-h.r-r-a.x)*dx,v=(h.x+h.r+r-a.x)*dx,w=(h.z-h.r-r-a.z)*dz,q=(h.z+h.r+r-a.z)*dz
+   if(Math.max(0,Math.min(u,v),Math.min(w,q))<=Math.min(1,Math.max(u,v),Math.max(w,q)))return false
+  }
+  for(const wall of floors[a.l].walls){
+   if(above&&(Number.isFinite(wall.top)||r<.05&&wall.owner?.kind==='Ordenador'))continue
+   const [x,X,z,Z]=wall
    const u=(x-r-a.x)*dx,v=(X+r-a.x)*dx,w=(z-r-a.z)*dz,q=(Z+r-a.z)*dz
    if(Math.max(0,Math.min(u,v),Math.min(w,q))<=Math.min(1,Math.max(u,v),Math.max(w,q)))return false
   }
@@ -134,7 +168,64 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
  const p={x:0,z:0,l:0}
  let swingTurn=0,originAngle=0
  let time,phase,angle,goal,route,index,seen,refresh,attack,cool,speed,run
+ let lift=0,flight=null,returnTo=null,ready=0,velocity=0
+ function support(q){
+  let top=0
+  for(const w of floors[q.l].supports)
+   if(w.top>top&&q.x>w[0]-.09&&q.x<w[1]+.09&&q.z>w[2]-.09&&q.z<w[3]+.09)top=w.top
+  return top
+ }
+ function launch(to,y,duration){
+  flight={from:{...p},to,start:lift,y,duration,t:0}
+  attack=0;speed=0;goal=null;route=[]
+ }
+ function vertical(dt,player,safe,door){
+  const high=player.feet>.1&&player.grounded&&player.l===p.l&&!safe&&(!chef||inside(player))
+  const range=dist(p,player)
+  if(!flight&&lift===0&&floors.holeAt(p.l,p.x,p.z,-.19)){
+   p.l--;lift=rise;velocity=0;goal=returnTo=null;attack=0
+  }
+  const top=lift?support(p):0
+  if(!flight&&lift>top+.001){
+   attack=0
+   velocity-=20*dt;lift=Math.max(top,lift+dt*velocity)
+   if(lift===top){velocity=0;goal=null;ready=time+.7}
+   return true
+  }
+  if(!flight&&lift>0){
+   if(!high||range>(horde&&health.disarmed ? .86 : 1.25)||!line(p,player,.025,door<1.28,true)){
+    const home=returnTo&&open(returnTo.x,returnTo.z,p.l,.19)?returnTo:pos(nearest(p))
+    if(home.l===p.l&&dist(home,p)<2.5&&line(p,home,.14,door<1.28,true)){
+     launch(home,0,.4);ready=time+1.6;returnTo=null
+    }
+   }
+  }else if(!flight&&high&&(horde||!health.disarmed)&&!stairs(p)&&!health.stun&&!attack&&time>=ready&&
+           (seen||blind&&range<1.65)&&range<2.22&&line(p,player,.025,door<1.28,true)){
+   // Aim for the near edge, leaving space for the victim. Never vault a wall.
+   ready=time+.25
+   const bearing=Math.atan2(p.z-player.z,p.x-player.x)
+   for(const gap of [.82,.68,.54,.42,.3,.16,0]){
+    for(const offset of [0,.55,-.55,1.1,-1.1,1.57,-1.57,2.1,-2.1,3.14]){
+     const q={x:player.x+Math.cos(bearing+offset)*gap,z:player.z+Math.sin(bearing+offset)*gap,l:p.l}
+     const y=support(q)
+     if(!y||Math.abs(y-player.feet)>.08||dist(p,q)>2.24||!line(p,q,.14,door<1.28,true))continue
+     if(floors[p.l].lamps.some(([x,z,r,h])=>h<y&&(q.x-x)**2+(q.z-z)**2<r))continue
+     if(horde?.live.some(e=>e.p!==p&&!e.health.dead&&e.p.l===q.l&&dist(q,e.p)<.45))continue
+     returnTo={...p};launch(q,y,.55);ready=time+1.8
+     break
+    }
+    if(flight)break
+   }
+  }
+  if(!flight)return false
+  const f=flight,t=Math.min(1,(f.t+=dt)/f.duration)
+  p.x=f.from.x+(f.to.x-f.from.x)*t;p.z=f.from.z+(f.to.z-f.from.z)*t
+  lift=f.start+(f.y-f.start)*t+(f.y?2.45:.86)*t*(1-t)
+  if(t===1){flight=null;goal=null;lift=f.y;velocity=0}
+  return true
+ }
  function reset(){
+  lift=ready=velocity=0;flight=returnTo=null
   damage.reset();fall=0;root.rotation.set(0,0,0,'YXZ')
   shadow.scale.setScalar(1);shadow.rotation.y=0
   for(const s of spread)s.pivot.rotation.z=0
@@ -155,10 +246,13 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
    shadow.visible=root.visible
    return
   }
+  sync()
+  const airborne=vertical(dt,player,safe,door)
   const range=dist(p,player),aim=Math.atan2(player.x-p.x,player.z-p.z)
   if(chef&&!inside(player)){seen=null;attack=0}
-  const clear=(!chef||inside(player))&&!safe&&range<12&&Math.abs(height(p)-height(player))<.87&&line(p,player,.025,door<1.28)
-  if(!blind&&(chef||time>3.9)&&clear&&(seen||range<3||Math.abs(angleDiff(aim-angle))<1.29)){
+  const sight=(!chef||inside(player))&&!safe&&range<12&&Math.abs(height(p)-height(player))<.87&&line(p,player,.025,door<1.28,lift>0||player.feet>.1)
+  const clear=sight&&!airborne&&Math.abs((player.feet||0)-lift)<.39
+  if(!blind&&(chef||time>3.9)&&sight&&(seen||range<3||Math.abs(angleDiff(aim-angle))<1.29)){
    seen={...player,until:time+6}
   }
   if(horde)seen={...player,until:Infinity}
@@ -176,7 +270,10 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
     angle=originAngle+swingTurn*f*f*(3-2*f)
    }
    if(before<.44&&attack>=.44)sound('swing',range)
-   if(before<.60&&attack>=.60&&clear&&range<(blind?1.68:lunge?.96:strong?1.56:1.43)&&Math.abs(angleDiff(aim-angle))<(blind?.91:.57))impact()
+   if(before<.60&&attack>=.60){
+    if(clear&&range<(blind?1.68:lunge?.96:strong?1.56:1.43)&&Math.abs(angleDiff(aim-angle))<(blind?.91:.57))impact()
+    else if(!health.disarmed)floors.miss(p,height(p)+lift,angle,strong?2:1)
+   }
    if(attack>1.32){attack=0;cool=strong?1.55:1.15}
   }
   const target=seen||patrol[index]
@@ -190,17 +287,18 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   let next=route[0]
   if(seen&&clear&&line(p,player,.23))next=player
   if(!next&&seen&&clear&&p.l===player.l&&range<1.28)next=player
-  if(!next&&!attack){
+  if(!next&&!attack&&!airborne&&!lift&&!(seen&&sight&&player.grounded&&player.feet>.1)){
    if(seen)seen=null
    else index=(index+1)%patrol.length
    goal=null
   }
+  if(lift&&seen)next=player
   const toward=attack?angle:next?Math.atan2(next.x-p.x,next.z-p.z):angle
   const delta=angleDiff(toward-angle)
   angle+=Math.sign(delta)*Math.min(Math.abs(delta),dt*(seen?7:4))
   const nearDoor=p.l===0&&p.z>12&&p.z<13.35&&Math.abs(p.x-floors.stairDoorX)<.39
   const waiting=p.l===1&&!floors.serverIsOpen&&p.z>11.85&&p.z<12.97&&Math.abs(p.x-17.555)<.34
-  const halt=waiting||blind&&clear&&range<.79&&Math.abs(delta)<1.35||health.stun||(!attack&&seen&&clear&&range<1.28&&Math.abs(delta)>.54)||!next||attack||nearDoor&&door<1.28||seen&&clear&&range<(lunge?.72:1.06)
+  const halt=airborne||lift>0||waiting||blind&&clear&&range<.79&&Math.abs(delta)<1.35||health.stun||(!attack&&seen&&clear&&range<1.28&&Math.abs(delta)>.54)||!next||attack||nearDoor&&door<1.28||seen&&clear&&range<(lunge?.72:1.06)
   const sprint=!chef&&seen&&!stairs(p)&&(!clear||range>1.65)
   const pace=halt?0:(health.limp?.56:1)*(blind?1.03:chef?.78:sprint?(horde?horde.speed:strong?2.73:3.37):stairs(p)?1.04:1.32)*Math.max(0,Math.cos(delta))
   speed+=Math.max(-dt*11,Math.min(dt*6,pace-speed))
@@ -218,29 +316,29 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   const last=phase
   phase+=step*Math.PI/(.58+.36*run)
   if(Math.floor(last/Math.PI)!==Math.floor(phase/Math.PI)&&p.l===player.l)sound('step',range)
-  const y=height(p)
+  const y=height(p)+lift
   root.position.set(p.x,y,p.z);root.rotation.y=angle
-  root.visible=(p.l===player.l||stairs(p)&&Math.abs(height(player)-y)<2.4)
-  shadow.visible=root.visible&&!stairs(p);shadow.position.set(p.x,y+.016,p.z)
+  root.visible=(p.l===player.l||floors.holeAt(Math.max(player.l,p.l),p.x,p.z,.7)&&Math.abs(player.l-p.l)===1||stairs(p)&&Math.abs(height(player)-y)<2.4)
+  shadow.visible=root.visible&&!airborne&&!stairs(p);shadow.position.set(p.x,y+.016,p.z)
   if(root.visible){
    pose(time,phase,Math.min(1,speed/(chef?.78:1.24)),run,attack,range,seen&&clear?Math.max(-.6,Math.min(.6,angleDiff(aim-angle))):.11*Math.sin(time*1.8))
    // A disarmed zombie has to get close enough to lunge head first.
    if(lunge&&attack)spine.rotation.x+=.59*Math.exp(-((attack-.60)**2)/.033)
    if(health.stun)root.rotation.x=-.12*Math.sin(Math.min(1,health.stun/.42)*Math.PI)
-   else root.rotation.x=0
+   else root.rotation.x=flight ? .15*Math.sin(Math.PI*flight.t/flight.duration) : 0
    damage.tick(0)
   }
  }
  function aim(ray,player,door){
   if(chef&&!inside(player))return
-  if(!line(p,player,.005,door<1.28))return
+  if(!line(p,player,.005,door<1.28,lift>0||player.feet>.1))return
   return damage.pick(ray)
  }
  function hit(h,weapon,player){
   attack=0;cool=1.2;if(!blind)seen={...player,until:time+6}
   return damage.apply(h,weapon)
  }
- return {tick,reset,p,root,aim,hit,health,path,shadow,parts:damage.parts,pick:damage.pick,
+ return {tick,reset,sync,p,root,aim,hit,health,path,shadow,parts:damage.parts,pick:damage.pick,
   settled:()=>fall===1&&damage.parts.every(o=>o.settled),
   place(at,player){reset();Object.assign(p,at);angle=Math.atan2(player.x-p.x,player.z-p.z);phase=Math.random()*6.28}
  }

@@ -288,7 +288,7 @@ window.makeDamage=function(T,world,actor){
 }
 
 // Separate first-person pass: the tool cannot clip into furniture.
-window.makeAxe=function(T,hud,screen,fx){
+window.makeAxe=function(T,hud,screen,fx,floors){
  const weapon={reach:1.65,stun:.46,effects:{arm:'cut',neck:'fatal',leg:'limp',torso:'mark',head:'mark'}}
  const layer=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.01,5)
  const axe=new T.Group();layer.add(axe)
@@ -351,7 +351,12 @@ window.makeAxe=function(T,hud,screen,fx){
   }
   if(before<.19&&elapsed>=.19){
    // Recheck reach and cover at contact. Do not redirect a miss to a different limb.
-   if(pending){
+   ray.far=target?.distance??2.3
+   const surface=floors.cast(eye,ray.far)(ray)
+   if(surface){
+    const label=floors.hit(surface)
+    if(label){message=label;fx('hit',0);hold=.56}
+   }else if(pending){
     const {enemy,region}=pending
     const fresh=enemy.aim(ray,player,door)
     if(fresh&&fresh.region===region){

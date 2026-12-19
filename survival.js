@@ -120,6 +120,7 @@ window.makeSurvival=function({loadCiego,T,world,root,eye,floors,rise,fx,struck,l
  // Otherwise require the entire spawn sphere to be outside the camera frustum.
  function spawn(player){
   const e=bench.pop()||recruit()
+  e.sync()
   let best,score=Infinity
   const sphere=new T.Sphere(new T.Vector3(),1.42)
   for(let i=0;i<100;i++){
@@ -225,50 +226,6 @@ window.makeSurvival=function({loadCiego,T,world,root,eye,floors,rise,fx,struck,l
   if(mode.intro){skip=true;return}
   if(!mode.over&&images&&cool<=0&&ammo)queued=true
  }
- // Static instance bounds are built once. Test the cone first, then raycast
- // just the fixtures and pieces of furniture which could intercept a pellet.
- const bounds=new WeakMap(),probe=new T.Mesh(),center=new T.Vector3(),axis=new T.Vector3()
- function obstacles(){
-  const candidates=[],moving=[]
-  eye.getWorldDirection(axis)
-  for(const l of [-1,0,1]){
-   const b=floors[l].building
-   if(!b.visible)continue
-   b.updateWorldMatrix(true,true)
-   for(const o of b.children){
-    if(!o.visible)continue
-    if(!o.isInstancedMesh){moving.push(o);continue}
-    if(!bounds.has(o)){
-     const list=new Float32Array(4*o.count)
-     for(let i=0;i<o.count;i++){
-      o.getMatrixAt(i,matrix);matrix.premultiply(o.matrixWorld)
-      center.setFromMatrixPosition(matrix).toArray(list,4*i)
-      list[4*i+3]=matrix.getMaxScaleOnAxis()*.88
-     }
-     bounds.set(o,list)
-    }
-    const a=bounds.get(o)
-    for(let i=0;i<a.length;i+=4){
-     center.fromArray(a,i).sub(eye.position)
-     const d=center.dot(axis),r=a[i+3]+Math.max(d,0)*.05
-     if(d<-r||d>26+r||center.lengthSq()-d*d>r*r)continue
-     candidates.push([o,i/4])
-    }
-   }
-  }
-  const hits=[]
-  return ()=>{
-   hits.length=0
-   if(ray.intersectObjects(moving,true,hits).length)return true
-   for(const [o,i] of candidates){
-    o.getMatrixAt(i,probe.matrixWorld);probe.matrixWorld.premultiply(o.matrixWorld)
-    probe.geometry=o.geometry;probe.material=o.material
-    probe.raycast(ray,hits)
-    if(hits.length)return true
-   }
-   return false
-  }
- }
  // Short airborne spray and persistent splashes are separate from pooled actors.
  const drops=[],dummy=new T.Object3D(),splashes=[]
  const spray=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshBasicMaterial({vertexColors:false}),512)
@@ -328,7 +285,7 @@ window.makeSurvival=function({loadCiego,T,world,root,eye,floors,rise,fx,struck,l
   queued=wantsReload=false;load=0;ammo--;cool=.82;mode.flash=1
   fx('blast',0)
   if(!reduce.checked)uniforms.pulse.value=.75
-  let obstructed
+  const trace=floors.cast(eye,26),contacts=new Map()
   const impacts=new Map(),rotation=Math.random()*Math.PI*2
   // Cast from the actual camera. The central pellet follows the dot exactly.
   for(let i=0;i<9;i++){
@@ -341,12 +298,22 @@ window.makeSurvival=function({loadCiego,T,world,root,eye,floors,rise,fx,struck,l
     const h=e.pick(ray,true)
     if(h&&h.distance<ray.far){hit=h;target=e;ray.far=h.distance}
    }
+   const surface=trace(ray)
+   if(surface){
+    const key=surface.owner||surface.tile
+    if(key&&!contacts.has(key))contacts.set(key,surface)
+    continue
+   }
    if(!hit)continue
-   // Check rendered furniture and walls, so a head visible over a desk is hittable.
-   obstructed??=obstacles()
-   if(obstructed())continue
    if(!impacts.has(target))impacts.set(target,[])
    impacts.get(target).push(hit)
+  }
+  let floorHit=false
+  for(const contact of contacts.values()){
+   if(contact.tile&&floorHit)continue
+   const result=floors.hit(contact,2)
+   if(result==='Boquete')floorHit=true
+   if(result&&!impacts.size)say(result,.55)
   }
   if(impacts.size)cross.classList.add('hit')
   for(const [e,pellets] of impacts){

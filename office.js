@@ -20,6 +20,8 @@ const [mode,lamp,exit]=root.querySelectorAll('button'),hint=root.querySelector('
 let renderer,world,eye,screen,lastTime,night=false,torch=false,seed=78,tip;
 const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
 const H=3.1, rise=3.4, floors=[];
+const scenery=makeScenery(T,floors,rise)
+function part(kind,build){return scenery.part(kind,obj=>{obj.l=level;build(obj)})}
 let walls,batches,rooms,level=0,atlas,a,building;
 function beginFloor(index){
  level=index;
@@ -38,6 +40,7 @@ function block(x,z,w,d,top=Infinity){
  if(quarterTurn)[x,z,w,d]=[z,-x,d,w]
  const wall=[x-w/2,x+w/2,z-d/2,z+d/2]
  wall.top=top
+ if(scenery.owner){wall.owner=scenery.owner;scenery.owner.colliders.push(wall)}
  walls.push(wall)
  if(Number.isFinite(top))floors[level].supports.push(wall)
  shadow(x,z,w,d)}
@@ -49,7 +52,9 @@ function box(x,y,z,w,h,d,c,k=0,shape='cube',ry=0,rz=0,rx=0){
   angles.setFromQuaternion(new T.Quaternion().setFromEuler(new T.Euler(0,Math.PI/2,0)).multiply(new T.Quaternion().setFromEuler(angles)))
   rx=angles.x;ry=angles.y;rz=angles.z
  }
- (batches[shape+':'+k]??=[]).push([x,y,z,w,h,d,c,ry,rz,rx]);
+ const item=[x,y,z,w,h,d,c,ry,rz,rx]
+ item.owner=scenery.owner
+ ;(batches[shape+':'+k]??=[]).push(item)
 }
 function solid(x,z,w,d,h,c,k=0){box(x,h/2,z,w,h,d,c,k);block(x,z,w,d)}
 function cylinder(x,y,z,r,h,c,k=0){box(x,y,z,r*2,h,r*2,c,k,'tube')}
@@ -82,16 +87,30 @@ function partition(vertical,fixed,start,end,doors=[],style='wall'){
   box(vertical?fixed+offset:u,y,vertical?u:fixed+offset,vertical?t:l,h,vertical?l:t,c,k);
  }
  function run(lo,hi){
+  const outer=fixed<.15||fixed>(vertical?34.85:22.35)
+  const core=vertical?fixed>=14&&fixed<=22&&lo<15.4&&hi>7.45:fixed>=7.5&&fixed<=15.4&&lo<22&&hi>14
+  if(outer||core||style==='window')return section(lo,hi)
+  const n=Math.max(1,Math.ceil((hi-lo)/1.65))
+  for(let i=0;i<n;i++)part(style==='glass'?'Cristal':'Tabique',()=>section(lo+(hi-lo)*i/n,lo+(hi-lo)*(i+1)/n))
+ }
+ function section(lo,hi){
   let u=(lo+hi)/2,l=hi-lo;if(l<.01)return;
   block(vertical?fixed:u,vertical?u:fixed,vertical?.14:l,vertical?l:.14);
-  if(style!=='glass'&&style!=='window')floors[level].opaque.push({vertical,fixed,lo,hi})
+  if(style!=='glass'&&style!=='window'){
+   const occluder={vertical,fixed,lo,hi}
+   floors[level].opaque.push(occluder);scenery.owner?.colliders.push(occluder)
+  }
   if(style==='glass'){
    piece(u,l,1.55,H,.035,0xbcd7e5,6);
    for(let j=lo;j<hi-.16;j+=1.32)piece(j,.035,1.55,H,.08,black);
    piece(u,l,3.07,.06,.12,black);
   }else if(style==='window'){
    piece(u,l,.44,.88,.2,grey);piece(u,l,2.83,.54,.2,grey);
-   piece(u,l,1.72,1.68,.04,0xa4bfd8,7);
+   // The exterior sill and safety rails remain the map boundary.
+   for(let j=lo;j<hi;j+=1.26){
+    const w=Math.min(hi-j,1.26)
+    part('Cristal',()=>piece(j+w/2,w,1.72,1.68,.04,0xa4bfd8,7))
+   }
    for(let j=lo;j<hi;j+=1.26)piece(j,.085,1.72,1.75,.21,black);
    for(let j=lo;j<hi;j+=.22)piece(j,.031,1.72,1.72,.055,0x485261);
    piece(u,l,.87,.08,.36,black);piece(u,l,2.55,.1,.23,black);
@@ -157,9 +176,11 @@ function architecture(){
  box(17.6,.017,21.2,3.43,.026,2.184,0x28282a)
  for(let i=0;i<42;i++)box(17.6,.033,20.15+i*.051,3.41,.006,.016,0x726f68,10)
  for(const x of [15.72,19.48]){
-  box(x,1.28,19.796,1.228,2.543,.026,0x96a1a1,6)
-  for(const dx of [-.61,.61])box(x+dx,1.28,19.796,.047,2.543,.071,black)
-  box(x,.062,19.8,1.23,.084,.085,black)
+  part('Cristal',()=>{
+   box(x,1.28,19.796,1.228,2.543,.026,0x96a1a1,6)
+   for(const dx of [-.61,.61])box(x+dx,1.28,19.796,.047,2.543,.071,black)
+   box(x,.062,19.8,1.23,.084,.085,black)
+  })
  }
  box(17.6,2.598,19.8,5.1,.147,.218,black)
  box(17.6,2.506,19.851,.194,.053,.138,0x222323)
@@ -519,10 +540,11 @@ function highWindow(x,y,z,w,rot=false){
   box(x+(rot?t:u),y+v,z+(rot?u:t),rot?.044:a,b,rot?a:.044,c,k)
  }
  panel(0,0,w,.73,0,black)
- for(const s of [-1,1])panel(s*w*.242,0,w*.459,.603,-.035,0xb7d6e0,4)
+ for(const s of [-1,1])part('Cristal',()=>panel(s*w*.242,0,w*.459,.603,-.035,0xb7d6e0,4))
  panel(0,-.355,w+.04,.053,-.081,black)
 }
-function couch(x,z,angle,n,pallet=false){
+function couch(...args){return part('Sofá',()=>buildCouch(...args))}
+function buildCouch(x,z,angle,n,pallet=false){
  const dx=Math.cos(angle),dz=-Math.sin(angle),w=n*.78
  function part(u,y,v,a,b,c,tint,k=9,shape='pad',tilt=0){
   box(x+dx*u-dz*v,y,z+dz*u+dx*v,a,b,c,tint,k,shape,angle,0,tilt)
@@ -584,28 +606,34 @@ function auditorium(){
  mural.position.set(33.64,1.535,.143);mural.userData.ink=0xd6817a;building.add(mural)
  // Long dark table with mustard tub seats.
  const cx=29.36
- block(cx,9.16,1.55,5.55,.848)
- box(cx,.792,9.16,1.546,.112,4.24,0x3c302e,13)
- for(const end of [-1,1]){
-  cylinder(cx,.792,9.16+end*2.12,.773,.111,0x3c302e,13)
-  const z=9.16+end*3.13
-  block(cx,z,.54,.51,.555)
-  for(const a of [-1,1])for(const b of [-1,1])beam([cx+a*.211,.03,z+b*.21],[cx+a*.14,.45,z+b*.14],.016,black)
-  cylinder(cx,.485,z,.264,.14,0xc69b4d,9)
-  for(let j=-4;j<=4;j++)box(cx+.27*Math.sin(j*.29),.72,z+end*.265*Math.cos(j*.29),.104,.425,.072,0xe0b757,9,'pad',end*j*.29)
- }
- for(const z of [7.36,10.96]){
-  cylinder(cx,.41,z,.14,.733,black);cylinder(cx,.051,z,.49,.045,black)
- }
+ part('Mesa',()=>{
+  block(cx,9.16,1.55,5.55,.848)
+  box(cx,.792,9.16,1.546,.112,4.24,0x3c302e,13)
+  for(const end of [-1,1]){
+   cylinder(cx,.792,9.16+end*2.12,.773,.111,0x3c302e,13)
+   const z=9.16+end*3.13
+   part('Silla',()=>{
+    block(cx,z,.54,.51,.555)
+    for(const a of [-1,1])for(const b of [-1,1])beam([cx+a*.211,.03,z+b*.21],[cx+a*.14,.45,z+b*.14],.016,black)
+    cylinder(cx,.485,z,.264,.14,0xc69b4d,9)
+    for(let j=-4;j<=4;j++)box(cx+.27*Math.sin(j*.29),.72,z+end*.265*Math.cos(j*.29),.104,.425,.072,0xe0b757,9,'pad',end*j*.29)
+   })
+  }
+  for(const z of [7.36,10.96]){
+   cylinder(cx,.41,z,.14,.733,black);cylinder(cx,.051,z,.49,.045,black)
+  }
+ })
  for(let i=0;i<6;i++)for(const s of [-1,1]){
   const x=cx+1.074*s,z=7.063+i*.837
-  block(x,z,.553,.576,.555)
-  for(const a of [-1,1])for(const b of [-1,1])beam([x+a*.219,.032,z+b*.209],[x+a*.143,.461,z+b*.142],.016,black)
-  box(x,.485,z,.542,.139,.542,0xc69b4d,9,'pad')
-  for(let m=-3;m<=3;m++){
-   const a=m*.352
-   box(x+s*.263*Math.cos(a),.717,z+.266*Math.sin(a),.072,.426,.128,0xe0b757,9,'pad',-s*a)
-  }
+  part('Silla',()=>{
+   block(x,z,.553,.576,.555)
+   for(const a of [-1,1])for(const b of [-1,1])beam([x+a*.219,.032,z+b*.209],[x+a*.143,.461,z+b*.142],.016,black)
+   box(x,.485,z,.542,.139,.542,0xc69b4d,9,'pad')
+   for(let m=-3;m<=3;m++){
+    const a=m*.352
+    box(x+s*.263*Math.cos(a),.717,z+.266*Math.sin(a),.072,.426,.128,0xe0b757,9,'pad',-s*a)
+   }
+  })
  }
  for(let i=0;i<3;i++){
   const z=7.46+i*1.7
@@ -622,22 +650,26 @@ function auditorium(){
  box(29.31,1.51,.174,7.59,2.93,.112,0x303137,9)
  box(29.31,2.05,.252,6.96,.833,.055,0x22262a,13)
  for(const dx of [-3,-2,-1,0,1,2,3])box(29.31+dx*.975,2.052,.286,.947,.768,.024,0x414348,19)
- for(const x of [28.21,29.38])box(x,.45,3.93,.269,.03,.379,0xc4b49f,9,'cube',.29)
  for(const [x,z] of [[33.02,7.6],[31.36,10.25],[32.37,10.52],[31.35,11.52],[32.39,11.77]]){
-  block(x,z,.53,.59)
-  cylinder(x,.46,z,.293,.074,0x60574e)
-  for(const a of [-1,1])for(const b of [-1,1])
-   beam([x+.196*a,.42,z+.168*b],[x+.249*a,.032,z+.241*b],.014,steel)
-  for(let i=-6;i<=6;i++){
-   const a=i*.218
-   beam([x-.14,.458,z],[x-.36*Math.cos(a),.839,z+.36*Math.sin(a)],.011,black)
-   if(i<6)beam([x-.36*Math.cos(a),.839,z+.36*Math.sin(a)],[x-.36*Math.cos(a+.218),.839,z+.36*Math.sin(a+.218)],.017,black)
-  }
+  part('Silla',()=>{
+   block(x,z,.53,.59)
+   cylinder(x,.46,z,.293,.074,0x60574e)
+   for(const a of [-1,1])for(const b of [-1,1])
+    beam([x+.196*a,.42,z+.168*b],[x+.249*a,.032,z+.241*b],.014,steel)
+   for(let i=-6;i<=6;i++){
+    const a=i*.218
+    beam([x-.14,.458,z],[x-.36*Math.cos(a),.839,z+.36*Math.sin(a)],.011,black)
+    if(i<6)beam([x-.36*Math.cos(a),.839,z+.36*Math.sin(a)],[x-.36*Math.cos(a+.218),.839,z+.36*Math.sin(a+.218)],.017,black)
+   }
+  })
  }
 
- block(28.95,3.93,1.66,.865,.415)
- box(28.95,.386,3.93,1.65,.057,.853,0x543e35,8)
- for(const x of [28.29,29.61])box(x,.191,3.93,.047,.38,.743,black)
+ part('Mesa',()=>{
+  for(const x of [28.21,29.38])box(x,.45,3.93,.269,.03,.379,0xc4b49f,9,'cube',.29)
+  block(28.95,3.93,1.66,.865,.415)
+  box(28.95,.386,3.93,1.65,.057,.853,0x543e35,8)
+  for(const x of [28.29,29.61])box(x,.191,3.93,.047,.38,.743,black)
+ })
  // An open pinboard with original paper sketches.
  for(let j=0;j<3;j++){
   const y=.958+j*.504
@@ -737,22 +769,26 @@ function shadeLamp(x,z){
 function diningRow(left,z,n){
  for(let j=0;j<n;j++){
   const x=left+.715+j*1.43
-  block(x,z,1.424,.822,.812)
-  box(x,.747,z,1.428,.066,.815,black)
-  for(let k=0;k<4;k++)box(x,.792,z-.3+k*.2,1.397,.039,.199,[0xd49e5b,0xd9ad70,0xd7a46a,0xddac67][(j+k)%4],18)
   shadeLamp(x,z)
-  for(const d of [-1,1])for(const a of [-1,1]){
-   box(x+.66*a,.371,z+.358*d,.04,.73,.04,black)
-   const X=x+.351*a,Z=z+d*(.696+rnd()*.078)
-   block(X,Z,.429,.442,.50)
-   box(X,.467,Z,.424,.061,.406,0x272625,9,'pad')
-   for(const s of [-1,1]){
-    for(const k of [-1,1])beam([X+s*.208,.02,Z+k*.211],[X+s*.152,.472,Z+k*.15],.017,black)
-    beam([X+.201*s,.455,Z+.064*d],[X+.195*s,.849,Z+.229*d],.016,black)
+  part('Mesa',()=>{
+   block(x,z,1.424,.822,.812)
+   box(x,.747,z,1.428,.066,.815,black)
+   for(let k=0;k<4;k++)box(x,.792,z-.3+k*.2,1.397,.039,.199,[0xd49e5b,0xd9ad70,0xd7a46a,0xddac67][(j+k)%4],18)
+   for(const d of [-1,1])for(const a of [-1,1]){
+    box(x+.66*a,.371,z+.358*d,.04,.73,.04,black)
+    const X=x+.351*a,Z=z+d*(.696+rnd()*.078)
+    part('Silla',()=>{
+     block(X,Z,.429,.442,.50)
+     box(X,.467,Z,.424,.061,.406,0x272625,9,'pad')
+     for(const s of [-1,1]){
+      for(const k of [-1,1])beam([X+s*.208,.02,Z+k*.211],[X+s*.152,.472,Z+k*.15],.017,black)
+      beam([X+.201*s,.455,Z+.064*d],[X+.195*s,.849,Z+.229*d],.016,black)
+     }
+     box(X,.691,Z+d*.228,.14,.346,.031,black,9,'pad',0,0,d*.104)
+     box(X,.862,Z+d*.235,.405,.061,.049,black,9,'pad')
+    })
    }
-   box(X,.691,Z+d*.228,.14,.346,.031,black,9,'pad',0,0,d*.104)
-   box(X,.862,Z+d*.235,.405,.061,.049,black,9,'pad')
-  }
+  })
  }
 }
 function canteen(){
@@ -809,7 +845,7 @@ function canteen(){
   }
  }
  for(let j=0;j<10;j++)box(14.11,.982+.078*j,19.83,.04,.074,5.1,0xc1b5a2)
- 
+
  cylinder(14.35,1.147,20,.022,.402,steel,10);box(14.519,1.343,20,.382,.042,.044,steel,10)
  for(const z of [17.686,21.882]){
   solid(14.59,z,.974,.907,2.222,0x787674,10)
@@ -910,17 +946,20 @@ function billiards(){
  couch(29.49,21.927,Math.PI,2,true)
  couch(29.49,17.586,0,2,true)
  const x=31.94,z=19.762
- block(x,z,1.512,2.76,.82)
- for(const s of [-1,1])for(const t of [-1,1])cylinder(x+s*.499,.347,z+t*1.068,.109,.684,0x201c1b)
- box(x,.621,z,1.485,.312,2.726,0x282220,8)
- box(x,.785,z,1.396,.05,2.66,0x299e80,9)
- for(const s of [-1,1]){
-  box(x+s*.719,.798,z,.133,.115,2.796,0x1e1b1a,13)
-  box(x,.798,z+s*1.33,1.392,.114,.133,0x211e1d,13)
-  for(let j=-1;j<=1;j++)cylinder(x+s*.676,.857,z+j*1.293,.068,.014,black)
-  for(let j=-5;j<=5;j++)if(j)cylinder(x+s*.733,.858,z+j*.212,.011,.007,white)
-  shadeLamp(x,z+s*.671)
- }
+ for(const s of [-1,1])shadeLamp(x,z+s*.671)
+ part('Mesa',()=>{
+  block(x,z,1.512,2.76,.82)
+  for(const s of [-1,1])for(const t of [-1,1])cylinder(x+s*.499,.347,z+t*1.068,.109,.684,0x201c1b)
+  box(x,.621,z,1.485,.312,2.726,0x282220,8)
+  box(x,.785,z,1.396,.05,2.66,0x299e80,9)
+  for(const s of [-1,1]){
+   box(x+s*.719,.798,z,.133,.115,2.796,0x1e1b1a,13)
+   box(x,.798,z+s*1.33,1.392,.114,.133,0x211e1d,13)
+   for(let j=-1;j<=1;j++)cylinder(x+s*.676,.857,z+j*1.293,.068,.014,black)
+   for(let j=-5;j<=5;j++)if(j)cylinder(x+s*.733,.858,z+j*.212,.011,.007,white)
+
+  }
+ })
  for(let j=0;j<4;j++)beam([34.65,.026,19.28+j*.156],[34.756,1.562,19.28+j*.159],.014,oak)
  for(const y of [.24,1.27])box(34.759,y,19.52,.173,.072,.804,0x473226,8)
 }
@@ -928,18 +967,22 @@ function billiards(){
 function lounge(){
  // Opposite the flight, a reading corner and an informal meeting table.
  const ivory=0xe6dfce
- solid(21.21,18.55,.8,2.42,.35,ivory)
- box(21.22,.434,18.55,.84,.177,2.44,ivory,9,'pad')
- box(21.585,.69,18.55,.19,.627,2.48,ivory,9,'pad')
- for(const z of [17.39,19.71])box(21.18,.58,z,.915,.455,.176,ivory,9,'pad')
+ part('Sofá',()=>{
+  solid(21.21,18.55,.8,2.42,.35,ivory)
+  box(21.22,.434,18.55,.84,.177,2.44,ivory,9,'pad')
+  box(21.585,.69,18.55,.19,.627,2.48,ivory,9,'pad')
+  for(const z of [17.39,19.71])box(21.18,.58,z,.915,.455,.176,ivory,9,'pad')
+ })
  plant(21.31,20.49)
  table(18.21,20.82,2.66,1.05)
  for(const x of [17.48,18.94])for(const dir of [-1,1]){
   const z=20.82+dir*.803
-  block(x,z,.45,.49,.503)
-  for(const a of [-1,1])for(const b of [-1,1])beam([x+.215*a,.01,z+.213*b],[x+.117*a,.437,z+.086*b],.019,oak)
-  box(x,.46,z,.48,.087,.461,white,0,'pad')
-  box(x,.665,z+dir*.2,.481,.443,.079,white,0,'pad',0,0,dir*.18)
+  part('Silla',()=>{
+   block(x,z,.45,.49,.503)
+   for(const a of [-1,1])for(const b of [-1,1])beam([x+.215*a,.01,z+.213*b],[x+.117*a,.437,z+.086*b],.019,oak)
+   box(x,.46,z,.48,.087,.461,white,0,'pad')
+   box(x,.665,z+dir*.2,.481,.443,.079,white,0,'pad',0,0,dir*.18)
+  })
  }
  const x=15.016,z=18.254
  block(x,z,.35,.934)
@@ -978,26 +1021,32 @@ function lounge(){
  firePoint(19.64,11.59,0,false)
 
 }
-function roller(x,z,w,vertical=false,h=1.47){
+function roller(...args){return part('Estor',()=>buildRoller(...args))}
+function buildRoller(x,z,w,vertical=false,h=1.47){
  box(x,2.54-h/2,z,vertical?.037:w,h,vertical?w:.037,0x222327,9)
  box(x,2.54-h,z,vertical?.049:w,.029,vertical?w:.049,black)
 }
 function softRoom(cx,z){
- block(cx,z,.94,.94,.774)
- cylinder(cx,.747,z,.559,.054,white)
- cylinder(cx,.36,z,.055,.72,black);cylinder(cx,.026,z,.315,.041,black)
+ part('Mesa',()=>{
+  for(const x of [cx-.26,cx+.26])beam([cx,.737,z],[x,.035,z],.021,oak)
+  block(cx,z,.94,.94,.774)
+  cylinder(cx,.747,z,.559,.054,white)
+  cylinder(cx,.36,z,.055,.72,black);cylinder(cx,.026,z,.315,.041,black)
+ })
  for(const d of [-1,1]){
   const x=cx+d*.735
-  block(x,z,.461,.504,.53)
-  for(const a of [-1,1])for(const b of [-1,1])
-   beam([x+.21*a,.015,z+.207*b],[x+.16*a,.459,z+.147*b],.014,black)
-  box(x,.47,z,.513,.122,.528,0x514e49,9,'pad')
-  box(x+.235*d,.688,z,.116,.441,.529,0x514e49,9,'pad')
+  part('Silla',()=>{
+   block(x,z,.461,.504,.53)
+   for(const a of [-1,1])for(const b of [-1,1])
+    beam([x+.21*a,.015,z+.207*b],[x+.16*a,.459,z+.147*b],.014,black)
+   box(x,.47,z,.513,.122,.528,0x514e49,9,'pad')
+   box(x+.235*d,.688,z,.116,.441,.529,0x514e49,9,'pad')
+  })
  }
  lampClearance(cx,z,.25,2.08)
  cylinder(cx,2.661,z,.012,.876,black)
  for(let k=0;k<23;k++)cylinder(cx,2.379-k*.013,z,.034+.000436*k*k,.014,0xd4c29d)
- for(const x of [cx-.26,cx+.26])beam([cx,.737,z],[x,.035,z],.021,oak)
+
  cylinder(cx,2.093,z,.202,.014,0xffefba,4)
 }
 
@@ -1162,6 +1211,7 @@ function nearStairDoors(){return x>13&&x<23&&z>=12&&z<16}
 function showStorey(i){
  if(passenger)return false
  if(i===level)return true
+ if(floors.holes.some(h=>i===h.l||i===h.l-1))return true
  if(Math.abs(i-level)!==1)return false
  if(level===0&&i===1&&x>=16.4&&x<=19.6&&z>=9&&z<=12)return true
  if(onStairs()||nearStairDoors()||level===1&&z>=11.5&&x>14&&x<22)return true
@@ -1213,7 +1263,10 @@ function movePlayer(dx,dz,dt){
   if(!onStairs())for(const w of floors[level].supports)
    if(w.top>support&&overlaps(w,x,z,.19))support=w.top
   feet+=vy*h-10*h*h;vy-=20*h
-  const limit=headroom(x,z)
+  if(feet<=0&&support===0&&floors.holeAt(level,x,z,-.19)){
+   setLevel(level-1);feet+=rise
+  }
+  const limit=feet>1.3?Infinity:headroom(x,z)
   if(feet>=limit){feet=limit;vy=Math.min(0,vy)}
   grounded=feet<=support&&vy<=0
   if(grounded){feet=support;vy=0}
@@ -1623,9 +1676,10 @@ function officeGlass(){
   }
   const panel=new T.Mesh(geometry,film)
   panel.rotation.y=-Math.PI/2;panel.position.set(21.971,y,z);panel.renderOrder=2;building.add(panel)
+  if(scenery.owner){panel.breakable=scenery.owner;scenery.owner.extras.push(panel)}
  }
  for(const [z,w] of [[16.09,1.42],[20.58,3.84]]){
-  block(22,z,.1,w);panel(z,w,H/2,H)
+  part('Cristal',()=>{block(22,z,.1,w);panel(z,w,H/2,H)})
  }
  panel(17.73,2.02,2.713,.77)
  for(const z of [15.39,16.78,18.68,20.65,22.42])box(22,H/2,z,.097,H,.049,white)
@@ -1701,7 +1755,8 @@ function reception(){
  for(const x of [6.48,9.28,12.77])box(x,1.15,corridorWall-.091,.182,.089,.034,white)
 
 }
-function chair(x,z,dir,c=charcoal){
+function chair(...args){return part('Silla',()=>buildChair(...args))}
+function buildChair(x,z,dir,c=charcoal){
  block(x,z,.455,.45,.52);
  cylinder(x,.25,z,.04,.38,black);
  for(let j=0;j<5;j++){
@@ -1723,13 +1778,14 @@ function chair(x,z,dir,c=charcoal){
   if(c!==charcoal)box(x+.209*side,.746,z+.262*dir,.022,.52,.032,steel,0,'cube',0,0,dir*.12);
  }
 }
-function table(x,z,w,d){
+function table(...args){return part('Mesa',()=>buildTable(...args))}
+function buildTable(x,z,w,d){
  block(x,z,w,d,.77);box(x,.744,z,w,.051,d,0xf4f2ec);
  box(x,.69,z,w-.2,.05,d-.2,steel,10);
  for(let s of [-1,1])for(let t of [-1,1])box(x+s*(w/2-.11),.37,z+t*(d/2-.11),.055,.74,.055,white);
 }
 function meeting(x,z,w,n,compact=false){
- table(x,z,w,.96);box(x,.78,z,.48,.012,.14,grey);
+ part('Mesa',()=>{buildTable(x,z,w,.96);box(x,.78,z,.48,.012,.14,grey)})
  for(let j=0;j<n;j++)for(let s of [-1,1])chair(x+w*((j+.5)/n-.5),z+s*(compact ? .58:.75),s,white);
 }
 const workstations=[],wallpapers=[],displayPlane=new T.PlaneGeometry(.598,.332)
@@ -1839,7 +1895,8 @@ function wallpaper(brand){
 }
 function registerPC(x,z,s){
  const point=quarterTurn?{x:z+s*.033,z:-x}:{x,z:z+s*.033}
- workstations.push({...point,sideways:quarterTurn,s,level,building})
+ const pc={...point,sideways:quarterTurn,s,level,building,owner:scenery.owner}
+ pc.owner.pc=pc;workstations.push(pc)
 }
 function shuffleWallpapers(){
  // Deal equal shares without tying any wallpaper to the order desks were built.
@@ -1862,13 +1919,13 @@ function togglePC(){
   if(document.pointerLockElement)document.exitPointerLock()
   editor.showModal();return true
  }
- if(!focusedPC)return false
+ if(!focusedPC||focusedPC.owner.broken)return false
  const pc=focusedPC
  if(!pc.mesh){
   pc.mesh=new T.Mesh(displayPlane,wallpaper(pc.brand))
   pc.mesh.position.set(pc.x,1.13,pc.z)
   pc.mesh.rotation.y=(pc.s===1?0:Math.PI)+(pc.sideways?Math.PI/2:0)
-  pc.building.add(pc.mesh)
+  pc.mesh.breakable=pc.owner;pc.building.add(pc.mesh)
  }else pc.mesh.visible=!pc.mesh.visible
  lastView=''
  return true
@@ -1881,13 +1938,13 @@ function inspectPC(){
  if(!passenger){
   for(const pc of workstations){
    const normal=pc.sideways?gaze.x:gaze.z
-   if(pc.level!==level||pc.s*normal>=-.1)continue
+   if(pc.owner.broken||pc.level!==level||pc.s*normal>=-.1)continue
    const d=(pc.sideways?pc.x-x:pc.z-z)/normal
    const offset=pc.sideways?z+d*gaze.z-pc.z:x+d*gaze.x-pc.x
    if(d<=0||d>2.35||Math.abs(offset)>.307||Math.abs(eye.position.y+d*gaze.y-level*rise-1.13)>.176)continue
    // Only cast into furniture on a potential hit. Don't switch a screen through walls.
    pcRay.set(eye.position,gaze);pcRay.far=d-.008
-   if(!pcRay.intersectObjects(pc.building.children,false).length)focusedPC=pc
+   if(!pcRay.intersectObjects(pc.building.children,false).some(h=>h.object.visible&&!h.object.rubble))focusedPC=pc
    break
   }
  }
@@ -1938,7 +1995,8 @@ function fly(dt,f,s,key){
  survey.update([x,flyY,z,Math.atan2(Math.sin(yaw),Math.cos(yaw)),pitch,eye.fov,+night,+torch,exteriorLighting.dim.value])
 }
 
-function desk(x,z,s){
+function desk(...args){return part('Ordenador',()=>buildDesk(...args))}
+function buildDesk(x,z,s){
  registerPC(x,z,s)
  block(x,z,.63,.064) // The monitor stays solid above the tabletop.
  // Cable runs stay attached to the desk, including when a row is mirrored.
@@ -1950,7 +2008,9 @@ function desk(x,z,s){
   box(x-.42,.8,z-s*.172,.217,.062,.141,0x363539)
   for(let i=0;i<3;i++)box(x-.5+i*.03,.803,z-s*.099,.018,.009,.006,steel)
  }
- table(x,z,1.55,.76);chair(x,z+s*.55,s);
+ const deskTop=table(x,z,1.55,.76)
+ deskTop.children.push(scenery.owner)
+ chair(x,z+s*.55,s);
  if(index%3!==0){
  box(x+.51,.34,z,.43,.68,.6,white);
  for(let i=1;i<4;i++)box(x+.51,i*.17,z+s*.305,.4,.01,.01,grey);
@@ -2012,23 +2072,27 @@ function furnish(){
  }
  // Open shelving with coloured binders.
  for(const [x,z] of [[1.66,15.72],[4.37,19.32]]){
-  block(x,z,2.44,.39);
-  for(let j=0;j<6;j++){
-   box(x,.06+j*.385,z,2.44,.036,.39,white);
-   if(j<5)for(let m=0;m<20;m++){
-    if(rnd()<.24)continue;
-    let h=.19+rnd()*.14;
-    box(x-1.07+m*.112,.08+j*.385+h/2,z,.093,h,.29,[white,0x5a6879,0x856052,black,0x978763][m%5]);
+  part('Estantería',()=>{
+   block(x,z,2.44,.39);
+   for(let j=0;j<6;j++){
+    box(x,.06+j*.385,z,2.44,.036,.39,white);
+    if(j<5)for(let m=0;m<20;m++){
+     if(rnd()<.24)continue;
+     let h=.19+rnd()*.14;
+     box(x-1.07+m*.112,.08+j*.385+h/2,z,.093,h,.29,[white,0x5a6879,0x856052,black,0x978763][m%5]);
+    }
    }
-  }
-  for(let s of [-1,1])box(x+s*1.2,1,z,.04,2,.39,white);
+   for(let s of [-1,1])box(x+s*1.2,1,z,.04,2,.39,white);
+  })
  }
  for(const x of [1.64,3.24,4.84])for(const side of [-1,1])desk(x,11.53+.4*side,side)
  for(const x of [1.59,3.19])desk(x,14.99,-1)
  roller(.226,11.41,3.36,true,1.154)
  for(const x of [1.18,2.38,3.98]){
-  box(x,1.078,11.417,.367,.245,.069,black)
-  box(x,1.078,11.456,.333,.207,.01,0x668fae,5)
+  part('Ordenador',()=>{
+   box(x,1.078,11.417,.367,.245,.069,black)
+   box(x,1.078,11.456,.333,.207,.01,0x668fae,5)
+  })
  }
  for(let j=0;j<3;j++){
   const x=4.686+.127*j
@@ -2051,8 +2115,10 @@ function furnish(){
  for(let i=0;i<9;i++)box(6.2+i*.82,2,7.19,.8,.76,.46,oak,8);
  box(7.1,1.27,6.93,.5,.58,.46,black);plant(.6,6.85);
  for(let x of [2,6,10]){
-  solid(x,.69,3.6,.88,.34,oak,8);box(x,.42,.69,3.6,.16,.91,charcoal);box(x,.75,.32,3.6,.67,.16,charcoal);
-  for(let j of [-1,0,1])box(x+j,.73,.53,.52,.48,.2,white,0,'cube',0,rnd()*.5-.25);
+  part('Sofá',()=>{
+   solid(x,.69,3.6,.88,.34,oak,8);box(x,.42,.69,3.6,.16,.91,charcoal);box(x,.75,.32,3.6,.67,.16,charcoal);
+   for(let j of [-1,0,1])box(x+j,.73,.53,.52,.48,.2,white,0,'cube',0,rnd()*.5-.25);
+  })
  }
  // Local desk +Z becomes world +X, including keyboard, mouse and cables.
  quarterTurn=true
@@ -2360,6 +2426,7 @@ function bake(){
   const group=new T.InstancedMesh(geom,mat,chunk.length),obj=new T.Object3D();
   chunk.forEach(([x,y,z,w,h,d,c,ry,rz,rx=0],i)=>{
    obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.set(rx,ry,rz);obj.updateMatrix();
+   scenery.bind(group,i,chunk[i],level)
    group.setMatrixAt(i,obj.matrix);group.setColorAt(i,new T.Color(c).convertLinearToSRGB());
   });
   building.add(group);
@@ -2589,18 +2656,18 @@ function tick(t){
  key.intensity=night?.08:1.42
  rim.intensity=(night?.34:1.1)+flash*2
  if(!exploring&&!survival){
- hunter?.tick(dt,{x,z,l:level},passenger||inCar()||inThreshold(),openAngle)
- strongman?.tick(dt,{x,z,l:level},passenger||inCar()||inThreshold(),openAngle)
+ hunter?.tick(dt,{x,z,l:level,feet,grounded},passenger||inCar()||inThreshold(),openAngle)
+ strongman?.tick(dt,{x,z,l:level,feet,grounded},passenger||inCar()||inThreshold(),openAngle)
  if(passenger&&strongman)strongman.root.visible=false
- wanderer?.tick(dt,{x,z,l:level},passenger||inCar()||inThreshold(),openAngle)
+ wanderer?.tick(dt,{x,z,l:level,feet,grounded},passenger||inCar()||inThreshold(),openAngle)
  if(passenger&&wanderer)wanderer.root.visible=false
- chef?.tick(dt,{x,z,l:level},passenger,openAngle)
+ chef?.tick(dt,{x,z,l:level,feet,grounded},passenger,openAngle)
  if(passenger&&chef)chef.root.visible=false
  if(passenger&&hunter)hunter.root.visible=false;
  }
  // A still viewpoint doesn't need to redraw the full scene between lightning strikes.
- const view=[feet,flyY,strongman?.root.visible,wanderer?.root.visible,chef?.root.visible,hunter?.root.visible,state,destination,carY,doorGap,openAngle,serverGap,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
- const swinging=!exploring&&combat.tick(dt,eye,[hunter,chef,wanderer,strongman].filter(Boolean),{x,z,l:level},openAngle,passenger||inCar()||inThreshold(),night,torch,moving)
+ const view=[floors.changeLog.length,feet,flyY,strongman?.root.visible,wanderer?.root.visible,chef?.root.visible,hunter?.root.visible,state,destination,carY,doorGap,openAngle,serverGap,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
+ const swinging=!exploring&&combat.tick(dt,eye,[hunter,chef,wanderer,strongman].filter(Boolean),{x,z,l:level,feet,grounded},openAngle,passenger||inCar()||inThreshold(),night,torch,moving)
  if(view===lastView&&!strongman?.root.visible&&!wanderer?.root.visible&&!chef?.root.visible&&!hunter?.root.visible&&!swinging)return;
  if(!survival&&lastView!==view)inspectPC();
  lastView=view;
@@ -2941,6 +3008,7 @@ function updateOutside(t){
 }
 
 function restart(){
+ scenery.reset();shuffleWallpapers()
  clear();setLevel(0);x=17.28;z=21.51;yaw=-.135;pitch=-.046;moving=0
  torch=true;label();resetLift();horde.reset(true);lastTime=performance.now()
 }
@@ -2955,13 +3023,14 @@ function enter(explore=false,zombies=false){
    eye=new T.PerspectiveCamera(72,1,.035,185);
    beginFloor(0);architecture();reception();furnish();bake();
    beginFloor(1);upper();bake();
-   beginFloor(-1);basement();bake();setLevel(0);makePost();makeOutside();buildCar();axe=makeAxe(T,root,screen,fx)
+   beginFloor(-1);basement();bake();setLevel(0);makePost();makeOutside();buildCar();axe=makeAxe(T,root,screen,fx,floors)
    horde=makeSurvival({loadCiego,T,world,root,eye,floors,rise,fx,struck,lightActor,restart,leave,reduce,uniforms})
    bind();
   }catch(err){
    console.error(err);hint.textContent='No se pudo iniciar el entorno 3D. Comprueba que WebGL esté disponible.';return;
   }
  }
+ scenery.reset()
  survival=zombies
  combat=survival?horde:axe
  axe.ui.hidden=survival
