@@ -2,11 +2,11 @@
 // Instance ownership stays separate from the render batches. Only touched
 // instances need an undo matrix, including the floor strips cut out at runtime.
 window.makeScenery=function(T,floors,rise,lightActor){
- const types={Sofá:2,Estantería:2,Ordenador:1,Silla:1,Mesa:2,Estor:1,Cristal:1,Tabique:3}
+ const types={Sofá:2,Estantería:2,Ordenador:1,Silla:1,Mesa:2,Estor:1,Cristal:1,Tabique:3,Puerta:2,Escultura:3,Televisor:1,Pizarra:2,Revestimiento:1,Mostrador:2,Maceta:1,Lámpara:1,Mueble:2}
  let current=null
  function part(kind,build){
   const parent=current
-  const obj=current={kind,hp:types[kind],pieces:[],colliders:[],extras:[],children:[]}
+  const obj=current={kind,hp:types[kind],pieces:[],colliders:[],extras:[],children:[],lamps:[]}
   try{build(obj)}finally{current=parent}
   return obj
  }
@@ -21,7 +21,7 @@ window.makeScenery=function(T,floors,rise,lightActor){
    obj.pieces.push([mesh,i])
    ;(mesh.owners??=[])[i]=obj
   }else if(!ry&&!rz&&!rx&&mesh.geometry.type==='BoxGeometry'&&h<=.2&&
-    (Math.abs(y)<.1&&w>.35&&d>.35||y>2.96&&y<3.25)){
+    (Math.abs(y)<.1&&w>.12&&d>.12||y>2.96&&y<3.25)){
    const tile={mesh,i,l,x,y,z,w,h,d,plane:y>2?l+1:l}
    cuts.push(tile)
    ;(mesh.tiles??=[])[i]=tile
@@ -39,6 +39,7 @@ window.makeScenery=function(T,floors,rise,lightActor){
   fracture(obj,l,point)
   for(const [mesh,i] of obj.pieces)hide(mesh,i)
   for(const mesh of obj.extras)mesh.visible=false
+  for(const lamp of obj.lamps){const j=floors[l].lamps.indexOf(lamp);if(j>=0)floors[l].lamps.splice(j,1)}
   if(obj.pc?.mesh)obj.pc.mesh.visible=false
   for(const child of obj.children)remove(child,l,point)
   const f=floors[l]
@@ -152,7 +153,7 @@ window.makeScenery=function(T,floors,rise,lightActor){
   for(const {mesh,p,q,s,c,volume} of pieces.slice(0,28)){
    if(volume<.000008)continue
    const dims=[s.x,s.y,s.z],axis=dims.indexOf(Math.max(...dims))
-   const panel=mesh.geometry.type==='BoxGeometry'&&(obj.kind==='Cristal'||obj.kind==='Tabique'||obj.kind==='Estor'||(obj.kind==='Mesa'&&s.y<.13&&dims[axis]>.65)||(obj.kind==='Ordenador'&&s.x>.48&&s.y>.2))
+   const panel=mesh.geometry.type==='BoxGeometry'&&(obj.kind==='Cristal'||obj.kind==='Tabique'||obj.kind==='Estor'||obj.kind==='Mostrador'||obj.kind==='Pizarra'||obj.kind==='Revestimiento'||(obj.kind==='Mesa'&&s.y<.13&&dims[axis]>.65)||(obj.kind==='Ordenador'&&s.x>.48&&s.y>.2))
    const n=panel?Math.min(6,Math.max(2,Math.ceil(dims[axis]/.44))):1
    for(let j=0;j<n;j++){
     const size=s.clone(),at=p.clone()
@@ -246,10 +247,10 @@ window.makeScenery=function(T,floors,rise,lightActor){
  function breach(l,point){
   const {x,z}=point,r=.67
   if(l<=-1||x<1||x>34||z<1||z>21.5||x>13&&x<23&&z>6.5&&z<16.35||
-     holeAt(l,x,z,r)||holes.length>=24)return false
+     holeAt(l,x,z,r)||holes.length>=48)return false
   // Leave clearance for the entire landing footprint, including the player's radius.
-  for(const k of [l,l-1])if(floors[k].walls.some(([a,b,c,d])=>
-    x>a-r&&x<b+r&&z>c-r&&z<d+r))return false
+  for(const k of [l,l-1])if(floors[k].walls.some(w=>
+    w.top===Infinity&&(!w.owner||w.owner.kind==='Tabique'||w.owner.kind==='Puerta')&&x>w[0]-r&&x<w[1]+r&&z>w[2]-r&&z<w[3]+r))return false
   const hole={x,z,l,r}
   holes.push(hole);wake(l)
   for(const tile of cuts)slice(tile,hole)
@@ -313,7 +314,7 @@ window.makeScenery=function(T,floors,rise,lightActor){
    return owner.kind+' ×'
   }
   if(tile&&tile.l===tile.plane&&tile.y<.1){
-   if(!breach(tile.l,point))return 'Suelo reforzado'
+   if(!breach(tile.l,point)){if(total<3500)scatter(tile.l,point,'Suelo');return 'Suelo dañado · zona reforzada'}
    scatter(tile.l,point,'Suelo')
    return 'Boquete'
   }
@@ -325,6 +326,7 @@ window.makeScenery=function(T,floors,rise,lightActor){
   for(const obj of changed){
    obj.broken=false;obj.hp=types[obj.kind]
    for(const mesh of obj.extras)mesh.visible=true
+   for(const lamp of obj.lamps)if(!floors[obj.l].lamps.includes(lamp))floors[obj.l].lamps.push(lamp)
    for(const w of obj.colliders){
     const f=floors[obj.l],list=Array.isArray(w)?f.walls:f.opaque
     if(!list.includes(w))list.push(w)

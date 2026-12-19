@@ -54,9 +54,13 @@ function box(x,y,z,w,h,d,c,k=0,shape='cube',ry=0,rz=0,rx=0){
  }
  const item=[x,y,z,w,h,d,c,ry,rz,rx]
  item.owner=scenery.owner
+ if(!item.owner&&shape==='cube'&&h>=1.0&&Math.min(w,d)<=.08&&Math.max(w,d)>=.7&&
+   x>.14&&x<34.86&&z>.14&&z<22.36&&y<2.8){
+  part('Revestimiento',obj=>{item.owner=obj})
+ }
  ;(batches[shape+':'+k]??=[]).push(item)
 }
-function solid(x,z,w,d,h,c,k=0){box(x,h/2,z,w,h,d,c,k);block(x,z,w,d)}
+function solid(x,z,w,d,h,c,k=0){const build=()=>{box(x,h/2,z,w,h,d,c,k);block(x,z,w,d)};if(!scenery.owner&&h<2.5&&Math.min(w,d)>.18&&x>.4&&x<34.6&&z>.4&&z<22.1)part('Mueble',build);else build()}
 function cylinder(x,y,z,r,h,c,k=0){box(x,y,z,r*2,h,r*2,c,k,'tube')}
 function ball(x,y,z,w,h,d,c,tilt=0){box(x,y,z,w,h,d,c,0,'leaf',rnd()*3,tilt)}
 function textPanel(text,x,y,z,w,h,angle=0,bg='#20242b',fg='white'){
@@ -78,6 +82,58 @@ function textPanel(text,x,y,z,w,h,angle=0,bg='#20242b',fg='white'){
  const map=new T.CanvasTexture(cn);map.colorSpace=T.SRGBColorSpace;
  const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:true,alphaTest:.1}));
  mesh.position.set(x,y,z);mesh.rotation.y=angle;mesh.userData.ink=0xffffff;building.add(mesh);
+ if(scenery.owner){mesh.breakable=scenery.owner;scenery.owner.extras.push(mesh)}
+}
+// Small painted profile pictograms, drawn as original silhouettes.
+function wcFigure(x,y,z,angle,woman){
+ const canvas=document.createElement('canvas');canvas.width=96;canvas.height=256
+ const g=canvas.getContext('2d');g.fillStyle='#252525'
+ g.beginPath();g.ellipse(51,30,17,23,-.19,0,Math.PI*2);g.fill()
+ if(woman){g.beginPath();g.ellipse(36,41,12,24,.28,0,Math.PI*2);g.fill()}
+ g.beginPath();g.moveTo(44,52);g.quadraticCurveTo(64,68,59,96);g.quadraticCurveTo(53,115,68,139)
+ g.lineTo(woman?76:65,167);g.lineTo(58,176);g.lineTo(54,237);g.lineTo(65,242);g.lineTo(65,248);g.lineTo(42,248);g.lineTo(42,190);g.lineTo(30,165);g.quadraticCurveTo(39,131,34,96);g.quadraticCurveTo(20,66,44,52);g.fill()
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
+ const m=new T.Mesh(new T.PlaneGeometry(.092,.245),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,alphaTest:.1}))
+ m.position.set(x,y,z);m.rotation.y=angle;building.add(m)
+ if(scenery.owner){m.breakable=scenery.owner;scenery.owner.extras.push(m)}
+}
+function bronzeArt(x,z){
+ part('Escultura',()=>{
+  block(x,z,.63,.36,1.84)
+  box(x,.043,z,.68,.086,.4,0x42362e,10)
+  // overlapping, flared bronze fins, modelled from tapered and rotated plates
+  for(const [dx,h,w,lean,c,ry] of [[-.19,1.78,.41,-.22,0xae7955,-.35],[.12,1.35,.32,.28,0xb9855c,.34],[.04,1.12,.34,-.42,0x62402d,-.28]]){
+   box(x+dx+Math.sin(lean)*h*.5,.09+Math.cos(lean)*h*.5,z,w,h,.052,c,10,'bronze',ry,-lean)
+  }
+ })
+}
+function shelving(x,z,w,vertical=false){
+ part('Estantería',()=>{
+  const put=(u,y,v,a,b,c,col,k=0)=>box(x+(vertical?v:u),y,z+(vertical?u:v),vertical?c:a,b,vertical?a:c,col,k)
+  block(x,z,vertical?.39:w,vertical?w:.39,2.05)
+  put(0,.27,0,w,.54,.39,white)
+  for(const v of [-1,1])put(v*(w/2-.022),1.32,0,.044,1.56,.39,white)
+  for(let i=0;i<4;i++){
+   const y=.55+i*.49
+   put(0,y,0,w,.044,.39,white)
+   if(i===3)continue
+   for(let j=0;j<Math.floor(w/.095);j++){
+    if(rnd()<.42)continue
+    const h=.19+rnd()*.23
+    put(-w/2+.1+j*.095,y+.024+h/2,0,.071,h,.26,[0x704838,0xc0ad81,0xd4cab9,0x253642,black][j%5])
+   }
+  }
+  put(0,1.31,-.175,w,1.53,.031,0xc8c6c1)
+ })
+}
+function tv(x,z,w,angle=0){
+ part('Televisor',()=>{
+  box(x,1.62,z,w,.62*w,.067,black,10,'cube',angle)
+  box(x+Math.sin(angle)*.04,1.62,z+Math.cos(angle)*.04,w*.95,.565*w,.015,0x262b30,19,'cube',angle)
+  cylinder(x,.75,z,.045,1.5,steel,10)
+  box(x,.045,z,.48,.08,.42,black)
+  block(x,z,.48,.42,.12)
+ })
 }
 // Coordinates in metres. Front entrance at z=22.5, looking toward -Z.
 // The finished corridor face and the end of the planted wall share one corner.
@@ -88,7 +144,7 @@ function partition(vertical,fixed,start,end,doors=[],style='wall'){
  }
  function run(lo,hi){
   const outer=fixed<.15||fixed>(vertical?34.85:22.35)
-  const core=vertical?fixed>=14&&fixed<=22&&lo<15.4&&hi>7.45:fixed>=7.5&&fixed<=15.4&&lo<22&&hi>14
+  const core=vertical?(fixed===14||fixed===22)&&lo<13.32&&hi>7.45:(fixed===7.5||fixed===13.32)&&lo>=14&&hi<=22
   if(outer||core||style==='window')return section(lo,hi)
   const n=Math.max(1,Math.ceil((hi-lo)/1.65))
   for(let i=0;i<n;i++)part(style==='glass'?'Cristal':'Tabique',()=>section(lo+(hi-lo)*i/n,lo+(hi-lo)*(i+1)/n))
@@ -138,13 +194,13 @@ function partition(vertical,fixed,start,end,doors=[],style='wall'){
     const dir=vertical?(fixed===14?-1:1):(fixed===corridorWall||fixed===17.15?1:-1)
     const reach=Math.min(width,.91)
     const px=vertical?fixed+dir*reach/2:lo+.044,pz=vertical?lo+.044:fixed+dir*reach/2
-    box(px,1.132,pz,vertical?reach:.046,2.235,vertical?.046:reach,white)
+    part('Puerta',()=>{box(px,1.132,pz,vertical?reach:.046,2.235,vertical?.046:reach,white)
     block(px,pz,vertical?reach:.046,vertical?.046:reach)
     for(const side of [-1,1]){
      const hx=vertical?px+dir*(reach/2-.113):px+.07*side,hz=vertical?pz+.07*side:pz+dir*(reach/2-.113)
      box(hx,1.018,hz,vertical?.149:.029,.029,vertical?.029:.149,steel,10)
      box(hx,1.018,hz,.048,.047,.048,steel,10)
-    }
+    }})
    }
    continue
   }
@@ -161,6 +217,7 @@ function architecture(){
  slab(-.06,.12,0xe3dfd7,1);
  slab(H+.075,.15,0xd8d8d3,2);
  function carpet(x,z,r,b,c=0x585960){box((x+r)/2,.002,(z+b)/2,r-x,.004,b-z,c,3)}
+ carpet(0,16,5.95,19,0x64615f);carpet(0,19,3,22.5,0x64615f);carpet(3,19,8.8,22.5,0x4b4d50);
  carpet(6,13,14,corridorWall,0x76716c);carpet(14,12,22,22.5,0x675f5a);carpet(30.8,0,35,22.5);
  X(0,0,35,[],'window');Z(0,0,22.5,[],'window');Z(35,0,22.5,[],'window');
  X(22.5,0,14,[],'window');X(22.5,22,35,[],'window');
@@ -206,10 +263,13 @@ function architecture(){
   const jamb=10+side*1.4
   Z(jamb,11.8,13,[[12.4,'WC',1.04]],'dark')
   // Both leaves open into the rooms, against the corridor wall.
-  solid(jamb+side*.51,12.9,1.02,.046,2.29,white)
+  part('Puerta',()=>{solid(jamb+side*.51,12.9,1.02,.046,2.29,white)
   box(jamb+side*.89,1.02,12.9,.038,.038,.18,steel,10)
   box(jamb+side*.84,1.02,12.8,.14,.032,.03,steel,10)
+  for(const d of [-1,1])wcFigure(jamb+side*.24,1.91,12.9+d*.027,d===1?0:Math.PI,side===1)
+  })
  }
+ bronzeArt(10,12.05)
  carpet(8.67,11.87,11.33,13,0x76716c)
  room('Aseos',6,7.5,14,13);room('Oficina',0,7.5,6,16);room('Sala multiusos',0,0,14,7.5);
  room('Pasillo',6,13,14,corridorWall);room('Vestíbulo',14,19.7,22,22.5);
@@ -742,9 +802,10 @@ function beam(a,b,r,color){
  box(mid.x,mid.y,mid.z,r*2,height,r*2,color,10,'tube',rot.y,rot.z,rot.x);
 }
 function lampClearance(x,z,radius,bottom){
- floors[level].lamps.push([x,z,(radius+.11)**2,bottom-1.76])
+ const item=[x,z,(radius+.11)**2,bottom-1.76];floors[level].lamps.push(item);if(scenery.owner)scenery.owner.lamps.push(item)
 }
-function pendant(x,z){
+function pendant(x,z){return part('Lámpara',()=>buildPendant(x,z))}
+function buildPendant(x,z){
  lampClearance(x,z,.24,1.96)
  cylinder(x,2.72,z,.012,.77,black);
  cylinder(x,2.354,z,.063,.125,black);
@@ -759,7 +820,8 @@ function pendant(x,z){
   beam(point(i,j),point(i+1,j),.008,0xbb8c5a);
  }
 }
-function shadeLamp(x,z){
+function shadeLamp(x,z){return part('Lámpara',()=>buildShadeLamp(x,z))}
+function buildShadeLamp(x,z){
  lampClearance(x,z,.26,2)
  cylinder(x,2.614,z,.011,.84,black)
  cylinder(x,2.272,z,.069,.164,black)
@@ -791,6 +853,29 @@ function diningRow(left,z,n){
   })
  }
 }
+function wallLettering(text,x,y,z,w,h){
+ const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=Math.round(1024*h/w)
+ const g=canvas.getContext('2d'),lines=text.split('|'),row=canvas.height/lines.length
+ g.textAlign='center';g.textBaseline='middle';g.fillStyle='#51463b'
+ for(let i=0;i<lines.length;i++){
+  g.font='900 '+Math.floor(row*.92)+'px Georgia, serif'
+  g.fillText(lines[i],512,row*(i+.54),1000)
+ }
+ g.globalCompositeOperation='destination-out'
+ let seed=127
+ for(let i=0;i<5800;i++){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0
+  const u=seed%1024
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0
+  const v=seed%canvas.height
+  g.fillRect(u,v,1+seed%5,1+(seed>>>8)%5)
+ }
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
+ const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,alphaTest:.12}))
+ m.position.set(x,y,z);building.add(m)
+ m.userData.ink=0xffffff
+ if(scenery.owner){m.breakable=scenery.owner;scenery.owner.extras.push(m)}
+}
 function canteen(){
  box(21,.009,19.75,13.83,.017,5.34,0x887f73,21)
  box(21,3.041,19.75,13.86,.1,5.34,0x232225)
@@ -798,10 +883,12 @@ function canteen(){
  box(27.888,1.519,18.117,.054,2.962,2.043,0xdfd4c3,20)
  box(27.888,1.519,21.502,.054,2.962,1.833,0xdfd4c3,20)
  for(const x of [19.44,23.16,26.61])highWindow(x,2.217,22.345,2.178)
+ // Stencilled lettering on the original brick wall.
+ part('Revestimiento',()=>wallLettering('THE|DAS-NANO|BAR',20.5,2.11,17.158,3.15,1.18))
+ part('Revestimiento',()=>wallLettering('STAY HUNGRY,|STAY FOOLISH',25.18,2.15,17.158,2.7,.75))
  // Print and limewash confined to the long dining wall and billiard return.
  for(const [x,w] of [[15.243,2.2],[22.87,9.98]]){
-  box(x,1.457,17.114,w,2.882,.051,0xd1c4af,20)
-  box(x,.086,17.158,w,.127,.044,white)
+  for(let j=0,n=Math.ceil(w/1.5);j<n;j++)part('Revestimiento',()=>{const u=x-w/2+(j+.5)*w/n;box(u,1.457,17.114,w/n,2.882,.051,0xd1c4af,20);box(u,.086,17.158,w/n,.127,.044,white)})
  }
  box(21.03,.099,22.349,13.762,.145,.046,white)
  box(19.43,2.718,22.226,.557,.206,.042,0x174c36)
@@ -914,7 +1001,7 @@ function canteen(){
  box(15.365,.877,17.488,.459,.19,.557,0x255589,9,'pad')
  box(15.589,.868,17.488,.019,.083,.32,black)
  // Bean-to-cup machine to the right as you enter the pool room.
- solid(27.54,21.32,.68,1.421,.878,oak,18)
+ part('Mostrador',()=>{solid(27.54,21.32,.68,1.421,.878,oak,18)
  box(27.54,.91,21.32,.72,.066,1.45,black)
  box(27.54,1.29,21.06,.53,.704,.686,0x94897c,10,'pad')
  box(27.269,1.337,21.06,.018,.438,.584,black)
@@ -922,6 +1009,7 @@ function canteen(){
  box(27.194,1.324,21.06,.144,.091,.169,steel,10)
  box(27.197,1.011,21.06,.174,.025,.291,black)
  cylinder(27.19,1.084,21.06,.049,.112,white)
+ })
 }
 function billiards(){
  box(31.5,.01,19.75,6.84,.018,5.334,0x7a858b,9)
@@ -973,7 +1061,6 @@ function lounge(){
   box(21.585,.69,18.55,.19,.627,2.48,ivory,9,'pad')
   for(const z of [17.39,19.71])box(21.18,.58,z,.915,.455,.176,ivory,9,'pad')
  })
- plant(21.31,20.49)
  table(18.21,20.82,2.66,1.05)
  for(const x of [17.48,18.94])for(const dir of [-1,1]){
   const z=20.82+dir*.803
@@ -1008,12 +1095,13 @@ function lounge(){
  box(21.891,2.14,20.72,.092,.183,.16,0xae2427)
  box(21.832,2.14,20.72,.035,.086,.093,white)
  box(21.81,1.551,21.07,.154,3.09,.625,0x90897f)
- cylinder(21.32,.236,20.49,.258,.472,0x28282a)
+ part('Maceta',()=>{block(21.32,20.49,.516,.516);cylinder(21.32,.236,20.49,.258,.472,0x28282a)
  for(let i=0;i<18;i++){
   const a=i*2.39,y=1.18+.032*i
   beam([21.31,.45,20.49],[21.31+.32*Math.sin(a),y,20.49+.32*Math.cos(a)],.011,0x455235)
   box(21.31+.32*Math.sin(a),y,20.49+.32*Math.cos(a),.13,.37,.076,i%2?0x3c5637:0x34472d,0,'leaf',a,.86)
  }
+ })
  box(15.257,.196,20.56,.024,.159,1.933,0x4c4947)
  for(const z of [19.694,20.514,21.496])box(15.274,.183,z,.031,.227,.03,white)
  for(let i=0;i<4;i++)box(15.08,.31+i*.041,20.11,.253,.04,.35,[oak,white,charcoal,white][i])
@@ -1699,7 +1787,7 @@ function officeGlass(){
 function reception(){
  core();
  // A recessed worktop behind the visitor counter.
- block(20.18,17.04,3.12,.72)
+ part('Mostrador',()=>{block(20.18,17.04,3.12,.72,1.12)
  box(20.18,.59,17.37,3.08,.967,.08,0xcac5be)
  box(20.18,1.093,17.04,3.16,.052,.8,white)
  box(20.18,.096,17.337,3.04,.052,.063,0xfff5d9,4)
@@ -1708,12 +1796,15 @@ function reception(){
  box(20.18,.754,16.89,3.08,.052,.76,0xb4997d,8)
  for(const x of [18.666,21.69])box(x,.59,17.04,.058,.97,.72,0xe8e6e3)
  box(20.44,1.05,16.82,.62,.33,.045,black)
+ })
  chair(19.96,16.19,-1,white)
+ part('Ordenador',()=>{
  box(21.49,1.38,17.04,.236,.52,.131,black);box(21.49,1.43,17.112,.185,.305,.009,0xc6deed,4)
  box(21.49,1.221,17.114,.042,.016,.009,0x428ccc,5)
  box(18.769,.171,16.909,.157,.21,.401,oak,8)
  box(21.3,1.196,17.15,.186,.157,.162,charcoal)
  box(21.31,1.22,17.234,.055,.028,.01,0x48cfa6,5)
+ })
  box(19.77,.137,15.729,.288,.27,.33,0xb98c5d,8)
  box(19.77,.141,15.729,.041,.276,.337,0xe6d5b6)
  cylinder(21.52,.163,15.76,.151,.325,black)
@@ -1791,7 +1882,7 @@ function meeting(x,z,w,n,compact=false){
 const workstations=[],wallpapers=[],displayPlane=new T.PlaneGeometry(.598,.332)
 const pcAction=document.createElement('button')
 pcAction.id='pcAction';pcAction.hidden=true;root.append(pcAction)
-let focusedPC,boardReady=false
+let focusedPC,boardReady=false,mainBoard
 const editor=document.createElement('dialog')
 editor.id='whiteInk'
 editor.innerHTML=`<style>
@@ -1832,11 +1923,12 @@ done.onclick=()=>editor.close()
 editor.onclose=()=>{clear();lastView=''}
 function glassBoard(){
  // Single ink layer on the black glass. Drawings stay in this tab.
- box(22.107,1.56,11.424,.058,2.708,7.68,0x0b0c0d,22)
+ mainBoard=part('Pizarra',()=>{box(22.107,1.56,11.424,.058,2.708,7.68,0x0b0c0d,22)
  for(let i=0;i<=4;i++)box(22.139,1.56,7.584+i*1.92,.008,2.71,.012,black)
  const panel=new T.Mesh(new T.PlaneGeometry(7.6,2.553),new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false}))
  panel.rotation.y=Math.PI/2;panel.position.set(22.149,1.56,11.424)
- panel.userData.ink=0xffffff;building.add(panel)
+ panel.userData.ink=0xffffff;building.add(panel);panel.breakable=scenery.owner;scenery.owner.extras.push(panel)
+ })
  for(const z of [8.53,14.61]){
   solid(22.436,z,.555,.868,.587,white)
   for(const y of [.189,.394])box(22.717,y,z,.01,.009,.846,grey)
@@ -1949,7 +2041,7 @@ function inspectPC(){
   }
  }
  const distance=(22.149-x)/gaze.x
- boardReady=level===0&&x>22.149&&gaze.x<-.15&&distance<2.35&&Math.abs(z+distance*gaze.z-11.424)<3.84&&Math.abs(eye.position.y+distance*gaze.y-1.56)<1.36
+ boardReady=!mainBoard?.broken&&level===0&&x>22.149&&gaze.x<-.15&&distance<2.35&&Math.abs(z+distance*gaze.z-11.424)<3.84&&Math.abs(eye.position.y+distance*gaze.y-1.56)<1.36
  const marker=!boardReady&&level===0&&Math.hypot(x-24.42,z-13.35)<1.9&&gaze.y<-.12
  if(marker){
   const reach=(.804-eye.position.y)/gaze.y
@@ -2031,13 +2123,30 @@ function buildDesk(x,z,s){
  for(let row=0;row<4;row++)for(let col=0;col<3;col++)
   box(x+(col-1)*.124,.804,z+s*(.21+.028*row),.118,.009,.021,0x484b4d);
 }
-function plant(x,z){
+function plant(x,z){part('Maceta',()=>{
  cylinder(x,.25,z,.235,.5,white);block(x,z,.43,.43);
  for(let i=0;i<28;i++)ball(x+rnd()*.43-.2,.74+rnd()*.49,z+rnd()*.43-.2,.13,.84,.085,i%2?0x44752d:0x264928,rnd()*1.6-.8);
-}
+})}
 function furnish(){
  meeting(11.34,20.56,2.55,3);meeting(11.77,16.67,2.18,2,true);
- desk(5.05,20.96,1);meeting(3.21,17.31,3.1,3,true);
+ // Small ground-floor office with bookcase and three white chairs.
+ quarterTurn=true
+ part('Mesa',()=>{buildTable(-20.89,5.08,1.76,.86);box(-20.89,.79,5.1,.48,.024,.32,0x57595b,9)})
+ chair(-20.89,4.16,-1,white)
+ chair(-21.33,5.91,1,white);chair(-20.45,5.91,1,white)
+ quarterTurn=false
+ shelving(3.27,20.83,2.73,true)
+ // The larger ground-floor office: meeting zone and separate work nook.
+ meeting(3.08,17.46,3.12,3,true);
+ shelving(.28,18.25,1.03,true)
+ tv(5.58,18.48,.89,-Math.PI/2)
+ part('Pizarra',()=>{
+  box(3.7,1.54,16.085,3.7,2.7,.062,0x0b0c0d,22)
+  for(const x of [2.47,3.7,4.93])box(x,1.54,16.121,.013,2.68,.012,black)
+  textPanel('○  →  ○   →  ○',3.65,1.86,16.124,1.68,.34,0,'transparent','#d2d7d4')
+ })
+ couch(.53,19.05,Math.PI/2,1,false);couch(2.46,19.68,-Math.PI/2,1,false)
+ 
  quarterTurn=true
  desk(-20.85,1.76,-1)
  quarterTurn=false
@@ -2071,7 +2180,7 @@ function furnish(){
   solid(x+1.46,9.64,.16,2.96,2.28,charcoal);cylinder(x+1.91,.212,8.5,.244,.42,white);
  }
  // Open shelving with coloured binders.
- for(const [x,z] of [[1.66,15.72],[4.37,19.32]]){
+ for(const [x,z] of [[1.66,15.72]]){
   part('Estantería',()=>{
    block(x,z,2.44,.39);
    for(let j=0;j<6;j++){
@@ -2111,7 +2220,7 @@ function furnish(){
    cylinder(x+j*.88,2.18,3.47,.102,.055,0xffc47e,5);
   }
  }
- solid(9.5,6.97,7.5,.85,.96,oak,8);box(9.5,.98,6.97,7.6,.07,.9,black);
+ part('Mostrador',()=>{solid(9.5,6.97,7.5,.85,.96,oak,8);box(9.5,.98,6.97,7.6,.07,.9,black)})
  for(let i=0;i<9;i++)box(6.2+i*.82,2,7.19,.8,.76,.46,oak,8);
  box(7.1,1.27,6.93,.5,.58,.46,black);plant(.6,6.85);
  for(let x of [2,6,10]){
@@ -2131,13 +2240,13 @@ function furnish(){
   cylinder(26.77,.5*H,z,.23,H,white);block(26.77,z,.46,.46);cylinder(26.77,.08,z,.24,.16,steel);
  }
  // Shared bins, charging docks and freestanding coat trees beside the columns.
- for(const [x,z] of [[26.77,6.57],[26.77,11.51],[26.77,16.48]]){
+ for(const [x,z] of [[26.77,6.57],[26.77,11.51],[26.77,16.48]])part('Mueble',()=>{
   block(x,z,.31,.31)
   cylinder(x,.185,z,.157,.37,0x363637)
   cylinder(x,.369,z,.166,.024,black)
   cylinder(x,.383,z,.147,.005,0x131318)
- }
- for(const [x,z] of [[29.68,21.14],[22.52,5.25]]){
+ })
+ for(const [x,z] of [[29.68,21.14],[22.52,5.25]])part('Mueble',()=>{
   block(x,z,.42,.42)
   cylinder(x,.028,z,.242,.043,white)
   cylinder(x,.89,z,.026,1.77,white)
@@ -2145,7 +2254,7 @@ function furnish(){
    const a=1.047*i
    beam([x,1.29+i*.064,z],[x+.26*Math.cos(a),1.62+i*.064,z+.26*Math.sin(a)],.021,white)
   }
- }
+ })
  for(const z of [2.27,6.25,10.22,15.27,19.12])roller(34.78,z,3.24,true)
  for(const x of [23.97,27.31,31.3])roller(x,22.28,3.13,false,x===27.31?.58:1.42)
  for(const x of [16.81,20.42,24.02,27.62])roller(x,.218,3.35)
@@ -2167,11 +2276,20 @@ function padding(){
  }
  g.computeVertexNormals();return g;
 }
+function bronzeBlade(){
+ const g=new T.BoxGeometry(1,1,1,2,12,1),p=g.attributes.position
+ for(let j=0;j<p.count;j++){
+  const t=p.getY(j)+.5
+  p.setX(j,p.getX(j)*(.68+.46*t)+.18*Math.sin(t*Math.PI*.85))
+  p.setZ(j,p.getZ(j)+.50*Math.sin(t*Math.PI))
+ }
+ g.computeVertexNormals();g.type='BronzeBladeGeometry';return g
+}
 function bake(){
  const map=new T.CanvasTexture(atlas);map.flipY=false;const lighting={...uniforms,shade:{value:map},base:{value:level*rise}};
  for(const [key,list] of Object.entries(batches)){
   const [shape,type]=key.split(':'),k=Number(type);
-  const geom=shape==='pad'?padding():shape==='cube'?new T.BoxGeometry():shape==='tube'?new T.CylinderGeometry(.5,.5,1,16):new T.SphereGeometry(.5,7,5);
+  const geom=shape==='bronze'?bronzeBlade():shape==='pad'?padding():shape==='cube'?new T.BoxGeometry():shape==='tube'?new T.CylinderGeometry(.5,.5,1,16):new T.SphereGeometry(.5,7,5);
   const mat=new T.ShaderMaterial({uniforms:lighting,defines:{K:k},transparent:k===6||k===7||k===15,depthWrite:k!==6&&k!==7&&k!==15,
    vertexShader:`varying vec3 P,N,C;
    void main(){

@@ -83,6 +83,18 @@
  check(state32().feet===0,'player still on broken table');check(debris33().count>monitor.count+15,'table debris')
  resetScene()
  check(through()===before&&lengths()===initial&&debris33().count===0&&debris33().active===0,'reset geometry')
+ // v35: destruction contacts against the new destructible props.
+ for(const [kind,x,z] of [['Maceta',22.55,6.81],['Mostrador',20.18,17.04],['Escultura',10,12.05]]){
+  const found=new Set()
+  for(const m of floors[0].building.children)for(const obj of m.owners||[])if(obj?.kind===kind)found.add(obj)
+  const obj=[...found].find(o=>o.colliders.some(w=>Array.isArray(w)&&x>=w[0]&&x<=w[1]&&z>=w[2]&&z<=w[3]))
+  check(obj&&obj.hp>0,kind+' not registered')
+  const count=debris33().count,wall=obj.colliders[0]
+  for(let n=0;n<3&&!obj.broken;n++)floors.hit({owner:obj,point:{x,y:.7,z}})
+  check(obj.broken&&!floors[0].walls.includes(wall)&&debris33().count>count,kind+' destruction')
+ }
+ resetScene()
+ check(lengths()===initial&&debris33().count===0,'new props reset')
  for(const [l,x] of [[1,15],[0,12.5]]){
   check(chop(x,2.2,0,-1.43,l).includes('Boquete'),'floor '+l)
   check(state32().level===l-1&&state32().grounded,'player fall')
