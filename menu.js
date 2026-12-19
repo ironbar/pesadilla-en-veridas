@@ -198,7 +198,7 @@ function select(i){
   items.forEach((el,j)=>el.classList.toggle('active',j===selected));
 }
 function panel(i){
-  $('#heading').textContent=['Opciones','Créditos','Elige la horda'][i];
+  $('#heading').textContent=['Opciones','Créditos','Elige tus enemigos'][i];
   dialog.querySelectorAll('section').forEach((el,j)=>el.hidden=j!==i);
   dialog.showModal();
 }
@@ -210,10 +210,10 @@ for(const choice of choices)choice.onclick=()=>{
  office.enter(false,true,choice.dataset.enemy)
 }
 dialog.onkeydown=e=>{
- if($('#roster').hidden||!['ArrowUp','ArrowDown'].includes(e.key))return
+ if($('#roster').hidden||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return
  e.preventDefault()
  const list=[...choices,$('#back')]
- list[(list.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1)+list.length)%list.length].focus()
+ list[(list.indexOf(document.activeElement)+(['ArrowDown','ArrowRight'].includes(e.key)?1:-1)+list.length)%list.length].focus()
 }
 function finish(){
   timers.forEach(clearTimeout);timers=[];
@@ -235,7 +235,7 @@ function start(){
 intro.querySelector('button').onclick=finish;
 items.forEach((el,i)=>{
   el.onpointerenter=el.onfocus=()=>select(i);
-  el.onclick=()=>{select(i);if(i===0)start();else if(i===1)panel(2);else if(i===2)office.enter(true);else panel(i-3)};
+  el.onclick=()=>{select(i);if(i===0)panel(2);else if(i===1)start();else if(i===2)office.enter(true);else panel(i-3)};
 });
 document.onkeydown=e=>{
   if(window.office?.active)return;
@@ -244,5 +244,5 @@ document.onkeydown=e=>{
   if(['ArrowUp','ArrowDown'].includes(e.key)){
     e.preventDefault();enable();select(selected+(e.key==='ArrowUp'?-1:1));items[selected].focus();
   }
-  if(e.key==='Enter' && document.activeElement===document.body)items[selected].click();
+  if(e.key==='Enter' && document.activeElement===document.body){e.preventDefault();items[selected].click()}
 };

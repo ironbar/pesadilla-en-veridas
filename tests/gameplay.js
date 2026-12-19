@@ -83,6 +83,12 @@
  check(state32().feet===0,'player still on broken table');check(debris33().count>monitor.count+15,'table debris')
  resetScene()
  check(through()===before&&lengths()===initial&&debris33().count===0&&debris33().active===0,'reset geometry')
+ // Accounting has one corridor entrance and a continuous lounge wall.
+ for(let z=17.2;z<22.5;z+=.05){
+  check(floors[1].walls.some(w=>w.owner?.kind==='Tabique'&&w[0]<14.7&&w[1]>14.7&&z>=w[2]&&z<=w[3]),'accounting wall '+z)
+ }
+ const access=hunter.path({x:16.5,z:19.2,l:1},{x:12.61,z:18.55,l:1})
+ check(access.length&&access.some(q=>q.z<17.15&&Math.abs(q.x-12.61)<.59),'accounting corridor access')
  // The office board and main hall board have separate canvases and history.
  const nook=hunter.path({x:6.48,z:17.55,l:0},{x:1.55,z:19.4,l:0})
  check(nook.length&&nook.at(-1).z>19,'blocked access to office seating')
@@ -131,6 +137,21 @@
   check(chop(x,2.2,0,-1.43,l).includes('Boquete'),'floor '+l)
   check(state32().level===l-1&&state32().grounded,'player fall')
   const h=floors.holes[0]
+  const blind=actors()[2]
+  const detour=blind.path({x,z:1,l},{x,z:4,l})
+  check(detour.length&&!detour.some(q=>floors.holeAt(q.l,q.x,q.z,.23)),'blind route over hole')
+  if(l===1){
+   blind.place({x,z:1,l},player)
+   for(let i=0;i<120;i++){
+    blind.tick(.05,player,true,2)
+    check(blind.p.l===1&&!floors.holeAt(l,blind.p.x,blind.p.z),'blind walked into hole')
+   }
+   check(blind.p.z>h.z+h.r,'blind did not pass the hole')
+  }
+  blind.place({x:h.x,z:h.z,l},player)
+  for(let i=0;i<15;i++)blind.tick(.05,player,true,2)
+  check(blind.p.l===l-1,'blind fall')
+  blind.reset()
   hunter.place({x:h.x,z:h.z,l},player)
   for(let i=0;i<15;i++)hunter.tick(.05,player,true,0)
   check(hunter.p.l===l-1,'enemy fall')

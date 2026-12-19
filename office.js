@@ -1214,10 +1214,9 @@ function upper(){
  for(let j=0;j<4;j++){
   const l=cuts[j],r=cuts[j+1],cx=(l+r)/2;
   holes.push([cx,titles[j].toUpperCase(),1.18]);
-  if(j===3){
-   Z(r,17.15,22.5,[[19.683,'',1.904]],'taupe')
-   solid(14.7,20.167,.062,.864,2.25,white)
-  }else Z(r,17.15,22.5);room(titles[j],l,17.15,r,22.5);
+  // Accounting opens only onto the corridor, never into the lounge.
+  Z(r,17.15,22.5,[],j===3?'taupe':'wall')
+  room(titles[j],l,17.15,r,22.5)
   if(j===1)meeting(cx-.15,19.92,1.57,2);
   else{desk(cx,20.1,1);plant(l+.48,21.91);solid(r-.32,21.13,.43,1.91,1.33,white)}
  }
@@ -3234,7 +3233,7 @@ function leave(){
  game.active=false;root.hidden=true;motor(false);clear();clearTimeout(tip);
  if(document.pointerLockElement)document.exitPointerLock();
  if(exploring&&survey.fromURL())history.replaceState(null,'',location.pathname+location.search)
- $('main').inert=false;items[exploring?2:survival?1:0].focus();
+ $('main').inert=false;items[exploring?2:survival?0:1].focus();
 }
 exit.onclick=leave
 function openView(){

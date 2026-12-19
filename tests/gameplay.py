@@ -61,7 +61,7 @@ with sync_playwright() as pw:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.route(url + "**", serve)
     page.goto(url)
-    page.locator("nav button").nth(0).click()
+    page.locator("nav button").nth(1).click()
     page.locator("#intro button").click()
     page.wait_for_function("actors().every(Boolean)", timeout=60000)
     page.evaluate((root / "tests/gameplay.js").read_text())
@@ -70,7 +70,7 @@ with sync_playwright() as pw:
     page.evaluate("survivalTest()")
     for enemy in ["chef", "blind", "strong", "gonzalo", "all"]:
         page.evaluate("leave()")
-        page.locator("nav button").nth(1).click()
+        page.locator("nav button").nth(0).click()
         page.locator(f'#roster button[data-enemy="{enemy}"]').click()
         page.evaluate("mode.strike()")
         page.wait_for_function("!mode.intro||(step(1),false)", timeout=60000)

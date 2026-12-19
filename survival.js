@@ -32,7 +32,7 @@ window.makeSurvival=function({loadCiego,loadChef,T,world,root,eye,floors,rise,fx
  <button id="skipOrbit">Saltar</button><div class="stats"><span class="hearts"></span><span class="kills"></span><time></time></div>
  <button id="shells" aria-label="Recargar"><span>${'<em></em>'.repeat(6)}</span><div></div></button>
  <div class="reticle"></div><output></output><button id="shoot">Disparar</button>
- <div class="end" hidden><strong>Supervivencia zombi</strong><h2>Fin de la partida</h2><div class="score"></div><div><button>Reintentar</button><button>Menú</button></div></div>`
+ <div class="end" hidden><strong>Supervivencia</strong><h2>Fin de la partida</h2><div class="score"></div><div><button>Reintentar</button><button>Menú</button></div></div>`
  root.append(ui)
  const el=q=>ui.querySelector(q),end=el('.end'),message=el('output'),cross=el('.reticle')
  el('#skipOrbit').onclick=()=>{skip=true}
