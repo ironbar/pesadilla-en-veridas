@@ -2,7 +2,7 @@
 // Navigation grid derived from the same furniture and walls as the player.
 // The middle of the U-shaped landing is the only link between floors.
 window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde){
- const strong=actor.strong,blind=actor.blind,chef=actor.kitchen,inside=p=>p.l===-1&&p.x>14&&p.x<28&&p.z>17&&p.z<22.5
+ const strong=actor.strong,blind=actor.blind&&!horde,chef=actor.kitchen&&!horde,inside=p=>p.l===-1&&p.x>14&&p.x<28&&p.z>17&&p.z<22.5
  const W=175,D=113,N=W*D,L=N*3,R=.27
  const grid=horde?.grid||new Uint8Array(L),parents=new Int32Array(L),queue=new Int32Array(L)
  const pos=i=>({x:(i%W+.5)/5,z:(Math.floor(i/W)%D+.5)/5,l:Math.floor(i/N)-1})
@@ -120,10 +120,10 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
  for(const r of actor.anatomy){
   if(r.secondary||r.type!=='arm'&&r.type!=='leg')continue
   const arm=r.type==='arm',side=r.side|| (r.node.name.endsWith('derecha')?-1:1)
-  const joint=chef||blind?r.node:r.node.parent
+  const joint=actor.kitchen||actor.blind?r.node:r.node.parent
   const pivot=new T.Group()
   pivot.position.copy(joint.position)
-  pivot.position.x+=side*(arm?(chef?182:165):99)
+  pivot.position.x+=side*(arm?(actor.kitchen?182:165):99)
   joint.parent.add(pivot)
   joint.position.sub(pivot.position)
   pivot.add(joint)
@@ -169,7 +169,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
  let swingTurn=0,originAngle=0
  let time,phase,angle,goal,route,index,seen,refresh,attack,cool,speed,run
  let lift=0,flight=null,returnTo=null,ready=0,velocity=0,activeBody=false
- const radius=chef?.39:strong?.34:.29
+ const radius=actor.kitchen?.39:strong?.34:.29
  const body=()=>({x:p.x,z:p.z,y:height(p)+lift,r:radius,active:activeBody&&!health.dead,
   landing:flight&&{...flight.to,y:height(flight.to)+flight.y}})
  function blockedBody(q,y,reserve=false,escape=false){
@@ -361,8 +361,9 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   if(root.visible){
    pose(time,phase,Math.min(1,speed/(chef?.78:1.24)),run,attack,range,seen&&clear?Math.max(-.6,Math.min(.6,angleDiff(aim-angle))):.11*Math.sin(time*1.8))
    // A disarmed zombie has to get close enough to lunge head first.
-   if(lunge&&attack)spine.rotation.x+=.59*Math.exp(-((attack-.60)**2)/.033)
-   if(health.stun)root.rotation.x=-.12*Math.sin(Math.min(1,health.stun/.42)*Math.PI)
+   if(lunge&&attack&&spine)spine.rotation.x+=.59*Math.exp(-((attack-.60)**2)/.033)
+   if(lunge&&attack&&!spine)root.rotation.x=.24*Math.exp(-((attack-.60)**2)/.033)
+   else if(health.stun)root.rotation.x=-.12*Math.sin(Math.min(1,health.stun/.42)*Math.PI)
    else root.rotation.x=flight ? .15*Math.sin(Math.PI*flight.t/flight.duration) : 0
    damage.tick(0)
   }

@@ -1,5 +1,5 @@
 'use strict'
-window.loadForzudo=async function(){
+window.loadForzudoFactory=async function(){
  const face=new Image()
  face.src='forzudo.webp'
  await face.decode()
@@ -95,5 +95,7 @@ window.loadForzudo=async function(){
   jug.rotation.z=.28+.13*ready-.75*follow+.023*sin(t*3)
   spine.rotation.y+=.58*ready-.45*follow
  }
- return makeOfficeRig(null,null,{name:'El Forzudo',weaponName,build,weapon,swing})
+ return ()=>makeOfficeRig(null,null,{name:'El Forzudo',weaponName,build,weapon,swing})
 }
+
+window.loadForzudo=async ()=>(await loadForzudoFactory())()

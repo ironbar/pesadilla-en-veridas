@@ -1,5 +1,5 @@
 'use strict';
-window.makeSurvival=function({loadCiego,T,world,root,eye,floors,rise,fx,struck,lightActor,restart,leave,reduce,uniforms}){
+window.makeSurvival=function({loadCiego,loadChef,T,world,root,eye,floors,rise,fx,struck,lightActor,restart,leave,reduce,uniforms}){
  const ui=document.createElement('div')
  ui.id='survival';ui.hidden=true
  ui.innerHTML=`<style>
@@ -95,14 +95,57 @@ window.makeSurvival=function({loadCiego,T,world,root,eye,floors,rise,fx,struck,l
   })
   mode.over=wantsReload=queued=false;lives=3;ammo=6;next=.35
   kills=time=immune=cool=load=mode.flash=0;painted='';cross.classList.remove('hit')
+  const ticket=++generation
+  deck.length=0
+  const ids=mode.enemy==='all'?Object.keys(loaders):[mode.enemy]
+  images=ids.every(id=>factories.has(id))
   hud();say(images?'':'Preparando la horda…',Infinity)
-  if(!images)gonzaloImages().then(data=>{images=data;if(active)say('')}).catch(()=>{
-   if(active){mode.intro=false;root.classList.remove('opening');say('Error al cargar · Vuelve al menú',Infinity)}
-  })
+  if(!images){
+   mode.intro=true;root.classList.add('opening')
+   Promise.all(ids.map(async id=>{
+    if(!factories.has(id))factories.set(id,await loaders[id]())
+   })).then(()=>{
+    if(active&&ticket===generation){images=true;say('')}
+   }).catch(err=>{
+    console.error(err)
+    if(active&&ticket===generation){mode.intro=false;root.classList.remove('opening');say('Error al cargar · Vuelve al menú',Infinity)}
+   })
+  }
  }
- function recruit(){
-  const actor=makeGonzalo(images,models)
-  return makeHunt(T,world,floors,rise,actor,hurt,fx,lightActor,mode)
+ const factories=new Map(),deck=[],maps=new WeakMap()
+ let generation=0
+ const loaders={
+  gonzalo:async()=>{const data=await gonzaloImages();return ()=>makeGonzalo(data,models)},
+  strong:loadForzudoFactory,
+  chef:async()=>{const data=await loadChef();return ()=>makeChef(data)},
+  blind:async()=>{const data=await loadCiego();return ()=>makeCiego(data)}
+ }
+ // Shuffle one of each. Consume a choice only after a successful spawn.
+ function nextEnemy(){
+  if(mode.enemy!=='all')return mode.enemy
+  if(!deck.length){
+   deck.push(...Object.keys(loaders))
+   for(let i=deck.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1))
+    ;[deck[i],deck[j]]=[deck[j],deck[i]]
+   }
+  }
+  return deck[deck.length-1]
+ }
+ function recruit(id=nextEnemy()){
+  const actor=factories.get(id)()
+  actor.root.traverse(o=>{
+   const map=o.material?.map
+   if(!map?.image)return
+   if(maps.has(map.image))o.material.map=maps.get(map.image)
+   else maps.set(map.image,map)
+  })
+  const e=makeHunt(T,world,floors,rise,actor,hurt,fx,lightActor,mode)
+  e.enemy=id;return e
+ }
+ function acquire(id){
+  const i=bench.findIndex(e=>e.enemy===id)
+  return i<0?recruit(id):bench.splice(i,1)[0]
  }
  // A full-height solid partition must cover the entire width of the spawn.
  function concealed(player,p){
@@ -119,7 +162,7 @@ window.makeSurvival=function({loadCiego,T,world,root,eye,floors,rise,fx,struck,l
  }
  // Otherwise require the entire spawn sphere to be outside the camera frustum.
  function spawn(player){
-  const e=bench.pop()||recruit()
+  const e=acquire(nextEnemy())
   e.sync()
   let best,score=Infinity
   const sphere=new T.Sphere(new T.Vector3(),1.42)
@@ -138,6 +181,7 @@ window.makeSurvival=function({loadCiego,T,world,root,eye,floors,rise,fx,struck,l
    if(i>18||score<49)break
   }
   if(!best){bench.push(e);return false}
+  if(mode.enemy==='all')deck.pop()
   e.place(best,player);e.hp=100;e.bodyMask=0;live.push(e)
   return true
  }
@@ -160,7 +204,7 @@ window.makeSurvival=function({loadCiego,T,world,root,eye,floors,rise,fx,struck,l
  function archive(e){
   const group=new T.Group(),marks=[],pieces=[]
   world.add(group)
-  const kind=e.bodyMask||0
+  const kind=e.enemy+'/'+(e.bodyMask||0)
   for(const [i,node] of [e.root,e.shadow,...e.parts.map(p=>p.group)].entries()){
    node.visible=true
    node.updateWorldMatrix(true,true)

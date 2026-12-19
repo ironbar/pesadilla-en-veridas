@@ -2603,6 +2603,12 @@ function loadCiego(){
   const im=new Image();im.src=url;await im.decode();return im
  }))).catch(err=>{ciegoImages=null;throw err})
 }
+let chefImages
+function loadChef(){
+ return chefImages??=fetch('chef.json').then(r=>r.json()).then(data=>Promise.all(data.map(async url=>{
+  const im=new Image();im.src=url;await im.decode();return im
+ }))).catch(err=>{chefImages=null;throw err})
+}
 function spawn(){
  if(strongman)strongman.reset()
  else if(!strongmanLoad)strongmanLoad=loadForzudo().then(actor=>{
@@ -2611,9 +2617,7 @@ function spawn(){
  if(wanderer)wanderer.reset()
  else if(!wandererLoad)wandererLoad=loadCiego().then(images=>{wanderer=makeHunt(T,world,floors,rise,makeCiego(images),struck,fx,lightActor)}).catch(e=>{wandererLoad=null;console.error(e)})
  if(chef)chef.reset()
- else if(!chefLoad)chefLoad=fetch("chef.json").then(r=>r.json()).then(data=>Promise.all(data.map(async url=>{
-  const im=new Image();im.src=url;await im.decode();return im
- }))).then(images=>{chef=makeHunt(T,world,floors,rise,makeChef(images),struck,fx,lightActor)}).catch(e=>{chefLoad=null;console.error(e)})
+ else if(!chefLoad)chefLoad=loadChef().then(images=>{chef=makeHunt(T,world,floors,rise,makeChef(images),struck,fx,lightActor)}).catch(e=>{chefLoad=null;console.error(e)})
  if(hunter){hunter.reset();return}
  if(!loading)loading=gonzaloImages().then(images=>{
    hunter=makeHunt(T,world,floors,rise,makeGonzalo(images),struck,fx,lightActor)
@@ -3015,7 +3019,7 @@ function restart(){
  clear();setLevel(0);x=17.28;z=21.51;yaw=-.135;pitch=-.046;moving=0
  torch=true;label();resetLift();horde.reset(true);lastTime=performance.now()
 }
-function enter(explore=false,zombies=false){
+function enter(explore=false,zombies=false,enemy='gonzalo'){
  if(game.active)return;
  if(zombies)prepareShotgun()
  root.hidden=false;
@@ -3027,7 +3031,7 @@ function enter(explore=false,zombies=false){
    beginFloor(0);architecture();reception();furnish();bake();
    beginFloor(1);upper();bake();
    beginFloor(-1);basement();bake();setLevel(0);makePost();makeOutside();buildCar();axe=makeAxe(T,root,screen,fx,floors)
-   horde=makeSurvival({loadCiego,T,world,root,eye,floors,rise,fx,struck,lightActor,restart,leave,reduce,uniforms})
+   horde=makeSurvival({loadCiego,loadChef,T,world,root,eye,floors,rise,fx,struck,lightActor,restart,leave,reduce,uniforms})
    bind();
   }catch(err){
    console.error(err);hint.textContent='No se pudo iniciar el entorno 3D. Comprueba que WebGL esté disponible.';return;
@@ -3035,6 +3039,7 @@ function enter(explore=false,zombies=false){
  }
  scenery.reset()
  survival=zombies
+ if(survival)horde.enemy=enemy
  combat=survival?horde:axe
  axe.ui.hidden=survival
  mode.hidden=survival

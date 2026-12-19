@@ -53,3 +53,7 @@ nav{margin-top:0}nav button{font-size:29px}
 #scene{left:44%}
 }
 @media(max-height:450px){nav{margin-top:4dvh}nav button{height:12dvh}main{padding-bottom:0}}
+
+#roster button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;font-size:25px;border-bottom:1px solid #ffffff24;text-align:left;padding:0 10px}
+#roster span{font:14px system-ui;text-transform:none;letter-spacing:0}
+#roster button:is(:hover,:focus-visible){background:#87232366;box-shadow:inset 3px 0 #de4236}
