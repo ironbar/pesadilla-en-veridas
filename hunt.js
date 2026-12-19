@@ -3,6 +3,9 @@
 // The middle of the U-shaped landing is the only link between floors.
 window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde){
  const strong=actor.strong,blind=actor.blind&&!horde,chef=actor.kitchen&&!horde,inside=p=>p.l===-1&&p.x>14&&p.x<28&&p.z>17&&p.z<22.5
+ const whip=actor.id==='victor',bag=actor.id==='maria'
+ const reachStart=whip?2.54:bag?1.19:strong?1.44:1.28
+ const reachHit=whip?2.75:bag?1.34:strong?1.56:1.43
  const W=175,D=113,N=W*D,L=N*3,R=.27
  // The blind variant cannot anticipate gaps, even when chasing in Survival.
  // Keep its routes separate from the sighted enemies in a mixed horde.
@@ -167,7 +170,9 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
  g.addColorStop(0,'#000b');g.addColorStop(1,'#0000');ctx.fillStyle=g;ctx.fillRect(0,0,64,64)
  const shadow=new T.Mesh(new T.PlaneGeometry(1.22,.83),new T.MeshBasicMaterial({transparent:true,map:new T.CanvasTexture(canvas),depthWrite:false}))
  shadow.rotation.x=-Math.PI/2;world.add(shadow)
- const patrol=(strong?[[23.3,17.4,0],[23.25,4.9,0],[17,14,0],[18.4,14,1],[9,6.1,1],[18.4,14,1],[17,16,-1],[29.5,13.8,-1],[17,16,-1],[23.25,10,0]]:blind?[[18.4,15,1],[4.1,8,1],[25,18,1],[17,15,0],[23.18,17.73,0],[17,16,-1],[5,16,-1],[17,15,0],[9,14,0]]:chef?[[16,19.67,-1],[22.86,19.68,-1],[26.83,19.72,-1],[16.98,17.84,-1],[20,19.68,-1]]:[[17.2,14.4,0],[17.1,18,0],[23.18,17.73,0],[18.4,14,1],[8.3,6.1,1],[28,17,1],[17,16,-1],[23,19.77,-1],[29.55,19.81,-1],[5,16,-1],[9,14,0]]).map(([x,z,l])=>({x,z,l}))
+ const patrol=(whip?[[9,6.1,1],[18.4,14,1],[17,14,0],[23.25,4.9,0],[17,16,-1],[17,15,0]]:
+  bag?[[29.55,19.81,-1],[17,16,-1],[17,14,0],[23.25,10,0],[18.4,14,1],[25,18,1],[17,15,0]]:
+  strong?[[23.3,17.4,0],[23.25,4.9,0],[17,14,0],[18.4,14,1],[9,6.1,1],[18.4,14,1],[17,16,-1],[29.5,13.8,-1],[17,16,-1],[23.25,10,0]]:blind?[[18.4,15,1],[4.1,8,1],[25,18,1],[17,15,0],[23.18,17.73,0],[17,16,-1],[5,16,-1],[17,15,0],[9,14,0]]:chef?[[16,19.67,-1],[22.86,19.68,-1],[26.83,19.72,-1],[16.98,17.84,-1],[20,19.68,-1]]:[[17.2,14.4,0],[17.1,18,0],[23.18,17.73,0],[18.4,14,1],[8.3,6.1,1],[28,17,1],[17,16,-1],[23,19.77,-1],[29.55,19.81,-1],[5,16,-1],[9,14,0]]).map(([x,z,l])=>({x,z,l}))
  const p={x:0,z:0,l:0}
  let swingTurn=0,originAngle=0
  let time,phase,angle,goal,route,index,seen,refresh,attack,cool,speed,run
@@ -259,7 +264,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   damage.reset();fall=0;root.rotation.set(0,0,0,'YXZ')
   shadow.scale.setScalar(1);shadow.rotation.y=0
   for(const s of spread)s.pivot.rotation.z=0
-  Object.assign(p,strong?{x:23.3,z:10.4,l:0}:blind?{x:17,z:18,l:1}:chef?{x:21.7,z:19.66,l:-1}:{x:11.7,z:14.5,l:0})
+  Object.assign(p,whip?{x:18.4,z:14,l:1}:bag?{x:17,z:16,l:-1}:strong?{x:23.3,z:10.4,l:0}:blind?{x:17,z:18,l:1}:chef?{x:21.7,z:19.66,l:-1}:{x:11.7,z:14.5,l:0})
   time=phase=index=refresh=attack=cool=speed=run=0
   angle=strong?0:Math.PI/2;seen=null;goal=null;route=[]
   root.visible=shadow.visible=false
@@ -288,7 +293,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   if(horde)seen={...player,until:Infinity}
   if(seen&&time>seen.until)seen=null
   const lunge=horde&&health.disarmed
-  if((horde||!health.disarmed)&&!health.stun&&!attack&&cool<=0&&seen&&clear&&range<(lunge?.87:strong?1.44:1.28)&&Math.abs(angleDiff(aim-angle))<.54)attack=.001
+  if((horde||!health.disarmed)&&!health.stun&&!attack&&cool<=0&&seen&&clear&&range<(lunge?.87:reachStart)&&Math.abs(angleDiff(aim-angle))<.54)attack=.001
   // Proximity only triggers the swing. The heading is independent of player bearing.
   if(blind&&clear&&range<1.85&&!health.disarmed&&!health.stun&&!attack&&cool<=0){
    originAngle=angle;swingTurn=(Math.random()*2-1)*Math.PI;attack=.001
@@ -301,10 +306,11 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
    }
    if(before<.44&&attack>=.44)sound('swing',range)
    if(before<.60&&attack>=.60){
-    if(clear&&range<(blind?1.68:lunge?.96:strong?1.56:1.43)&&Math.abs(angleDiff(aim-angle))<(blind?.91:.57))impact()
+    if(actor.id&&!health.disarmed)sound(actor.id,range)
+    if(clear&&range<(blind?1.68:lunge?.96:reachHit)&&Math.abs(angleDiff(aim-angle))<(blind?.91:.57))impact()
     else if(!health.disarmed)floors.miss(p,height(p)+lift,angle,strong?2:1)
    }
-   if(attack>1.32){attack=0;cool=strong?1.55:1.15}
+   if(attack>1.32){attack=0;cool=whip?1.85:bag?.98:strong?1.55:1.15}
   }
   const target=seen||patrol[index]
   if(!goal||target.l!==goal.l||dist(target,goal)>.45&&refresh<=0){

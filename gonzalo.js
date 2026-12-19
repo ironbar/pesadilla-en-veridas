@@ -186,8 +186,8 @@ for(let s of [-1,1]){
  mapped(arm,58,88,512,640,(u,v,col)=>{
  let [y,w,x,z]=sample(sleeve,v*(sleeve.length-1)),a=pi*(2*u-1),e=sin(a),c=cos(a),f=cl((y-535)/249)
  let fold=(1.7*sin(7*a+y*.017)+3*sin(y*.23+3*sin(a*2+y*.02))*g(y-675,64)+1.8*sin(4*a+.03*y))*cl((742-y)/25)
- let r=w*(strong?1.55:1.23)+fold,rot=grip?.75*cl(f*2):.16
- return [s*x*1.26+(strong?s*43*(1-f):0)+e*r,H(y)+(grip?93*f:0)+c*r*sin(rot),z+(grip?159*f:0)+c*r*cos(rot)]
+ let r=w*(variant?.id?1.23:strong?1.55:1.23)+fold,rot=grip?.75*cl(f*2):.16
+ return [s*x*1.26+(strong&&!variant?.id?s*43*(1-f):0)+e*r,H(y)+(grip?93*f:0)+c*r*sin(rot),z+(grip?159*f:0)+c*r*cos(rot)]
  })
  if(s<0)texIndex++ // the baked hand map is replaced by skin material
  let hand=part("Mano",arm,s*258,grip?910:823,grip?267:74)
@@ -273,7 +273,7 @@ const sides=['derecha','izquierda'].map((name,i)=>{
 const cue=root.getObjectByName(variant?.weaponName||'Taco de billar')
 const smooth=x=>cl(x)**2*(3-2*cl(x))
 function pose(t,phase,move,run,attack,distance,look){
- strands.visible=distance<5.6
+ strands.visible=variant?.id==='maria'||distance<5.6
  const wind=smooth(attack/.44),hit=smooth((attack-.44)/.23),recover=smooth((attack-.74)/.58)
  const ready=wind-hit,follow=hit-recover
  const sway=sin(phase)*move
@@ -290,7 +290,7 @@ function pose(t,phase,move,run,attack,distance,look){
   if(i)side.arm(.09+stride*1.26+.48*ready,-.18-.64*run-.22*move)
   else{
    if(strong){
-    variant.swing(side,cue,spine,ready,follow,stride,run,t)
+    variant.swing(side,cue,spine,ready,follow,stride,run,t,distance)
     continue
    }
    const shoulder=.03+stride*.55-.83*ready-.46*follow
@@ -302,7 +302,7 @@ function pose(t,phase,move,run,attack,distance,look){
  }
 }
 // Asset bindings: the combat engine never assumes a character height or girth.
-strands.traverse(o=>o.userData.decoration=true)
+if(variant?.id!=='maria')strands.traverse(o=>o.userData.decoration=true)
 cue.traverse(o=>o.userData.decoration=true)
 const anatomy=[
  {node:body,type:'torso',label:'Torso'},
@@ -326,5 +326,5 @@ function rest(u,bend){
   s.hand.rotation.x=i?0:-.48*u
  }
 }
-return {root,pose,anatomy,rest,strong}
+return {root,pose,anatomy,rest,strong:strong&&!variant.id,id:variant?.id}
 }

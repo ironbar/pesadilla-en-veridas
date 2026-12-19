@@ -159,6 +159,17 @@
   resetScene()
   check(!floors.holes.length&&lengths()===initial,'floor reset')
  }
+ // At two metres only the whip can land a hit without closing the gap.
+ window.duoTest=()=>{
+  const target={x:12.5,z:4,l:0,feet:0,grounded:true}
+  const e=addZombie({...target,z:2},target)
+  for(let i=0;i<14;i++){
+   e.p.z=2
+   e.tick(.05,target,false,2)
+  }
+  check(lives32()===(mode.enemy==='victor'?2:3),'weapon range '+mode.enemy)
+  restart()
+ }
  window.mixedGapTest=()=>{
   const start={x:12.5,z:1,l:0},target={...start,z:4,feet:0,grounded:true}
   const tile={l:0,plane:0,y:0}

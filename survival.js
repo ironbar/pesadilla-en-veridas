@@ -117,6 +117,8 @@ window.makeSurvival=function({loadCiego,loadChef,T,world,root,eye,floors,rise,fx
  const loaders={
   gonzalo:async()=>{const data=await gonzaloImages();return ()=>makeGonzalo(data,models)},
   strong:loadForzudoFactory,
+  victor:()=>loadDuo('victor'),
+  maria:()=>loadDuo('maria'),
   chef:async()=>{const data=await loadChef();return ()=>makeChef(data)},
   blind:async()=>{const data=await loadCiego();return ()=>makeCiego(data)}
  }
