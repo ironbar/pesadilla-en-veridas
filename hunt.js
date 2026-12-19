@@ -2,7 +2,7 @@
 // Navigation grid derived from the same furniture and walls as the player.
 // The middle of the U-shaped landing is the only link between floors.
 window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde){
- const blind=actor.blind,chef=actor.kitchen,inside=p=>p.l===-1&&p.x>14&&p.x<28&&p.z>17&&p.z<22.5
+ const strong=actor.strong,blind=actor.blind,chef=actor.kitchen,inside=p=>p.l===-1&&p.x>14&&p.x<28&&p.z>17&&p.z<22.5
  const W=175,D=113,N=W*D,L=N*3,R=.27
  const grid=horde?.grid||new Uint8Array(L),parents=new Int32Array(L),queue=new Int32Array(L)
  const pos=i=>({x:(i%W+.5)/5,z:(Math.floor(i/W)%D+.5)/5,l:Math.floor(i/N)-1})
@@ -130,7 +130,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
  g.addColorStop(0,'#000b');g.addColorStop(1,'#0000');ctx.fillStyle=g;ctx.fillRect(0,0,64,64)
  const shadow=new T.Mesh(new T.PlaneGeometry(1.22,.83),new T.MeshBasicMaterial({transparent:true,map:new T.CanvasTexture(canvas),depthWrite:false}))
  shadow.rotation.x=-Math.PI/2;world.add(shadow)
- const patrol=(blind?[[18.4,15,1],[4.1,8,1],[25,18,1],[17,15,0],[23.18,17.73,0],[17,16,-1],[5,16,-1],[17,15,0],[9,14,0]]:chef?[[16,19.67,-1],[22.86,19.68,-1],[26.83,19.72,-1],[16.98,17.84,-1],[20,19.68,-1]]:[[17.2,14.4,0],[17.1,18,0],[23.18,17.73,0],[18.4,14,1],[8.3,6.1,1],[28,17,1],[17,16,-1],[23,19.77,-1],[29.55,19.81,-1],[5,16,-1],[9,14,0]]).map(([x,z,l])=>({x,z,l}))
+ const patrol=(strong?[[23.3,17.4,0],[23.25,4.9,0],[17,14,0],[18.4,14,1],[9,6.1,1],[18.4,14,1],[17,16,-1],[29.5,13.8,-1],[17,16,-1],[23.25,10,0]]:blind?[[18.4,15,1],[4.1,8,1],[25,18,1],[17,15,0],[23.18,17.73,0],[17,16,-1],[5,16,-1],[17,15,0],[9,14,0]]:chef?[[16,19.67,-1],[22.86,19.68,-1],[26.83,19.72,-1],[16.98,17.84,-1],[20,19.68,-1]]:[[17.2,14.4,0],[17.1,18,0],[23.18,17.73,0],[18.4,14,1],[8.3,6.1,1],[28,17,1],[17,16,-1],[23,19.77,-1],[29.55,19.81,-1],[5,16,-1],[9,14,0]]).map(([x,z,l])=>({x,z,l}))
  const p={x:0,z:0,l:0}
  let swingTurn=0,originAngle=0
  let time,phase,angle,goal,route,index,seen,refresh,attack,cool,speed,run
@@ -138,9 +138,9 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   damage.reset();fall=0;root.rotation.set(0,0,0,'YXZ')
   shadow.scale.setScalar(1);shadow.rotation.y=0
   for(const s of spread)s.pivot.rotation.z=0
-  Object.assign(p,blind?{x:17,z:18,l:1}:chef?{x:21.7,z:19.66,l:-1}:{x:11.7,z:14.5,l:0})
+  Object.assign(p,strong?{x:23.3,z:10.4,l:0}:blind?{x:17,z:18,l:1}:chef?{x:21.7,z:19.66,l:-1}:{x:11.7,z:14.5,l:0})
   time=phase=index=refresh=attack=cool=speed=run=0
-  angle=Math.PI/2;seen=null;goal=null;route=[]
+  angle=strong?0:Math.PI/2;seen=null;goal=null;route=[]
   root.visible=shadow.visible=false
  }
  reset()
@@ -164,7 +164,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   if(horde)seen={...player,until:Infinity}
   if(seen&&time>seen.until)seen=null
   const lunge=horde&&health.disarmed
-  if((horde||!health.disarmed)&&!health.stun&&!attack&&cool<=0&&seen&&clear&&range<(lunge?.87:1.28)&&Math.abs(angleDiff(aim-angle))<.54)attack=.001
+  if((horde||!health.disarmed)&&!health.stun&&!attack&&cool<=0&&seen&&clear&&range<(lunge?.87:strong?1.44:1.28)&&Math.abs(angleDiff(aim-angle))<.54)attack=.001
   // Proximity only triggers the swing. The heading is independent of player bearing.
   if(blind&&clear&&range<1.85&&!health.disarmed&&!health.stun&&!attack&&cool<=0){
    originAngle=angle;swingTurn=(Math.random()*2-1)*Math.PI;attack=.001
@@ -176,8 +176,8 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
     angle=originAngle+swingTurn*f*f*(3-2*f)
    }
    if(before<.44&&attack>=.44)sound('swing',range)
-   if(before<.60&&attack>=.60&&clear&&range<(blind?1.68:lunge?.96:1.43)&&Math.abs(angleDiff(aim-angle))<(blind?.91:.57))impact()
-   if(attack>1.32){attack=0;cool=1.15}
+   if(before<.60&&attack>=.60&&clear&&range<(blind?1.68:lunge?.96:strong?1.56:1.43)&&Math.abs(angleDiff(aim-angle))<(blind?.91:.57))impact()
+   if(attack>1.32){attack=0;cool=strong?1.55:1.15}
   }
   const target=seen||patrol[index]
   if(!goal||target.l!==goal.l||dist(target,goal)>.45&&refresh<=0){
@@ -202,7 +202,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   const waiting=p.l===1&&!floors.serverIsOpen&&p.z>11.85&&p.z<12.97&&Math.abs(p.x-17.555)<.34
   const halt=waiting||blind&&clear&&range<.79&&Math.abs(delta)<1.35||health.stun||(!attack&&seen&&clear&&range<1.28&&Math.abs(delta)>.54)||!next||attack||nearDoor&&door<1.28||seen&&clear&&range<(lunge?.72:1.06)
   const sprint=!chef&&seen&&!stairs(p)&&(!clear||range>1.65)
-  const pace=halt?0:(health.limp?.56:1)*(blind?1.03:chef?.78:sprint?(horde?horde.speed:3.37):stairs(p)?1.04:1.32)*Math.max(0,Math.cos(delta))
+  const pace=halt?0:(health.limp?.56:1)*(blind?1.03:chef?.78:sprint?(horde?horde.speed:strong?2.73:3.37):stairs(p)?1.04:1.32)*Math.max(0,Math.cos(delta))
   speed+=Math.max(-dt*11,Math.min(dt*6,pace-speed))
   let step=halt?0:Math.min(dt*speed,dist(p,next))
   if(step){

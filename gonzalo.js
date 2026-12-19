@@ -1,9 +1,12 @@
 'use strict';
 // Gonzalo V3. The mesh is built in millimetres, with +Z facing forward.
-window.makeGonzalo=function(images,cache){
+window.makeGonzalo=(images,cache)=>makeOfficeRig(images,cache)
+window.makeOfficeRig=function(images,cache,variant){
+const strong=!!variant
 let texIndex=0;
 function cloth(rgb){return mat(new THREE.Color(...rgb.map(x=>(x/255)**2.2)))}
 function mapped(p,n,h,W,H,fn,rough=.86){
+ if(strong)return grid(p,p.name.startsWith('Brazo')?shirt:pants,n,h,fn)
  const image=images[texIndex++]
  // Share rigid meshes and maps across the horde. Joint deformation needs private buffers.
  const moving=/^(Brazo|Pierna)/.test(p.name)
@@ -18,7 +21,7 @@ function mapped(p,n,h,W,H,fn,rough=.86){
  return o
 }
 const T=THREE,pi=Math.PI,{sin,cos,abs,pow,sqrt,exp,max,min}=Math,V=(...a)=>new T.Vector3(...a),mix=(a,b,t)=>a+(b-a)*t,cl=t=>max(0,min(1,t)),g=(x,s)=>exp(-(x*x)/(s*s))
-const root=new T.Group();root.name="Gonzalo";root.scale.setScalar(.001)
+const root=new T.Group();root.name=variant?.name||"Gonzalo";root.scale.setScalar(strong?.00108:.001)
 function part(name,p=root,x=0,y=0,z=0){let a=new T.Group();a.name=name;p.add(a);a.position.set(x,y,z);return a}
 let seed=759,rnd=()=>((seed=seed*16807%2147483647)/2147483647)
 function mat(color,roughness=.8,metalness=0,map=null){const material=new T.MeshStandardMaterial({color,roughness,metalness,map,side:T.DoubleSide})
@@ -26,7 +29,7 @@ function mat(color,roughness=.8,metalness=0,map=null){const material=new T.MeshS
  material.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <colorspace_fragment>',
   'gl_FragColor.rgb=pow(max(gl_FragColor.rgb,vec3(0.0)),vec3(0.454545));')}
  return material}
-const pants=mat(0x292832),black=mat(0x141216,.42),skin=cloth([184,125,103],97,.02),ivory=mat(0xeee0bc,.35),gold=mat(0xc79557,.29,.77)
+const pants=mat(0x292832),black=mat(0x141216,.42),skin=cloth(strong?[217,151,134]:[184,125,103],97,.02),ivory=mat(0xeee0bc,.35),gold=mat(0xc79557,.29,.77)
 function mesh(p,geo,m){let o=new T.Mesh(geo,m);p.add(o);return o}
 function ball(p,m,x,y,z,w,h,d,r=0){let o=mesh(p,new T.SphereGeometry(1,20,14),m);o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.z=r;return o}
 function rod(p,m,a,b,r,s=r,n=16){let A=V(...a),B=V(...b),o=mesh(p,new T.CylinderGeometry(s,r,A.distanceTo(B),n),m);o.position.lerpVectors(A,B,.5);o.quaternion.setFromUnitVectors(V(0,1,0),B.sub(A).normalize());return o}
@@ -41,6 +44,10 @@ function sample(rows,t){let i=min(rows.length-2,Math.floor(t)),f=t-i;return rows
 function suit(p,m,rows,wr=0,n=52){
  return grid(p,m,n,(rows.length-1)*5,(u,v)=>{let a=(2*u-1)*pi,[y,w,d,x=0,z=0]=sample(rows,v*(rows.length-1)),b=wr*(.59*sin(a*13+y*.006)+.35*sin(a*7+y*.031)+sin(y*.108+2.8*sin(3*a+y*.01))*pow(.5+.5*sin(y*.037+3*a),2));return [x+(w+b)*sin(a),y,z+(d+b)*cos(a)]})}
 let head=part('Cabeza',root,0,1496,30)
+const H=y=>(1500-y)*1.2
+const api={T,root,head,part,mat,ball,rod,grid,suit,mesh,sample,skin,black,rnd}
+const {body,neck,threads,shirt}=strong?variant.build(api):original()
+function original(){
 // image Y, half width, front plane, back of skull
 let rings=[[871,0,1370,1370],[862,77,1425,1310],[839,138,1452,1220],[800,180,1455,1150],[757,209,1451,1040],[720,220,1455,930],[670,231,1460,875],[620,240,1451,836],[545,248,1446,812],[490,252,1442,793],[430,260,1456,783],[352,262,1434,789],[296,255,1414,812],[254,248,1391,837],[219,238,1373,861],[164,200,1318,908],[110,142,1241,952],[83,0,1120,1120]]
 function skull(u,v,color){
@@ -140,7 +147,6 @@ for(let s of [-1,1]){
 }
 }
 let body=part("Punto de lana")
-const H=y=>(1500-y)*1.2
 let chest=[[764,125,88],[757,162,110],[750,169,116],[715,163,116],[701,161,113],[686,171,124],[672,173,122],[657,166,116],[639,170,123],[621,165,119],[595,151,109],[540,157,111],[480,161,113],[422,176,121],[378,192,122],[350,201,115],[333,193,108],[314,163,95],[293,112,81],[281,82,75],[259,71,70],[255,53,51]]
 mapped(body,108,106,1280,768,(u,v,col)=>{
  let [Y,w,d]=sample(chest,v*(chest.length-1)),a=pi*(2*u-1),c=cos(a),e=sin(a),x=e*w,edge=abs(e)
@@ -161,6 +167,8 @@ for(let s of [-1,1]){
  return [x*s*1.2,H(y),mix(Z,D,u)+sin(pi*u)*5]
  })
 }
+return {body,neck,threads}
+}
 mapped(root,64,20,640,168,(u,v,col)=>{let a=(u*2-1)*pi,c=cos(a),[y,w,d]=sample([[805,0,0],[816,54,62],[851,151,91],[881,168,108],[930,156,94]],v*4);return [w*sin(a),y,d*c]})
 for(let s of [-1,1]){
  let p=part(s<0?'Pierna derecha':'Pierna izquierda',root,0,0,-s*39)
@@ -178,8 +186,8 @@ for(let s of [-1,1]){
  mapped(arm,58,88,512,640,(u,v,col)=>{
  let [y,w,x,z]=sample(sleeve,v*(sleeve.length-1)),a=pi*(2*u-1),e=sin(a),c=cos(a),f=cl((y-535)/249)
  let fold=(1.7*sin(7*a+y*.017)+3*sin(y*.23+3*sin(a*2+y*.02))*g(y-675,64)+1.8*sin(4*a+.03*y))*cl((742-y)/25)
- let r=w*1.23+fold,rot=grip?.75*cl(f*2):.16
- return [s*x*1.26+e*r,H(y)+(grip?93*f:0)+c*r*sin(rot),z+(grip?159*f:0)+c*r*cos(rot)]
+ let r=w*(strong?1.55:1.23)+fold,rot=grip?.75*cl(f*2):.16
+ return [s*x*1.26+(strong?s*43*(1-f):0)+e*r,H(y)+(grip?93*f:0)+c*r*sin(rot),z+(grip?159*f:0)+c*r*cos(rot)]
  })
  if(s<0)texIndex++ // the baked hand map is replaced by skin material
  let hand=part("Mano",arm,s*258,grip?910:823,grip?267:74)
@@ -198,9 +206,12 @@ function digit(points,radii){
  let a=[-25,y,z+8],b=[-12,y,z+34],c=[15,y-2,z+30],d=[20,y-6,z+7]
  digit([a,b,c,d,[18,y-7,z+1]],[11,10,9.3,8,0])}
  rod(hand,skin,[7,26,-23],[32,17,9],16,13);rod(hand,skin,[32,17,9],[21,2,27],13,11);ball(hand,skin,21,2,27,11,11,11)
+ if(strong)variant.weapon(api,hand)
+ else{
  let cue=part("Taco de billar",hand,6,0,7);cue.rotation.x=-.10;cue.rotation.z=.044
  let maple=mat(0xdeb47c,.42),rose=mat(0x49201b,.33)
  for(let [y,Y,w,W,m] of [[-927,-913,16,16,black],[-913,-825,16,15,rose],[-825,-817,15,15,gold],[-817,-487,15,13,black],[-487,-480,13,13,gold],[-480,-235,13,11,rose],[-235,-226,11,11,ivory],[-226,-205,11,11,black],[-205,-201,11,11,gold],[-201,522,11,6,maple],[522,541,6,6,ivory],[541,548,6,6,mat(0x44676e)]])rod(cue,m,[0,y+220,0],[0,Y+220,0],w,W,32)
+ }
  }else{
  ball(hand,skin,0,-10,0,26,53,41,.08)
  for(let i=0;i<4;i++){let z=27-i*18,y=-86+abs(i-1)*10;digit([[3,-28,z],[0,-53,z],[-6,y,z],[-16,y-17,z-2],[-22,y-21,z-3]],[11,10,8.6,7.7,0])}
@@ -259,7 +270,7 @@ const sides=['derecha','izquierda'].map((name,i)=>{
  const foot=leg.getObjectByName('Zapato'),hand=arm.getObjectByName('Mano')
  return {foot,hand,armGroup:arm,legGroup:leg,leg:limb(leg,hips,861,482,14,foot,0),arm:limb(arm,spine,1380,1150,5,hand,940)}
 })
-const cue=root.getObjectByName('Taco de billar')
+const cue=root.getObjectByName(variant?.weaponName||'Taco de billar')
 const smooth=x=>cl(x)**2*(3-2*cl(x))
 function pose(t,phase,move,run,attack,distance,look){
  strands.visible=distance<5.6
@@ -278,6 +289,10 @@ function pose(t,phase,move,run,attack,distance,look){
   side.foot.rotation.order='XYZ';side.foot.rotation.x=stride-.45*knee+.54*lift
   if(i)side.arm(.09+stride*1.26+.48*ready,-.18-.64*run-.22*move)
   else{
+   if(strong){
+    variant.swing(side,cue,spine,ready,follow,stride,run,t)
+    continue
+   }
    const shoulder=.03+stride*.55-.83*ready-.46*follow
    const elbow=-.05-.09*run-.56*ready-.12*follow
    side.arm(shoulder,elbow)
@@ -311,5 +326,5 @@ function rest(u,bend){
   s.hand.rotation.x=i?0:-.48*u
  }
 }
-return {root,pose,anatomy,rest}
+return {root,pose,anatomy,rest,strong}
 }

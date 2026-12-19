@@ -270,12 +270,12 @@ function basementDoor(){
  }
 }
 function swing(dt){
- const near=!exploring&&(survival?horde.live:[hunter,wanderer]).some(hunter=>hunter&&!hunter.health.dead&&hunter.p.l===0&&Math.abs(hunter.p.x-stairDoorX)<1.65&&hunter.p.z>11.1&&hunter.p.z<13.52)||level===0&&Math.abs(x-stairDoorX)<1.95&&z>11.1&&z<13.52;
+ const near=!exploring&&(survival?horde.live:[hunter,wanderer,strongman]).some(hunter=>hunter&&!hunter.health.dead&&hunter.p.l===0&&Math.abs(hunter.p.x-stairDoorX)<1.65&&hunter.p.z>11.1&&hunter.p.z<13.52)||level===0&&Math.abs(x-stairDoorX)<1.95&&z>11.1&&z<13.52;
  const target=near?Math.PI*.5:0;
  openAngle+=Math.sign(target-openAngle)*Math.min(dt*3.65,Math.abs(target-openAngle));
  leaf.rotation.y=-openAngle;
  const atServer=(u,v)=>Math.abs(u-17.45)<1.05&&Math.abs(v-12.41)<1
- const open=level===1&&atServer(x,z)||!exploring&&(survival?horde.live:[hunter,wanderer]).some(c=>c&&c.p.l===1&&atServer(c.p.x,c.p.z))
+ const open=level===1&&atServer(x,z)||!exploring&&(survival?horde.live:[hunter,wanderer,strongman]).some(c=>c&&c.p.l===1&&atServer(c.p.x,c.p.z))
  serverGap+=Math.sign(+open-serverGap)*Math.min(dt*3,Math.abs(+open-serverGap))
  floors.serverIsOpen=serverGap>.83
  serverDoor.position.z=12.41-1.11*serverGap
@@ -2373,7 +2373,7 @@ function free(u,v){
  if(survival&&horde.live.some(e=>!e.health.dead&&e.p.l===level&&Math.hypot(e.p.x-u,e.p.z-v)<.57&&Math.hypot(e.p.x-u,e.p.z-v)<Math.hypot(e.p.x-x,e.p.z-z)))return false
  if(!survival){
  if(chef&&level===-1&&!chef.health.dead&&Math.hypot(chef.p.x-u,chef.p.z-v)<.65&&Math.hypot(chef.p.x-u,chef.p.z-v)<Math.hypot(chef.p.x-x,chef.p.z-z))return false;
- for(const enemy of [wanderer])if(enemy&&!enemy.health.dead&&enemy.p.l===level&&Math.hypot(enemy.p.x-u,enemy.p.z-v)<.6&&Math.hypot(enemy.p.x-u,enemy.p.z-v)<Math.hypot(enemy.p.x-x,enemy.p.z-z))return false;
+ for(const enemy of [wanderer,strongman])if(enemy&&!enemy.health.dead&&enemy.p.l===level&&Math.hypot(enemy.p.x-u,enemy.p.z-v)<.6&&Math.hypot(enemy.p.x-u,enemy.p.z-v)<Math.hypot(enemy.p.x-x,enemy.p.z-z))return false;
  if(hunter&&!hunter.health.dead&&hunter.p.l===level&&Math.hypot(hunter.p.x-u,hunter.p.z-v)<.59&&Math.hypot(hunter.p.x-u,hunter.p.z-v)<Math.hypot(hunter.p.x-x,hunter.p.z-z))return false;
  }
  if(obstructs(u,v)||feet>headroom(u,v)+.001)return false
@@ -2477,7 +2477,7 @@ function label(){
 mode.onclick=()=>{if(survival)return;night=!night;storm=performance.now()+3100;label()};
 lamp.onclick=()=>{torch=!torch;label()};
 let survival=false,horde,axe
-let wanderer, wandererLoad, chef, chefLoad, hunter, loading, combat
+let strongman,strongmanLoad,wanderer, wandererLoad, chef, chefLoad, hunter, loading, combat
 const bruise=document.createElement('div')
 bruise.style.cssText='position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse,transparent 23%,#9c0c06b8 100%)'
 root.append(bruise)
@@ -2521,6 +2521,7 @@ function fx(kind,d){
  if(kind==='pump'){layer(2800,.22,audio.currentTime,.11);layer(950,.33,audio.currentTime+.105,.086)}
  if(kind==='step')layer(145,.39*vol,audio.currentTime,.18)
  if(kind==='swing')layer(1700,.18*vol,audio.currentTime,.24)
+ if(kind==='bottle'){layer(91,.95*vol,audio.currentTime,.37);layer(390,.42*vol,audio.currentTime+.072,.19)}
  if(kind==='hit'){layer(230,.84,audio.currentTime,.31);layer(840,.28,audio.currentTime,.14)}
 }
 function struck(){
@@ -2534,6 +2535,10 @@ function loadCiego(){
  }))).catch(err=>{ciegoImages=null;throw err})
 }
 function spawn(){
+ if(strongman)strongman.reset()
+ else if(!strongmanLoad)strongmanLoad=loadForzudo().then(actor=>{
+  strongman=makeHunt(T,world,floors,rise,actor,()=>{fx('bottle',0);struck()},fx,lightActor)
+ }).catch(e=>{strongmanLoad=null;console.error(e)})
  if(wanderer)wanderer.reset()
  else if(!wandererLoad)wandererLoad=loadCiego().then(images=>{wanderer=makeHunt(T,world,floors,rise,makeCiego(images),struck,fx,lightActor)}).catch(e=>{wandererLoad=null;console.error(e)})
  if(chef)chef.reset()
@@ -2585,6 +2590,8 @@ function tick(t){
  rim.intensity=(night?.34:1.1)+flash*2
  if(!exploring&&!survival){
  hunter?.tick(dt,{x,z,l:level},passenger||inCar()||inThreshold(),openAngle)
+ strongman?.tick(dt,{x,z,l:level},passenger||inCar()||inThreshold(),openAngle)
+ if(passenger&&strongman)strongman.root.visible=false
  wanderer?.tick(dt,{x,z,l:level},passenger||inCar()||inThreshold(),openAngle)
  if(passenger&&wanderer)wanderer.root.visible=false
  chef?.tick(dt,{x,z,l:level},passenger,openAngle)
@@ -2592,9 +2599,9 @@ function tick(t){
  if(passenger&&hunter)hunter.root.visible=false;
  }
  // A still viewpoint doesn't need to redraw the full scene between lightning strikes.
- const view=[feet,flyY,wanderer?.root.visible,chef?.root.visible,hunter?.root.visible,state,destination,carY,doorGap,openAngle,serverGap,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
- const swinging=!exploring&&combat.tick(dt,eye,[hunter,chef,wanderer].filter(Boolean),{x,z,l:level},openAngle,passenger||inCar()||inThreshold(),night,torch,moving)
- if(view===lastView&&!wanderer?.root.visible&&!chef?.root.visible&&!hunter?.root.visible&&!swinging)return;
+ const view=[feet,flyY,strongman?.root.visible,wanderer?.root.visible,chef?.root.visible,hunter?.root.visible,state,destination,carY,doorGap,openAngle,serverGap,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
+ const swinging=!exploring&&combat.tick(dt,eye,[hunter,chef,wanderer,strongman].filter(Boolean),{x,z,l:level},openAngle,passenger||inCar()||inThreshold(),night,torch,moving)
+ if(view===lastView&&!strongman?.root.visible&&!wanderer?.root.visible&&!chef?.root.visible&&!hunter?.root.visible&&!swinging)return;
  if(!survival&&lastView!==view)inspectPC();
  lastView=view;
  if(post&&dt>.04)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);
@@ -2968,10 +2975,10 @@ function enter(explore=false,zombies=false){
  lastView="";setLevel(0);resetLift();clear();x=17.28;z=21.51;yaw=-.135;pitch=-.046;
  exteriorLighting.dim.value=1;night=survival;torch=survival;label();quality=1;resizeGame();combat.reset()
  if(survival){
-  for(const npc of [hunter,chef,wanderer])npc?.reset()
+  for(const npc of [hunter,chef,wanderer,strongman])npc?.reset()
  }else if(exploring){
   if(!post){makePost();resizeGame()}
-  for(const npc of [hunter,chef,wanderer])npc?.reset()
+  for(const npc of [hunter,chef,wanderer,strongman])npc?.reset()
   const saved=survey.fromURL()
   if(saved)flyTo(saved)
  }else spawn()
