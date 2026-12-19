@@ -80,6 +80,8 @@ with sync_playwright() as pw:
         assert sorted(ids) == expected, ids
         page.evaluate("step(15)")
         assert page.evaluate("mode.live.every(e=>e.p.l===0 && e.root.visible)")
+        if enemy == "all":
+            page.evaluate("mixedGapTest()")
         page.evaluate("restart();step(2)")
         assert page.evaluate("mode.enemy") == enemy
         if enemy != "all":

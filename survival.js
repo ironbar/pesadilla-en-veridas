@@ -169,7 +169,7 @@ window.makeSurvival=function({loadCiego,loadChef,T,world,root,eye,floors,rise,fx
   for(let i=0;i<100;i++){
    const a=Math.random()*Math.PI*2,r=6+Math.random()*9
    const x=Math.floor((player.x+r*Math.sin(a))*5),z=Math.floor((player.z+r*Math.cos(a))*5)
-   if(x<2||x>=173||z<2||z>=110||!mode.grid[((player.l+1)*113+z)*175+x])continue
+   if(x<2||x>=173||z<2||z>=110||!e.canSpawn(x,z,player.l))continue
    const p={x:(x+.5)/5,z:(z+.5)/5,l:player.l}
    if(floors.onStairs(p.x,p.z,p.l)||live.some(o=>o.p.l===p.l&&Math.hypot(p.x-o.p.x,p.z-o.p.z)<2))continue
    sphere.center.set(p.x,p.l*rise+.9,p.z)

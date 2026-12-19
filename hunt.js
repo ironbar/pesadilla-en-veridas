@@ -4,7 +4,10 @@
 window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde){
  const strong=actor.strong,blind=actor.blind&&!horde,chef=actor.kitchen&&!horde,inside=p=>p.l===-1&&p.x>14&&p.x<28&&p.z>17&&p.z<22.5
  const W=175,D=113,N=W*D,L=N*3,R=.27
- const grid=horde?.grid||new Uint8Array(L),parents=new Int32Array(L),queue=new Int32Array(L)
+ // The blind variant cannot anticipate gaps, even when chasing in Survival.
+ // Keep its routes separate from the sighted enemies in a mixed horde.
+ const gridKey=actor.blind?'blindGrid':'grid'
+ const grid=horde?.[gridKey]||new Uint8Array(L),parents=new Int32Array(L),queue=new Int32Array(L)
  const pos=i=>({x:(i%W+.5)/5,z:(Math.floor(i/W)%D+.5)/5,l:Math.floor(i/N)-1})
  const id=(x,z,l)=>(l+1)*N+Math.floor(z*5)*W+Math.floor(x*5)
  const stairs=p=>floors.onStairs(p.x,p.z,p.l)
@@ -12,16 +15,16 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
  function open(x,z,l,r){
   if(x<r||x>35-r||z<r||z>22.5-r||x>19.19&&x<22&&z>13.32&&z<15.35)return false
-  return !floors.holeAt(l,x,z,r)&&!floors[l].walls.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r)
+  return (actor.blind||!floors.holeAt(l,x,z,r))&&!floors[l].walls.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r)
  }
  function cell(i){
   const {x,z,l}=pos(i)
   grid[i]=+(open(x,z,l,R)&&(!chef||l===-1&&x>14.35&&x<27.65&&z>17.35&&z<22.15))
   if(stairs({x,z,l})&&(l===1&&x<floors.seam&&z<9.1||l===-1&&x>=floors.seam))grid[i]=0
  }
- if(!horde?.grid){
+ if(!horde?.[gridKey]){
   for(let i=0;i<L;i++)cell(i)
-  if(horde)horde.grid=grid
+  if(horde)horde[gridKey]=grid
   if(!floors.changeLog.length)grid.base=grid.slice()
   grid.epoch=floors.epoch;grid.cursor=floors.changeLog.length
  }
@@ -97,7 +100,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
    if(z>=12&&z<13.34)return false
   }
   const dx=1/(b.x-a.x||1e-9),dz=1/(b.z-a.z||1e-9)
-  if(r>.05&&!above)for(const h of floors.holes){
+  if(!actor.blind&&r>.05&&!above)for(const h of floors.holes){
    if(h.l!==a.l)continue
    const u=(h.x-h.r-r-a.x)*dx,v=(h.x+h.r+r-a.x)*dx,w=(h.z-h.r-r-a.z)*dz,q=(h.z+h.r+r-a.z)*dz
    if(Math.max(0,Math.min(u,v),Math.min(w,q))<=Math.min(1,Math.max(u,v),Math.max(w,q)))return false
@@ -378,6 +381,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   return damage.apply(h,weapon)
  }
  return {tick,reset,sync,p,root,aim,hit,health,path,shadow,body,parts:damage.parts,pick:damage.pick,
+  canSpawn:(x,z,l)=>!!grid[(l+1)*N+z*W+x]&&!floors.holeAt(l,(x+.5)/5,(z+.5)/5,R),
   settled:()=>fall===1&&damage.parts.every(o=>o.settled),
   place(at,player){reset();Object.assign(p,at);activeBody=true;angle=Math.atan2(player.x-p.x,player.z-p.z);phase=Math.random()*6.28}
  }

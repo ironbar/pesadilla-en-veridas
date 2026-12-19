@@ -138,15 +138,14 @@
   check(state32().level===l-1&&state32().grounded,'player fall')
   const h=floors.holes[0]
   const blind=actors()[2]
-  const detour=blind.path({x,z:1,l},{x,z:4,l})
-  check(detour.length&&!detour.some(q=>floors.holeAt(q.l,q.x,q.z,.23)),'blind route over hole')
+  const direct=blind.path({x,z:1,l},{x,z:4,l})
+  check(direct.some(q=>floors.holeAt(l,q.x,q.z,-.19)),'blind anticipates gap')
   if(l===1){
    blind.place({x,z:1,l},player)
-   for(let i=0;i<120;i++){
-    blind.tick(.05,player,true,2)
-    check(blind.p.l===1&&!floors.holeAt(l,blind.p.x,blind.p.z),'blind walked into hole')
-   }
-   check(blind.p.z>h.z+h.r,'blind did not pass the hole')
+   for(let i=0;i<120&&blind.p.l===l;i++)blind.tick(.05,player,true,2)
+   check(blind.p.l===0&&floors.holeAt(l,blind.p.x,blind.p.z),'blind patrol did not fall')
+   for(let i=0;i<15;i++)blind.tick(.05,player,true,2)
+   check(blind.root.position.y===0,'blind landing')
   }
   blind.place({x:h.x,z:h.z,l},player)
   for(let i=0;i<15;i++)blind.tick(.05,player,true,2)
@@ -159,6 +158,20 @@
   check(route.length&&!route.some(q=>floors.holeAt(q.l,q.x,q.z,.23)),'route over hole '+l)
   resetScene()
   check(!floors.holes.length&&lengths()===initial,'floor reset')
+ }
+ window.mixedGapTest=()=>{
+  const start={x:12.5,z:1,l:0},target={...start,z:4,feet:0,grounded:true}
+  const tile={l:0,plane:0,y:0}
+  check(floors.hit({tile,point:new THREE.Vector3(start.x,0,2.4)})==='Boquete','mixed gap')
+  for(const e of mode.live){
+   const route=e.path(start,target)
+   check(route.length&&route.some(q=>floors.holeAt(0,q.x,q.z))===(e.enemy==='blind'),'mixed route '+e.enemy)
+   check(!e.canSpawn(62,12,0),'spawn over hole')
+  }
+  const blind=mode.live.find(e=>e.enemy==='blind')
+  blind.place(start,target)
+  for(let i=0;i<45;i++)blind.tick(.05,target,false,2)
+  check(blind.p.l===-1,'blind pursuit did not fall')
  }
  window.survivalTest=()=>{
   restart()
