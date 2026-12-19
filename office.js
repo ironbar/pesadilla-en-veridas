@@ -75,6 +75,8 @@ function textPanel(text,x,y,z,w,h,angle=0,bg='#20242b',fg='white'){
  mesh.position.set(x,y,z);mesh.rotation.y=angle;mesh.userData.ink=0xffffff;building.add(mesh);
 }
 // Coordinates in metres. Front entrance at z=22.5, looking toward -Z.
+// The finished corridor face and the end of the planted wall share one corner.
+const corridorWall=14.96,mossEdge=corridorWall-.07
 function partition(vertical,fixed,start,end,doors=[],style='wall'){
  function piece(u,l,y,h,t,c,k=0,offset=0){
   box(vertical?fixed+offset:u,y,vertical?u:fixed+offset,vertical?t:l,h,vertical?l:t,c,k);
@@ -114,7 +116,7 @@ function partition(vertical,fixed,start,end,doors=[],style='wall'){
    piece(u,width,h-.03,.06,.183,c)
    if(style!=='glass'&&width<1.6){
     // An open door leaf sits along the jamb, clear of the passage.
-    const dir=vertical?(fixed===14?-1:1):(fixed===16||fixed===17.15?1:-1)
+    const dir=vertical?(fixed===14?-1:1):(fixed===corridorWall||fixed===17.15?1:-1)
     const reach=Math.min(width,.91)
     const px=vertical?fixed+dir*reach/2:lo+.044,pz=vertical?lo+.044:fixed+dir*reach/2
     box(px,1.132,pz,vertical?reach:.046,2.235,vertical?.046:reach,white)
@@ -140,12 +142,12 @@ function architecture(){
  slab(-.06,.12,0xe3dfd7,1);
  slab(H+.075,.15,0xd8d8d3,2);
  function carpet(x,z,r,b,c=0x585960){box((x+r)/2,.002,(z+b)/2,r-x,.004,b-z,c,3)}
- carpet(6,13,14,16,0x76716c);carpet(14,12,22,22.5,0x675f5a);carpet(30.8,0,35,22.5);
+ carpet(6,13,14,corridorWall,0x76716c);carpet(14,12,22,22.5,0x675f5a);carpet(30.8,0,35,22.5);
  X(0,0,35,[],'window');Z(0,0,22.5,[],'window');Z(35,0,22.5,[],'window');
  X(22.5,0,14,[],'window');X(22.5,22,35,[],'window');
  // The street doors stay locked. The inner automatic pair is parked open.
  block(18,22.5,8,.2)
- box(18,2.88,22.5,8,.44,.17,0x373738)
+ box(18,2.875,22.5,8,.45,.17,0x373738)
  for(const [x,w] of [[15.11,2.22],[16.91,1.38],[18.29,1.38],[20.49,3.02]]){
   box(x,1.32,22.5,w,2.64,.041,0x314654,7)
   for(const y of [.084,2.605])box(x,y,22.5,w,.098,.125,black)
@@ -163,17 +165,17 @@ function architecture(){
  box(17.6,2.506,19.851,.194,.053,.138,0x222323)
  textPanel('SALIDA',17.6,2.84,22.399,.68,.21,Math.PI,'#157252');
  X(19.7,14,22,[[17.6,'',2.5]],'glass');Z(22,13.32,15.38);officeGlass();
- Z(14,14.89,18.32,[],'glass');Z(14,18.32,22.5,[[19,'',1.09]]);X(16,8.8,14,[[10.1,'',1.08]]);X(18.32,8.8,14);
- Z(8.8,16,22.5);X(16,0,8.8,[[7.36,'']]);Z(5.95,16,19,[[17.55,'DESPACHO']]);
+ Z(14,corridorWall,18.32,[],'glass');Z(14,18.32,22.5,[[19,'',1.09]]);X(corridorWall,8.8,14.08,[[10.1,'',1.08]]);X(18.32,8.8,14);
+ Z(8.8,corridorWall,22.5);X(16,0,5.95);X(corridorWall,5.95,8.8,[[7.36,'']]);Z(5.95,corridorWall,19,[[17.55,'DESPACHO']]);
  X(19,3,8.8,[[7.4,'DESPACHO']]);Z(3,19,22.5);
- room('Sala 1',8.8,18.32,14,22.5);room('Sala 2',8.8,16,14,18.32);
+ room('Sala 1',8.8,18.32,14,22.5);room('Sala 2',8.8,corridorWall,14,18.32);
  room('Despacho',3,19,8.8,22.5);room('Despacho',0,16,5.95,22.5);
  X(7.5,0,14,[[4.4,'']]);Z(14,0,7.5,[[3.9,'SALA GRANDE',1.6]],'glass');
- Z(6,7.5,16,[[14.45,'',1.94]]);
+ Z(6,7.5,corridorWall,[[13.98,'',1.68]]);
  // Half of the double door at the end of the corridor stays shut.
- solid(6,13.951,.064,.876,2.245,white)
- textPanel('das·nano',6.039,1.67,13.939,.554,.28,Math.PI/2,'transparent')
- box(6.092,1.022,14.245,.068,.032,.137,steel,10)
+ solid(6,13.514,.064,.686,2.245,white)
+ textPanel('das·nano',6.039,1.67,13.51,.49,.28,Math.PI/2,'transparent')
+ box(6.092,1.022,13.76,.068,.032,.137,steel,10)
  textPanel('←  SALIDA',13.18,2.31,13.085,.518,.186,0,'#146347')
  // Shared recessed entrance with opposing WC doors.
  X(13,6,14,[[10, '',2.8]]);
@@ -189,7 +191,7 @@ function architecture(){
  }
  carpet(8.67,11.87,11.33,13,0x76716c)
  room('Aseos',6,7.5,14,13);room('Oficina',0,7.5,6,16);room('Sala multiusos',0,0,14,7.5);
- room('Pasillo',6,13,14,16);room('Vestíbulo',14,19.7,22,22.5);
+ room('Pasillo',6,13,14,corridorWall);room('Vestíbulo',14,19.7,22,22.5);
  room('Recepción',14,13,22,19.7);room('Escalera',14,7.5,22,13);
  const limits=[0,3.5,6.65,10.15,16.55,19.7,22.5];
  const doors=[];
@@ -251,7 +253,7 @@ function basementDoor(){
  box(stairDoorX,2.535,12.67,.14,.33,1.2,charcoal)
  textPanel('SÓTANO  ↓',stairDoorX-.081,2.507,12.67,.94,.205,-Math.PI/2)
  box(20.72,1.33,13.314,2.56,2.66,.045,charcoal);block(20.72,13.314,2.56,.045);
- Z(22,13,13.32,[],'dark');
+ Z(22,13,13.32,[],'taupe');
  leaf=new T.Group();leaf.position.set(stairDoorX-.01,0,13.23);building.add(leaf);
  function panel(x,y,z,w,h,d,color){
   const part=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color}));
@@ -293,8 +295,15 @@ function core(){
   box(18,.002,10.54,3.04,.004,2.92,0x675f5a,3)
   block(16.46,10.45,.08,2.74)
   block(18,9.08,3.04,.08)
-  box(18,.27,9.045,3.04,.54,.07,0x514f4c)
-  box(16.445,.27,9.84,.07,.54,1.52,0x514f4c)
+  // Close the inner edge down to the lobby, leaving the stair above open.
+  // The lower flight runs underneath, so this fascia stays inside the core.
+  const skirt=(a,b,h)=>box((a+b)/2,h/2,9.102,b-a,h,.064,0x514f4c,12)
+  skirt(crossStart,upperStart,.522)
+  for(let i=0;i<7;i++){
+   const a=upperStart+i*upperDepth
+   if(a<19.52)skirt(a,Math.min(19.52,a+upperDepth),stepHeight*(4+i)+.005)
+  }
+  box(16.445,.261,9.84,.07,.522,1.52,0x514f4c,12)
   block(19.513,10.54,.07,2.92)
   box(16.45,.987,9.86,.02,1.12,1.65,0xaabdc2,6)
   box(19.513,1.55,10.54,.05,3.1,2.91,charcoal)
@@ -315,7 +324,7 @@ function core(){
   // Continuous plaster across the storey joint on the inner return.
   box(20.406,.7,10.29,.012,4.8,2.42,0x99938a)
   for(const z of [9.074,11.506])box(19.966,.7,z,.892,4.8,.012,0x99938a)
-  box(20.96,1.2,13.34,2.08,3.8,.08,0x99938a)
+  box(20.6,1.11,13.34,2.8,3.98,.08,0x99938a)
  }
  if(level<0)block(20.74,10.54,2.5,2.92);
  if(level===0)box(20.75,-.08,11.9,2.46,.16,.2,grey);
@@ -1154,6 +1163,7 @@ function showStorey(i){
  if(passenger)return false
  if(i===level)return true
  if(Math.abs(i-level)!==1)return false
+ if(level===0&&i===1&&x>=16.4&&x<=19.6&&z>=9&&z<=12)return true
  if(onStairs()||nearStairDoors()||level===1&&z>=11.5&&x>14&&x<22)return true
  return i>=0&&level>=0&&z>=12&&z<=22.5&&x>13&&x<22
 }
@@ -1489,7 +1499,15 @@ function stairFlights(){
    box(x+dx*w/2,y-.016,z+dz*d/2,dx?.018:w-.025,.031,dz?.018:d-.025,0xe6dccb)
    return
   }
-  box(x,y-.104,z,w,.15,d,stone,14)
+  // Solid plinth under the first four risers. Keep the basement headroom
+  // below the ground floor and the walking surface of the landing intact.
+  if(x<crossStart&&y>stepHeight){
+   const h=y-stepHeight
+   box(x,h/2,z,w-.006,h,d,0x514f4c,12)
+  }
+  // Only the front riser is backlit. The soffit is seen from below.
+  box(x,y-.103,z,w,.151,d,stone,12)
+  box(x+dx*w/2,y-.1,z+dz*d/2,dx?.004:w-.008,.143,dz?.004:d-.008,stone,14)
   box(x+dx*(w*.5-.014),y-.09,z+dz*(d*.5-.014),dx?.024:w-.053,.039,dz?.024:d-.053,0xfffcf4,4)
   box(x,y-.014,z,w,.028,d,stone,14)
   box(x+dx*w/2,y-.045,z+dz*d/2,dx?.014:w-.04,.027,dz?.014:d-.04,0xfff7e4,4)
@@ -1511,8 +1529,11 @@ function stairFlights(){
    box(21.18,1.784,8.29,1.56,.172,1.58,stone,12)
    box(21.18,y-.086,11.975,1.56,.172,2.69,stone,12)
    box(19.96,2.55,10.29,.88,1.7,2.42,0x99938a)
+   // Seal the end of the cross flight where it meets the high return.
+   box(19.96,1.483,9.102,.88,.445,.064,0x514f4c,12)
    continue
   }
+  if(!below)box(x,.26,9.05,2.434,.52,3.1,0x514f4c,12)
   const d=3.1;box(x,y-.086,7.5+d/2,2.44,.172,d,stone,below?1:12)
  }
  // Wall-mounted continuous stainless handrail and return brackets.
@@ -1539,7 +1560,13 @@ function stairFlights(){
  for(const x of below?[14,22]:[22])box(x,3.245,10.25,.138,.29,5.5,below?0xc4b8ac:0x99938a)
  box(below?18:20.6,3.245,7.5,below?8:2.8,.29,.138,below?0xc4b8ac:0x99938a)
  if(below)box(18,3.225,10.505,3.04,.25,2.85,0x99938a)
- else box(19.225,3.245,8.29,.05,.29,1.58,0xb0a899)
+ else{
+  // Return the slab trim all the way around the staggered top landing.
+  box(19.225,3.25,8.29,.05,.31,1.58,0xb0a899)
+  box(19.234,3.25,10.29,.07,.31,2.42,0x99938a)
+  box(22,3.25,13.16,.138,.31,.32,0x99938a)
+  box(20.6,2.604,13.332,2.8,.208,.071,charcoal)
+ }
  if(below)box(18,3.225,11.965,3.04,.25,.07,0x99938a)
 }
 function firePoint(x,z,angle,bottle=true){
@@ -1637,7 +1664,10 @@ function reception(){
  box(19.77,.141,15.729,.041,.276,.337,0xe6d5b6)
  cylinder(21.52,.163,15.76,.151,.325,black)
  // A single stepped sheet, with trim only on the outside contour.
- const start=14.89,corner=15.91,end=18.41,low=2.03
+ const start=mossEdge,corner=15.91,end=18.41,low=2.03
+ // Backing on the meeting room side, below the glazed transom.
+ box(13.948,low/2,16.65,.046,low,end-start,white)
+ box(13.948,(low+H)/2,15.4,.046,H-low,corner-start,white)
  box(14.17,low/2,16.65,.183,low,end-start,0x405616,17)
  box(14.17,(low+H)/2,15.4,.183,H-low,corner-start,0x405616,17)
  block(14.22,16.65,.30,end-start)
@@ -1655,7 +1685,7 @@ function reception(){
   const shade=Math.floor(2.2+Math.sin(z*7+y*4)*.68+1.9*(mossRand()-.5))
   box(14.26,y,z,size*.91,size*.93,size,[0x293d0c,0x3a510f,0x50661a,0x647923,0x849629][shade],0,'leaf',mossRand()*3)
  }
- firePoint(13.34,15.77,Math.PI)
+ firePoint(13.34,corridorWall-.22,Math.PI)
  firePoint(21.91,18.927,-Math.PI/2)
  for(const z of [13.52,14.95,16.41]){
   cylinder(14.55,3.06,z,.063,.026,0xffefd7,4)
@@ -1668,7 +1698,7 @@ function reception(){
   box(x,.349,15.69,.176,.09,.028,black,0,'pad')
  }
  firePoint(13.36,13.17,0,false)
- for(const x of [6.62,9.56,12.77])box(x,1.15,15.909,.182,.089,.034,white)
+ for(const x of [6.48,9.28,12.77])box(x,1.15,corridorWall-.091,.182,.089,.034,white)
 
 }
 function chair(x,z,dir,c=charcoal){
@@ -1946,7 +1976,7 @@ function plant(x,z){
  for(let i=0;i<28;i++)ball(x+rnd()*.43-.2,.74+rnd()*.49,z+rnd()*.43-.2,.13,.84,.085,i%2?0x44752d:0x264928,rnd()*1.6-.8);
 }
 function furnish(){
- meeting(11.34,20.56,2.55,3);meeting(11.77,16.99,2.18,2,true);
+ meeting(11.34,20.56,2.55,3);meeting(11.77,16.67,2.18,2,true);
  desk(5.05,20.96,1);meeting(3.21,17.31,3.1,3,true);
  quarterTurn=true
  desk(-20.85,1.76,-1)
@@ -2744,7 +2774,11 @@ function makeOutside(){
   put('trunk',x,h*.29,z,.32,h*.63,.32,0x4c4237);
   for(let k=0;k<25;k++){
    const a=rnd()*6.28,r=rnd()*h*.29,size=h*(.24+rnd()*.24);
-   put('foliage',x+Math.cos(a)*r,h*(.664+rnd()*.23),z+Math.sin(a)*r,size,size*.93,size,
+   // Each cluster is a sphere of diameter size, rotated around Y.
+   // Keep its entire crown outside the facade, including the window sill.
+   const cx=x+Math.cos(a)*r,cz=z+Math.sin(a)*r,margin=size*.5+.42
+   const east=x>35&&z<25
+   put('foliage',east?Math.max(cx,35+margin):cx,h*(.664+rnd()*.23),!east&&z>22.5?Math.max(cz,22.5+margin):cz,size,size*.93,size,
     [0x364d25,0x4e612d,0x5b7037,0x627647,0x304725][k%5],a);
   }
  }
