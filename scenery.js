@@ -1,7 +1,7 @@
 'use strict'
 // Instance ownership stays separate from the render batches. Only touched
 // instances need an undo matrix, including the floor strips cut out at runtime.
-window.makeScenery=function(T,floors,rise){
+window.makeScenery=function(T,floors,rise,lightActor){
  const types={Sofá:2,Estantería:2,Ordenador:1,Silla:1,Mesa:2,Estor:1,Cristal:1,Tabique:3}
  let current=null
  function part(kind,build){
@@ -10,7 +10,7 @@ window.makeScenery=function(T,floors,rise){
   try{build(obj)}finally{current=parent}
   return obj
  }
- const changed=new Set(),holes=[],cuts=[],undo=[],debris=[],bounds=new WeakMap()
+ const changed=new Set(),holes=[],cuts=[],undo=[],bounds=new WeakMap()
  const hidden=new T.Matrix4().makeTranslation(0,-500,0)
  const changeLog=[]
  function invalidate(l,rect){changeLog.push({l,rect})}
@@ -33,13 +33,14 @@ window.makeScenery=function(T,floors,rise){
   mesh.setMatrixAt(i,hidden);mesh.instanceMatrix.needsUpdate=true
   ;(mesh.removed??=new Set()).add(i)
  }
- function remove(obj,l){
+ function remove(obj,l,point){
   if(obj.broken)return
   obj.broken=true;changed.add(obj)
+  fracture(obj,l,point)
   for(const [mesh,i] of obj.pieces)hide(mesh,i)
   for(const mesh of obj.extras)mesh.visible=false
   if(obj.pc?.mesh)obj.pc.mesh.visible=false
-  for(const child of obj.children)remove(child,l)
+  for(const child of obj.children)remove(child,l,point)
   const f=floors[l]
   for(const w of obj.colliders){
    for(const list of [f.walls,f.supports,f.opaque]){
@@ -48,6 +49,7 @@ window.makeScenery=function(T,floors,rise){
    }
    if(Array.isArray(w))invalidate(l,w)
   }
+  wake(l)
  }
  function holeAt(l,x,z,r=0){
   return holes.some(h=>h.l===l&&Math.abs(h.x-x)<h.r+r&&Math.abs(h.z-z)<h.r+r)
@@ -79,24 +81,167 @@ window.makeScenery=function(T,floors,rise){
   })
   if(out.length)floors[l].building.add(patch)
  }
- const rubbleGeometry=new T.BoxGeometry(),rubbleMaterial=new T.MeshStandardMaterial({roughness:.82})
- function scatter(l,point,kind){
-  const mesh=new T.InstancedMesh(rubbleGeometry,rubbleMaterial,12),o=new T.Object3D()
-  const color=new T.Color(({Cristal:0x9fcddd,Tabique:0xbdb7a9,Mesa:0x987650,Suelo:0x847b71})[kind]||0x303844)
-  const rand=()=>Math.random()-.5
-  for(let j=0;j<12;j++){
-   o.position.set(point.x+rand()*.8,.023,point.z+rand()*.8)
-   o.scale.set(.04+Math.random()*.12,.02,.025+Math.random()*.05)
-   if(kind==='Suelo'){
-    if(j%2)o.position.x=point.x+(j%4===1?1:-1)*(.73+.14*Math.random())
-    else o.position.z=point.z+(j%4===0?1:-1)*(.73+.14*Math.random())
+ // The original geometry, proportions and colors survive the destruction.
+ // Instance batches grow only as required; settled fragments never need another update.
+ const rubbleGeometry=new T.BoxGeometry(),chipGeometry=new T.IcosahedronGeometry(.5,0)
+ const rubbleMaterial=new T.MeshStandardMaterial({roughness:.82})
+ const glassMaterial=new T.MeshStandardMaterial({roughness:.24,metalness:.22,transparent:true,opacity:.76,depthWrite:false})
+ const dustMaterial=new T.MeshBasicMaterial({color:0x9b9587})
+ const sparkMaterial=new T.MeshBasicMaterial({color:0xffe6a1})
+ const batches=new Map(),moving=new Set(),resting=new Set(),solids=[],effects=[]
+ const transform=new T.Object3D(),color=new T.Color(),local=new T.Vector3(),scale=new T.Vector3(),rotation=new T.Quaternion()
+ const axes=[new T.Vector3(1,0,0),new T.Vector3(0,1,0),new T.Vector3(0,0,1)]
+ const rand=()=>Math.random()-.5
+ let revision=0,total=0
+ function allocate(l,geometry,mat){
+  const key=l+':'+geometry.type+':'+JSON.stringify(geometry.parameters)+':'+mat.uuid
+  let batch=batches.get(key)
+  if(!batch){batch={l,geometry,mat,mesh:null,count:0,capacity:0};batches.set(key,batch)}
+  if(batch.count===batch.capacity){
+   const capacity=Math.max(64,batch.capacity*2),m=new T.InstancedMesh(geometry,mat,capacity)
+   if(batch.mesh){
+    m.instanceMatrix.array.set(batch.mesh.instanceMatrix.array)
+    if(batch.mesh.instanceColor)m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(capacity*3),3),m.instanceColor.array.set(batch.mesh.instanceColor.array)
+    batch.mesh.removeFromParent();batch.mesh.dispose()
    }
-   if(holeAt(l,o.position.x,o.position.z))o.position.y=-rise+.023
-   o.rotation.set(rand()*.18,rand()*6,rand()*.2);o.updateMatrix()
-   mesh.setMatrixAt(j,o.matrix);mesh.setColorAt(j,color)
+   m.count=batch.count;m.rubble=true;m.frustumCulled=false
+   m.instanceMatrix.setUsage(T.DynamicDrawUsage);lightActor(m)
+   floors[l].building.add(m);batch.mesh=m;batch.capacity=capacity
   }
-  mesh.rubble=true;floors[l].building.add(mesh);debris.push(mesh)
-  if(debris.length>32){const old=debris.shift();old.removeFromParent();old.dispose()}
+  const i=batch.count++;batch.mesh.count=batch.count
+  return {batch,i}
+ }
+ function write(f){
+  transform.position.copy(f.pos);transform.position.y+=(f.l-f.batch.l)*rise
+  transform.quaternion.copy(f.q);transform.scale.copy(f.size);transform.updateMatrix()
+  f.batch.mesh.setMatrixAt(f.i,transform.matrix);f.batch.mesh.instanceMatrix.needsUpdate=true
+ }
+ function fragment(l,geometry,mat,pos,q,size,tint,origin,kind){
+  const f={...allocate(l,geometry,mat),l,pos:pos.clone(),q:q.clone(),size:size.clone(),kind,tint:tint.clone(),
+   vel:new T.Vector3(),spin:new T.Vector3(rand()*9,rand()*8,rand()*9),age:0}
+  const dx=pos.x-origin.x,dz=pos.z-origin.z
+  f.vel.set(dx*.85+rand()*1.7,.45+Math.random()*1.7,dz*.85+rand()*1.7)
+  const min=[size.x,size.y,size.z].indexOf(Math.min(size.x,size.y,size.z))
+  f.rest=new T.Quaternion().setFromUnitVectors(axes[min],axes[1])
+  f.rest.premultiply(new T.Quaternion().setFromAxisAngle(axes[1],rand()*Math.PI*2))
+  f.radius=Math.max(.018,Math.min(.27,Math.min(size.x,size.z)*.35))
+  f.batch.mesh.setColorAt(f.i,tint);f.batch.mesh.instanceColor.needsUpdate=true
+  moving.add(f);total++;write(f)
+ }
+ function burst(l,point,kind){
+  const count=kind==='Ordenador'?15:kind==='Cristal'?8:10
+  // Brief chips and sparks have a short independent lifetime.
+  for(let i=0;i<count&&effects.length<100;i++){
+   const m=new T.Mesh(chipGeometry,kind==='Ordenador'&&i<9?sparkMaterial:dustMaterial)
+   m.position.set(point.x+rand()*.12,point.y-l*rise+rand()*.12,point.z+rand()*.12)
+   m.scale.setScalar(kind==='Ordenador'?.032:.055+Math.random()*.045)
+   m.rubble=true;floors[l].building.add(m)
+   effects.push({m,l,v:new T.Vector3(rand()*3,1+Math.random()*2,rand()*3),life:.25+Math.random()*.4})
+  }
+ }
+ function fracture(obj,l,point){
+  const origin=new T.Vector3(point.x,point.y-l*rise,point.z)
+  const pieces=obj.pieces.map(([mesh,i])=>{
+   const matrix=new T.Matrix4();mesh.getMatrixAt(i,matrix)
+   const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3()
+   matrix.decompose(p,q,s)
+   const c=new T.Color();mesh.getColorAt(i,c);c.convertSRGBToLinear()
+   return {mesh,p,q,s,c,volume:s.x*s.y*s.z}
+  }).sort((a,b)=>b.volume-a.volume)
+  // Large coherent parts are recognizable, tiny screws and cables become chips.
+  for(const {mesh,p,q,s,c,volume} of pieces.slice(0,28)){
+   if(volume<.000008)continue
+   const dims=[s.x,s.y,s.z],axis=dims.indexOf(Math.max(...dims))
+   const panel=mesh.geometry.type==='BoxGeometry'&&(obj.kind==='Cristal'||obj.kind==='Tabique'||obj.kind==='Estor'||(obj.kind==='Mesa'&&s.y<.13&&dims[axis]>.65)||(obj.kind==='Ordenador'&&s.x>.48&&s.y>.2))
+   const n=panel?Math.min(6,Math.max(2,Math.ceil(dims[axis]/.44))):1
+   for(let j=0;j<n;j++){
+    const size=s.clone(),at=p.clone()
+    size.setComponent(axis,dims[axis]/n*(n>1?.94:1))
+    at.add(axes[axis].clone().multiplyScalar(dims[axis]*((j+.5)/n-.5)).applyQuaternion(q))
+    // Glass panels become irregular shards smaller than the original pane.
+    const glass=obj.kind==='Cristal'
+    if(glass){size.multiplyScalar(.72);size.y*=.63}
+    fragment(l,glass?chipGeometry:mesh.geometry,glass?glassMaterial:rubbleMaterial,at,q,size,c,origin,obj.kind)
+   }
+  }
+  burst(l,point,obj.kind)
+ }
+ function scatter(l,point,kind){
+  const origin=new T.Vector3(point.x,point.y-l*rise,point.z)
+  for(let i=0;i<16;i++){
+   const at=origin.clone().add(new T.Vector3(rand()*.92,.06+Math.random()*.15,rand()*.92))
+   fragment(l,chipGeometry,rubbleMaterial,at,new T.Quaternion(),new T.Vector3(.13+Math.random()*.27,.06+Math.random()*.12,.13+Math.random()*.23),new T.Color(0x9b9587),origin,kind)
+  }
+  burst(l,point,kind)
+ }
+ function extent(f,axis){
+  let r=0
+  for(let k=0;k<3;k++)r+=Math.abs(local.copy(axes[k]).applyQuaternion(f.q).getComponent(axis))*f.size.getComponent(k)/2
+  return r
+ }
+ function detachSolid(f){
+  if(!f.solid)return
+  const w=f.solid
+  for(const list of [floors[f.l].walls,floors[f.l].supports]){const i=list.indexOf(w);if(i>=0)list.splice(i,1)}
+  const i=solids.findIndex(s=>s.w===w);if(i>=0)solids.splice(i,1)
+  invalidate(f.l,w);f.solid=null
+ }
+ function wake(l){
+  for(const f of resting)if(f.l===l&&(f.support&&!floors[l].supports.includes(f.support)||holeAt(l,f.pos.x,f.pos.z,-f.radius))){
+   detachSolid(f);resting.delete(f);f.support=null;f.age=0;f.vel.set(0,0,0);moving.add(f)
+  }
+ }
+ function settle(f,floor=0,support=null){
+  f.q.copy(f.rest)
+  f.pos.y=floor+extent(f,1)+.012
+  moving.delete(f);f.support=support;resting.add(f);write(f)
+  // Only hefty raised fragments obstruct navigation; the flat shards are walkable.
+  const h=extent(f,1)*2,rx=extent(f,0),rz=extent(f,2)
+  if(support||h<.24||rx<.13||rz<.13||floors.onStairs(f.pos.x,f.pos.z,f.l))return
+  const w=[f.pos.x-rx,f.pos.x+rx,f.pos.z-rz,f.pos.z+rz]
+  if(floors[f.l].walls.some(b=>w[0]<b[1]&&w[1]>b[0]&&w[2]<b[3]&&w[3]>b[2]))return
+  const occupied=floors.occupants?.()||[]
+  if(occupied.some(p=>p.l===f.l&&p.x>w[0]-.45&&p.x<w[1]+.45&&p.z>w[2]-.45&&p.z<w[3]+.45))return
+  w.top=f.pos.y+h/2;floors[f.l].walls.push(w);floors[f.l].supports.push(w)
+  f.solid=w;solids.push({l:f.l,w});invalidate(f.l,w)
+ }
+ function tick(dt){
+  if(!moving.size&&!effects.length)return
+  revision++
+  const n=Math.max(1,Math.ceil(dt*60)),h=dt/n
+  for(const f of moving){
+   f.age+=dt
+   for(let j=0;j<n;j++){
+    const old=f.pos.clone(),y=extent(f,1)
+    f.vel.y-=9.81*h;f.pos.addScaledVector(f.vel,h)
+    f.q.multiply(rotation.setFromAxisAngle(local.copy(f.spin).normalize(),f.spin.length()*h))
+    if(f.pos.x<f.radius||f.pos.x>35-f.radius){f.pos.x=old.x;f.vel.x*=-.35}
+    if(f.pos.z<f.radius||f.pos.z>22.5-f.radius){f.pos.z=old.z;f.vel.z*=-.35}
+    if(floors[f.l].walls.some(w=>w.top>f.pos.y-y&&f.pos.x>w[0]-f.radius&&f.pos.x<w[1]+f.radius&&f.pos.z>w[2]-f.radius&&f.pos.z<w[3]+f.radius)){
+     f.pos.x=old.x;f.pos.z=old.z;f.vel.x*=-.32;f.vel.z*=-.32
+    }
+    const hole=holeAt(f.l,f.pos.x,f.pos.z,-f.radius)
+    if(hole&&f.pos.y<-.3&&f.l>-1){
+     f.batch.mesh.setMatrixAt(f.i,hidden);f.batch.mesh.instanceMatrix.needsUpdate=true
+     const {geometry,mat}=f.batch
+     f.l--;f.pos.y+=rise;Object.assign(f,allocate(f.l,geometry,mat))
+     f.batch.mesh.setColorAt(f.i,f.tint);f.batch.mesh.instanceColor.needsUpdate=true
+    }
+    let floor=floors.onStairs(f.pos.x,f.pos.z,f.l)?floors.stairHeight(f.pos.x,f.pos.z,f.l)-f.l*rise:0,under=null
+    for(const w of floors[f.l].supports)if(w.top>floor&&old.y-y>=w.top-.04&&f.pos.y-y<=w.top+.04&&
+      f.pos.x>w[0]&&f.pos.x<w[1]&&f.pos.z>w[2]&&f.pos.z<w[3]){floor=w.top;under=w}
+    if((!hole||under)&&f.pos.y<floor+y){
+     f.pos.y=floor+y
+     f.vel.y=Math.abs(f.vel.y)*.23;f.vel.x*=.63;f.vel.z*=.63;f.spin.multiplyScalar(.62)
+     if(f.vel.length()<.4||f.age>2.4){settle(f,floor,under);break}
+    }
+   }
+   if(moving.has(f))write(f)
+  }
+  for(let i=effects.length-1;i>=0;i--){
+   const e=effects[i];e.life-=dt;e.v.y-=8*dt;e.m.position.addScaledVector(e.v,dt)
+   if(e.life<=0){e.m.removeFromParent();effects.splice(i,1)}
+  }
  }
  function breach(l,point){
   const {x,z}=point,r=.67
@@ -106,7 +251,7 @@ window.makeScenery=function(T,floors,rise){
   for(const k of [l,l-1])if(floors[k].walls.some(([a,b,c,d])=>
     x>a-r&&x<b+r&&z>c-r&&z<d+r))return false
   const hole={x,z,l,r}
-  holes.push(hole)
+  holes.push(hole);wake(l)
   for(const tile of cuts)slice(tile,hole)
   invalidate(l,[x-r,x+r,z-r,z+r])
   return true
@@ -163,8 +308,8 @@ window.makeScenery=function(T,floors,rise){
   if(owner){
    if(owner.broken)return
    changed.add(owner);owner.hp-=power
-   if(owner.hp>0)return owner.kind+' · '+owner.hp
-   remove(owner,owner.l);scatter(owner.l,point,owner.kind)
+   if(owner.hp>0){burst(owner.l,point,owner.kind);return owner.kind+' · '+owner.hp}
+   remove(owner,owner.l,point)
    return owner.kind+' ×'
   }
   if(tile&&tile.l===tile.plane&&tile.y<.1){
@@ -187,8 +332,13 @@ window.makeScenery=function(T,floors,rise){
    }
   }
   for(const t of cuts)if(t.patch){t.patch.removeFromParent();t.patch.dispose();t.patch=t.strips=null}
-  for(const m of debris){m.removeFromParent();m.dispose()}
-  changed.clear();holes.length=undo.length=debris.length=changeLog.length=0
+  for(const {l,w} of solids)for(const list of [floors[l].walls,floors[l].supports]){const i=list.indexOf(w);if(i>=0)list.splice(i,1)}
+  solids.length=0
+  for(const e of effects)e.m.removeFromParent()
+  effects.length=0
+  for(const b of batches.values()){b.mesh.removeFromParent();b.mesh.dispose()}
+  batches.clear();moving.clear();resting.clear();total=0;revision++
+  changed.clear();holes.length=undo.length=changeLog.length=0
   floors.epoch++
  }
  // A missed swing can hit the scenery with a cane, cleaver, cue or jug.
@@ -201,5 +351,5 @@ window.makeScenery=function(T,floors,rise){
   if(contact?.owner)hit(contact,power)
  }
  Object.assign(floors,{holeAt,holes,changeLog,epoch:0,cast,hit,miss})
- return {part,bind,reset,get owner(){return current}}
+ return {part,bind,reset,tick,get revision(){return revision},get count(){return total},get active(){return moving.size+effects.length},get owner(){return current}}
 }

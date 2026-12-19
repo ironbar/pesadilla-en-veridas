@@ -62,12 +62,15 @@ Las alturas, distancias y caras ocultas siguen siendo estimaciones. Si una vista
 - [ ] Separar identidad, estado, material y resistencia de los objetos de su posición. Añadir interruptores, puertas, cajones y armarios.
 - [ ] Agacharse, esconderse, recoger, soltar, lanzar y mover muebles.
 - [ ] Prototipo en una sala de reuniones. Romper la mampara, huir por el hueco, atraer por ruido y permitir que los enemigos crucen.
+- [x] v32: destrucción de mobiliario, ordenadores, estores, cristal, tabiques y boquetes limitados en suelo; actualización de colisiones, caídas y rutas.
+- [x] v33: fragmentos 3D del objeto, animación física de rotura, restos persistentes y reinicio; algunos restos voluminosos obstaculizan el paso.
 - [ ] Daños por componentes en ordenadores, lámparas, puertas, sillas, mesas y decoración.
 - [ ] Tabiques perforables, tuberías, barricadas, escombros persistentes y rutas dinámicas. Verificar rendimiento antes de generalizar.
 
 ### 4. Sonido e inteligencia artificial
 
 - [x] Gonzalo patrulla y persigue. El Cocinero permanece en la cocina. El Ciego deambula y golpea al azar cerca del jugador.
+- [x] v32–33: saltos de villanos para alcanzar al jugador elevado, descenso al suelo y separación entre personajes con reserva de aterrizaje.
 - [ ] Audio espacial, pasos según superficie, reverberación y atenuación por paredes y puertas.
 - [ ] Distinguir caminar agachado, andar, abrir puertas, correr, lanzar muebles, golpear, romper cristales y activar alarmas. El Ciego investiga la fuente.
 - [ ] Última posición conocida, búsquedas, distracciones, puertas y obstáculos.

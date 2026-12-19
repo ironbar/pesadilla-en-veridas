@@ -20,7 +20,7 @@ const [mode,lamp,exit]=root.querySelectorAll('button'),hint=root.querySelector('
 let renderer,world,eye,screen,lastTime,night=false,torch=false,seed=78,tip;
 const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
 const H=3.1, rise=3.4, floors=[];
-const scenery=makeScenery(T,floors,rise)
+const scenery=makeScenery(T,floors,rise,lightActor)
 function part(kind,build){return scenery.part(kind,obj=>{obj.l=level;build(obj)})}
 let walls,batches,rooms,level=0,atlas,a,building;
 function beginFloor(index){
@@ -2545,6 +2545,8 @@ mode.onclick=()=>{if(survival)return;night=!night;storm=performance.now()+3100;l
 lamp.onclick=()=>{torch=!torch;label()};
 let survival=false,horde,axe
 let strongman,strongmanLoad,wanderer, wandererLoad, chef, chefLoad, hunter, loading, combat
+floors.actors=()=>survival?(horde?.live||[]):[hunter,strongman,wanderer,chef].filter(Boolean)
+floors.occupants=()=>[...floors.actors().filter(e=>e.body().active).map(e=>e.p),{x,z,l:level}]
 const bruise=document.createElement('div')
 bruise.style.cssText='position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse,transparent 23%,#9c0c06b8 100%)'
 root.append(bruise)
@@ -2666,7 +2668,8 @@ function tick(t){
  if(passenger&&hunter)hunter.root.visible=false;
  }
  // A still viewpoint doesn't need to redraw the full scene between lightning strikes.
- const view=[floors.changeLog.length,feet,flyY,strongman?.root.visible,wanderer?.root.visible,chef?.root.visible,hunter?.root.visible,state,destination,carY,doorGap,openAngle,serverGap,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
+ scenery.tick(dt);
+ const view=[scenery.revision,floors.changeLog.length,feet,flyY,strongman?.root.visible,wanderer?.root.visible,chef?.root.visible,hunter?.root.visible,state,destination,carY,doorGap,openAngle,serverGap,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
  const swinging=!exploring&&combat.tick(dt,eye,[hunter,chef,wanderer,strongman].filter(Boolean),{x,z,l:level,feet,grounded},openAngle,passenger||inCar()||inThreshold(),night,torch,moving)
  if(view===lastView&&!strongman?.root.visible&&!wanderer?.root.visible&&!chef?.root.visible&&!hunter?.root.visible&&!swinging)return;
  if(!survival&&lastView!==view)inspectPC();

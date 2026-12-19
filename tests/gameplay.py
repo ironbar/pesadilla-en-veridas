@@ -16,6 +16,7 @@ Object.assign(window, {
   stand:(u,v,l=0,h=0,a=0,b=0)=>{
     setLevel(l);x=u;z=v;feet=h;vy=0;grounded=true;yaw=a;pitch=b
   },
+  debris33:()=>({count:scenery.count,active:scenery.active}),
   state32:()=>({x,z,level,feet,grounded}),
   swing32:()=>combat.strike(),
   step:(n=1)=>{while(n-->0)tick(lastTime+50)},
@@ -63,5 +64,5 @@ with sync_playwright() as pw:
     page.wait_for_function("!mode.intro||(step(2),false)", timeout=60000)
     page.evaluate("survivalTest()")
     assert not errors, errors
-    print("OK - pursuit, destruction, navigation, falls, survival and restart")
+    print("OK - pursuit, body separation, persistent debris, destruction, navigation, falls, survival and restart")
     browser.close()

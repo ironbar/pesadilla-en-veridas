@@ -168,7 +168,23 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
  const p={x:0,z:0,l:0}
  let swingTurn=0,originAngle=0
  let time,phase,angle,goal,route,index,seen,refresh,attack,cool,speed,run
- let lift=0,flight=null,returnTo=null,ready=0,velocity=0
+ let lift=0,flight=null,returnTo=null,ready=0,velocity=0,activeBody=false
+ const radius=chef?.39:strong?.34:.29
+ const body=()=>({x:p.x,z:p.z,y:height(p)+lift,r:radius,active:activeBody&&!health.dead,
+  landing:flight&&{...flight.to,y:height(flight.to)+flight.y}})
+ function blockedBody(q,y,reserve=false,escape=false){
+  for(const other of horde?.live||floors.actors?.()||[]){
+   if(other.p===p||!other.body)continue
+   const b=other.body()
+   if(!b.active)continue
+   for(const at of reserve&&b.landing?[b,b.landing]:[b]){
+    if(Math.abs(y-at.y)>1.35)continue
+    const distance=dist(q,at),limit=radius+b.r
+    if(distance<limit&&!(escape&&distance>dist(p,at)+.0001))return true
+   }
+  }
+  return false
+ }
  function support(q){
   let top=0
   for(const w of floors[q.l].supports)
@@ -194,8 +210,12 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   }
   if(!flight&&lift>0){
    if(!high||range>(horde&&health.disarmed ? .86 : 1.25)||!line(p,player,.025,door<1.28,true)){
-    const home=returnTo&&open(returnTo.x,returnTo.z,p.l,.19)?returnTo:pos(nearest(p))
-    if(home.l===p.l&&dist(home,p)<2.5&&line(p,home,.14,door<1.28,true)){
+    const candidates=[returnTo,pos(nearest(p))]
+    for(let i=0;i<12;i++)for(const r of [.9,1.4,1.9]){
+     const a=i*Math.PI/6;candidates.push({x:p.x+Math.cos(a)*r,z:p.z+Math.sin(a)*r,l:p.l})
+    }
+    const home=candidates.find(q=>q&&q.l===p.l&&dist(q,p)<2.5&&open(q.x,q.z,q.l,.19)&&(!chef||inside(q))&&!blockedBody(q,height(q),true)&&line(p,q,.14,door<1.28,true))
+    if(home){
      launch(home,0,.4);ready=time+1.6;returnTo=null
     }
    }
@@ -210,7 +230,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
      const y=support(q)
      if(!y||Math.abs(y-player.feet)>.08||dist(p,q)>2.24||!line(p,q,.14,door<1.28,true))continue
      if(floors[p.l].lamps.some(([x,z,r,h])=>h<y&&(q.x-x)**2+(q.z-z)**2<r))continue
-     if(horde?.live.some(e=>e.p!==p&&!e.health.dead&&e.p.l===q.l&&dist(q,e.p)<.45))continue
+     if(blockedBody(q,height(q)+y,true))continue
      returnTo={...p};launch(q,y,.55);ready=time+1.8
      break
     }
@@ -219,13 +239,20 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   }
   if(!flight)return false
   const f=flight,t=Math.min(1,(f.t+=dt)/f.duration)
-  p.x=f.from.x+(f.to.x-f.from.x)*t;p.z=f.from.z+(f.to.z-f.from.z)*t
-  lift=f.start+(f.y-f.start)*t+(f.y?2.45:.86)*t*(1-t)
+  const q={x:f.from.x+(f.to.x-f.from.x)*t,z:f.from.z+(f.to.z-f.from.z)*t,l:p.l}
+  const up=f.start+(f.y-f.start)*t+(f.y?2.45:.86)*t*(1-t)
+  if(blockedBody(q,height(q)+up,false,true)){
+   f.t-=dt
+   f.wait=(f.wait||0)+dt
+   if(f.wait>.35){flight=null;ready=time+1.1;velocity=0;goal=null}
+   return true
+  }
+  p.x=q.x;p.z=q.z;lift=up
   if(t===1){flight=null;goal=null;lift=f.y;velocity=0}
   return true
  }
  function reset(){
-  lift=ready=velocity=0;flight=returnTo=null
+  lift=ready=velocity=0;flight=returnTo=null;activeBody=false
   damage.reset();fall=0;root.rotation.set(0,0,0,'YXZ')
   shadow.scale.setScalar(1);shadow.rotation.y=0
   for(const s of spread)s.pivot.rotation.z=0
@@ -237,7 +264,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
  reset()
  const angleDiff=a=>Math.atan2(Math.sin(a),Math.cos(a))
  function tick(dt,player,safe,door){
-  time+=dt;refresh-=dt;cool-=dt
+  activeBody=true;time+=dt;refresh-=dt;cool-=dt
   damage.tick(dt)
   if(health.dead){
    root.visible=true
@@ -306,9 +333,20 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   if(step){
    const k=step/dist(p,next),old=p.x
    const nx=p.x+(next.x-p.x)*k,nz=p.z+(next.z-p.z)*k
-   const blocked=horde&&horde.live.some(e=>e.p!==p&&!e.health.dead&&e.p.l===p.l&&
-    Math.hypot(e.p.x-nx,e.p.z-nz)<.56&&dist(e.p,p)>Math.hypot(e.p.x-nx,e.p.z-nz)&&dist(e.p,player)<=range)
-   if(!blocked){p.x=nx;p.z=nz}
+   const q={x:nx,z:nz,l:p.l}
+   if(!blockedBody(q,height(q)+lift,true,true)){p.x=nx;p.z=nz}
+   else{
+    const bearing=Math.atan2(nz-p.z,nx-p.x)
+    const side=strong||blind?-1:1
+    let moved=false
+    for(const a of [side*.65,-side*.65,side*1.12,-side*1.12,side*1.57,-side*1.57]){
+     const q={x:p.x+Math.cos(bearing+a)*step,z:p.z+Math.sin(bearing+a)*step,l:p.l}
+     if((!chef||inside(q))&&open(q.x,q.z,q.l,R)&&line(p,q,R,door<1.28)&&!blockedBody(q,height(q),true,true)){
+      p.x=q.x;p.z=q.z;moved=true;break
+     }
+    }
+    if(!moved){step=0;speed=0}
+   }
    if(chef){p.x=Math.max(14.35,Math.min(27.65,p.x));p.z=Math.max(17.35,Math.min(22.15,p.z))}
    if(stairs(p)&&p.z<9.1&&(old<floors.seam)!==(p.x<floors.seam))p.l+=p.x>old?1:-1
   }
@@ -338,8 +376,8 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   attack=0;cool=1.2;if(!blind)seen={...player,until:time+6}
   return damage.apply(h,weapon)
  }
- return {tick,reset,sync,p,root,aim,hit,health,path,shadow,parts:damage.parts,pick:damage.pick,
+ return {tick,reset,sync,p,root,aim,hit,health,path,shadow,body,parts:damage.parts,pick:damage.pick,
   settled:()=>fall===1&&damage.parts.every(o=>o.settled),
-  place(at,player){reset();Object.assign(p,at);angle=Math.atan2(player.x-p.x,player.z-p.z);phase=Math.random()*6.28}
+  place(at,player){reset();Object.assign(p,at);activeBody=true;angle=Math.atan2(player.x-p.x,player.z-p.z);phase=Math.random()*6.28}
  }
 }
