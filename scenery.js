@@ -153,7 +153,7 @@ window.makeScenery=function(T,floors,rise,lightActor){
   for(const {mesh,p,q,s,c,volume} of pieces.slice(0,28)){
    if(volume<.000008)continue
    const dims=[s.x,s.y,s.z],axis=dims.indexOf(Math.max(...dims))
-   const panel=mesh.geometry.type==='BoxGeometry'&&(obj.kind==='Cristal'||obj.kind==='Tabique'||obj.kind==='Estor'||obj.kind==='Mostrador'||obj.kind==='Pizarra'||obj.kind==='Revestimiento'||(obj.kind==='Mesa'&&s.y<.13&&dims[axis]>.65)||(obj.kind==='Ordenador'&&s.x>.48&&s.y>.2))
+   const panel=mesh.geometry.type==='BoxGeometry'&&(obj.kind==='Cristal'||obj.kind==='Tabique'||obj.kind==='Estor'||obj.kind==='Mostrador'||obj.kind==='Pizarra'||obj.kind==='Revestimiento'||(obj.kind==='Mesa'&&s.y<.13&&dims[axis]>.65)||((obj.kind==='Ordenador'||obj.kind==='Televisor')&&s.x>.48&&s.y>.2))
    const n=panel?Math.min(6,Math.max(2,Math.ceil(dims[axis]/.44))):1
    for(let j=0;j<n;j++){
     const size=s.clone(),at=p.clone()
@@ -246,11 +246,20 @@ window.makeScenery=function(T,floors,rise,lightActor){
  }
  function breach(l,point){
   const {x,z}=point,r=.67
-  if(l<=-1||x<1||x>34||z<1||z>21.5||x>13&&x<23&&z>6.5&&z<16.35||
-     holeAt(l,x,z,r)||holes.length>=48)return false
-  // Leave clearance for the entire landing footprint, including the player's radius.
-  for(const k of [l,l-1])if(floors[k].walls.some(w=>
-    w.top===Infinity&&(!w.owner||w.owner.kind==='Tabique'||w.owner.kind==='Puerta')&&x>w[0]-r&&x<w[1]+r&&z>w[2]-r&&z<w[3]+r))return false
+  if(l<=-1)return 'Cimientos del sótano'
+  if(x<1||x>34||z<1||z>21.5)return 'Borde del edificio'
+  if(x>13&&x<23&&z>6.5&&z<16.35)return 'Zona de escalera y ascensor'
+  if(holeAt(l,x,z,r))return 'Demasiado cerca de otro boquete'
+  if(holes.length>=48)return 'Límite de 48 boquetes'
+  for(const k of [l,l-1]){
+   const obstacle=floors[k].walls.find(w=>w.top===Infinity&&(!w.owner||w.owner.kind==='Tabique'||w.owner.kind==='Puerta')&&
+    x>w[0]-r&&x<w[1]+r&&z>w[2]-r&&z<w[3]+r)
+   if(obstacle){
+    const wall=obstacle.owner?.kind==='Tabique'
+    if(k===l)return wall?'Pared demasiado cerca':'Obstáculo cercano'
+    return wall?'Pared debajo':'Obstáculo debajo'
+   }
+  }
   const hole={x,z,l,r}
   holes.push(hole);wake(l)
   for(const tile of cuts)slice(tile,hole)
@@ -314,7 +323,8 @@ window.makeScenery=function(T,floors,rise,lightActor){
    return owner.kind+' ×'
   }
   if(tile&&tile.l===tile.plane&&tile.y<.1){
-   if(!breach(tile.l,point)){if(total<3500)scatter(tile.l,point,'Suelo');return 'Suelo dañado · zona reforzada'}
+   const result=breach(tile.l,point)
+   if(result!==true){burst(tile.l,point,'Suelo');return result}
    scatter(tile.l,point,'Suelo')
    return 'Boquete'
   }

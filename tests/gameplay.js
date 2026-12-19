@@ -83,6 +83,38 @@
  check(state32().feet===0,'player still on broken table');check(debris33().count>monitor.count+15,'table debris')
  resetScene()
  check(through()===before&&lengths()===initial&&debris33().count===0&&debris33().active===0,'reset geometry')
+ // The office board and main hall board have separate canvases and history.
+ const nook=hunter.path({x:6.48,z:17.55,l:0},{x:1.55,z:19.4,l:0})
+ check(nook.length&&nook.at(-1).z>19,'blocked access to office seating')
+ const editor=document.querySelector('#whiteInk')
+ const openBoard=(x,z,a)=>{
+  stand(x,z,0,0,a,0);step(2)
+  check(togglePC()&&editor.open,'cannot edit board at '+x)
+  return editor.querySelector('canvas')
+ }
+ const office=openBoard(3.24,18.43,0)
+ const ctx=office.getContext('2d')
+ ctx.fillRect(10,10,5,5)
+ editor.close()
+ const hall=openBoard(23.23,11.424,Math.PI/2)
+ check(hall!==office,'shared writing canvas')
+ editor.querySelectorAll('button')[1].click();editor.close()
+ check(openBoard(3.24,18.43,0)===office&&ctx.getImageData(11,11,1,1).data[3]===255,'office ink lost')
+ editor.querySelectorAll('button')[1].click();editor.close()
+ for(let n=0;n<2;n++)check(chop(3.24,18.43,0,0).includes('Pizarra'),'office board strike')
+ check(!togglePC(),'broken board opens')
+ resetScene()
+ for(const [x,z,a,l] of [[7.56,20.68,-Math.PI/2,0],[9.81,20.68,Math.PI/2,0],
+   [33.23,.65,0,0],[33.23,4.0,0,0],[33.23,7.19,0,0],[33.23,11.02,0,0],[33.23,17.04,0,0],[32.32,20.55,0,0],[18.07,2.42,Math.PI/2,1],[22.68,10.65,Math.PI/2,1]]){
+  const count=debris33().count
+  const label=chop(x,z,a,0,l)
+  check(label.includes('Televisor')&&debris33().count>count,'TV '+x+' '+z+' '+label+' '+JSON.stringify(state32()))
+ }
+ resetScene()
+ const below=chop(15.43,4.63,0,-1.43)
+ check(below.includes('Pared debajo')&&!floors.holes.length,'wall below '+below)
+ check(chop(12.5,2.2,0,-1.43,-1).includes('Cimientos'),'basement feedback')
+ resetScene()
  // v35: destruction contacts against the new destructible props.
  for(const [kind,x,z] of [['Maceta',22.55,6.81],['Mostrador',20.18,17.04],['Escultura',10,12.05]]){
   const found=new Set()

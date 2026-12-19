@@ -107,7 +107,7 @@ function bronzeArt(x,z){
   }
  })
 }
-function shelving(x,z,w,vertical=false){
+function shelving(x,z,w,vertical=false,reverse=false){
  part('Estantería',()=>{
   const put=(u,y,v,a,b,c,col,k=0)=>box(x+(vertical?v:u),y,z+(vertical?u:v),vertical?c:a,b,vertical?a:c,col,k)
   block(x,z,vertical?.39:w,vertical?w:.39,2.05)
@@ -123,7 +123,7 @@ function shelving(x,z,w,vertical=false){
     put(-w/2+.1+j*.095,y+.024+h/2,0,.071,h,.26,[0x704838,0xc0ad81,0xd4cab9,0x253642,black][j%5])
    }
   }
-  put(0,1.31,-.175,w,1.53,.031,0xc8c6c1)
+  put(0,1.31,reverse?.175:-.175,w,1.53,.031,0xc8c6c1)
  })
 }
 function tv(x,z,w,angle=0){
@@ -1207,7 +1207,7 @@ function upper(){
  Z(22,0,6.63,[[5.57,'ESTE',1.54]],'glass');
  X(4.62,17.45,22,[[20.27,'REUNIÓN',1.37]],'glass');
  meeting(19.75,2.28,2.78,3);
- box(17.56,1.58,2.42,.1,1.28,2.32,black);
+ wallTV(17.57,1.58,2.42,2.32,1.28,Math.PI/2);
  plant(21.27,.77);room('Reunión',17.45,0,22,4.62);
  const cuts=[0,3.32,6.07,10.53,14.7],titles=['RR. HH.','Reunión','Despacho','Contabilidad'];
  const holes=[];
@@ -1246,7 +1246,7 @@ function upper(){
   room('Reunión '+'DE'[j],22+j*4,11.99,26+j*4,14.85);
  }
  room('Reuniones',22,9.31,30,11.99);
- meeting(25.64,10.65,4.83,5,true);box(22.12,1.52,10.65,.07,1.08,1.94,black);
+ meeting(25.64,10.65,4.83,5,true);wallTV(22.12,1.52,10.65,1.94,1.08,Math.PI/2);
  room('Sala este',22,0,35,22.5);room('Distribuidor',0,0,35,22.5);
  // Longitudinal benches. Single-sided desks leave a cross aisle at the meeting door.
  function bench(cx,cz,n,sides=[-1,1]){
@@ -1882,7 +1882,7 @@ function meeting(x,z,w,n,compact=false){
 const workstations=[],wallpapers=[],displayPlane=new T.PlaneGeometry(.598,.332)
 const pcAction=document.createElement('button')
 pcAction.id='pcAction';pcAction.hidden=true;root.append(pcAction)
-let focusedPC,boardReady=false,mainBoard
+let focusedPC,boardReady=null,mainBoard,officeBoard
 const editor=document.createElement('dialog')
 editor.id='whiteInk'
 editor.innerHTML=`<style>
@@ -1894,8 +1894,24 @@ editor.innerHTML=`<style>
 #whiteInk button:last-child{background:#7d3635}
 </style><canvas width="2048" height="688"></canvas><div><span>Rotulador blanco · Arrastra para escribir</span><button>Deshacer</button><button>Borrar todo</button><button>Terminar</button></div>`
 document.body.append(editor)
-const ink=editor.querySelector('canvas'),pen=ink.getContext('2d'),texture=new T.CanvasTexture(ink)
-const strokes=[]
+function drawingSurface(width,height){
+ const canvas=document.createElement('canvas')
+ canvas.width=width;canvas.height=height
+ canvas.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return
+  canvas.setPointerCapture(e.pointerId);strokes.push([]);mark(e)
+ }
+ canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)&&strokes.length)mark(e)}
+ return {ink:canvas,pen:canvas.getContext('2d'),texture:new T.CanvasTexture(canvas),strokes:[]}
+}
+const hallInk=drawingSurface(2048,688),officeInk=drawingSurface(1400,1000)
+let {ink,pen,texture,strokes}=hallInk
+function editBoard(surface){
+ ;({ink,pen,texture,strokes}=surface)
+ editor.querySelector('canvas').replaceWith(ink)
+ editor.style.width='min(90vw,'+(surface===officeInk?100:175)+'vh,1260px)'
+ editor.showModal()
+}
 function redrawInk(){
  pen.clearRect(0,0,ink.width,ink.height)
  pen.lineWidth=4;pen.lineCap=pen.lineJoin='round';pen.strokeStyle='#fcfcf1'
@@ -1911,11 +1927,6 @@ function mark(e){
  strokes.at(-1).push([(e.clientX-b.left)*ink.width/b.width,(e.clientY-b.top)*ink.height/b.height])
  redrawInk()
 }
-ink.onpointerdown=e=>{
- if(!e.isPrimary||e.button!==0)return
- ink.setPointerCapture(e.pointerId);strokes.push([]);mark(e)
-}
-ink.onpointermove=e=>{if(ink.hasPointerCapture(e.pointerId)&&strokes.length)mark(e)}
 const [undo,erase,done]=editor.querySelectorAll('button')
 undo.onclick=()=>{strokes.pop();redrawInk()}
 erase.onclick=()=>{strokes.length=0;redrawInk()}
@@ -2006,10 +2017,10 @@ function shuffleWallpapers(){
  })
 }
 function togglePC(){
- if(boardReady){
+ if(boardReady&&!boardReady.broken){
   clear()
   if(document.pointerLockElement)document.exitPointerLock()
-  editor.showModal();return true
+  editBoard(boardReady===officeBoard?officeInk:hallInk);return true
  }
  if(!focusedPC||focusedPC.owner.broken)return false
  const pc=focusedPC
@@ -2040,16 +2051,28 @@ function inspectPC(){
    break
   }
  }
- const distance=(22.149-x)/gaze.x
- boardReady=!mainBoard?.broken&&level===0&&x>22.149&&gaze.x<-.15&&distance<2.35&&Math.abs(z+distance*gaze.z-11.424)<3.84&&Math.abs(eye.position.y+distance*gaze.y-1.56)<1.36
- const marker=!boardReady&&level===0&&Math.hypot(x-24.42,z-13.35)<1.9&&gaze.y<-.12
- if(marker){
-  const reach=(.804-eye.position.y)/gaze.y
-  if(reach>0&&Math.hypot(x+reach*gaze.x-24.42,z+reach*gaze.z-13.35)<.2)boardReady=true
- }
- if(boardReady&&!marker){
-  pcRay.set(eye.position,gaze);pcRay.far=distance-.02
-  boardReady=!pcRay.intersectObjects(floors[0].building.children,false).length
+ boardReady=null
+ if(level===0&&!passenger){
+  // The two boards have perpendicular faces and independent drawings.
+  for(const [board,vertical,plane,center,half,y,halfHeight] of [
+   [mainBoard,true,22.149,11.424,3.8,1.56,1.2765],
+   [officeBoard,false,16.132,3.7,1.81,1.54,1.293]
+  ]){
+   const normal=vertical?gaze.x:gaze.z
+   if(!board||board.broken||normal>=-.15)continue
+   const distance=(plane-(vertical?x:z))/normal
+   const along=vertical?z+distance*gaze.z:x+distance*gaze.x
+   if(distance<=0||distance>2.35||Math.abs(along-center)>half||
+      Math.abs(eye.position.y+distance*gaze.y-y)>halfHeight)continue
+   pcRay.set(eye.position,gaze);pcRay.far=distance-.015
+   if(!pcRay.intersectObjects(floors[0].building.children,false).some(h=>h.object.visible&&!h.object.rubble)){
+    boardReady=board;break
+   }
+  }
+  if(!boardReady&&!mainBoard.broken&&Math.hypot(x-24.42,z-13.35)<1.9&&gaze.y<-.12){
+   const reach=(.804-eye.position.y)/gaze.y
+   if(reach>0&&Math.hypot(x+reach*gaze.x-24.42,z+reach*gaze.z-13.35)<.2)boardReady=mainBoard
+  }
  }
  pcAction.hidden=!focusedPC&&!boardReady
  if(boardReady){pcAction.textContent='E · Escribir en la pizarra';return}
@@ -2127,6 +2150,30 @@ function plant(x,z){part('Maceta',()=>{
  cylinder(x,.25,z,.235,.5,white);block(x,z,.43,.43);
  for(let i=0;i<28;i++)ball(x+rnd()*.43-.2,.74+rnd()*.49,z+rnd()*.43-.2,.13,.84,.085,i%2?0x44752d:0x264928,rnd()*1.6-.8);
 })}
+function officeSeat(x,z,vertical,width){
+ part('Sofá',()=>{
+  const put=(u,y,v,w,h,d,c,k=9,shape='pad')=>box(x+(vertical?v:u),y,z+(vertical?u:v),vertical?d:w,h,vertical?w:d,c,k,shape)
+  block(x,z,vertical?.83:width,vertical?width:.83,.76)
+  for(const side of [-1,1]){
+   for(const v of [-.32,.32])put(side*(width/2-.09),.074,v,.035,.148,.035,steel,10,'cube')
+   put(side*(width/2-.075),.439,0,.15,.61,.83,white)
+  }
+  put(0,.229,0,width-.28,.19,.81,white)
+  put(0,.385,.079,width-.29,.155,.64,0xf5f3ec)
+  put(0,.563,-.311,width-.28,.515,.195,0xf5f3ec)
+ })
+}
+function wallTV(x,y,z,width,height,angle){
+ const screen=part('Televisor',()=>{
+  box(x,y,z,width,height,.074,black,0,'cube',angle)
+  box(x+Math.sin(angle)*.041,y,z+Math.cos(angle)*.041,width-.046,height-.046,.012,0x10151e,19,'cube',angle)
+  box(x+Math.sin(angle)*.048,y-height/2+.011,z+Math.cos(angle)*.048,.024,.006,.003,0xa52d23,5,'cube',angle)
+ })
+ // Detach the screen when its central mounting point is knocked out.
+ const u=x-.10*Math.sin(angle),v=z-.10*Math.cos(angle)
+ const support=walls.find(w=>w.owner?.kind==='Tabique'&&u>=w[0]&&u<=w[1]&&v>=w[2]&&v<=w[3])
+ support?.owner.children.push(screen)
+}
 function furnish(){
  meeting(11.34,20.56,2.55,3);meeting(11.77,16.67,2.18,2,true);
  // Small ground-floor office with bookcase and three white chairs.
@@ -2137,15 +2184,25 @@ function furnish(){
  quarterTurn=false
  shelving(3.27,20.83,2.73,true)
  // The larger ground-floor office: meeting zone and separate work nook.
- meeting(3.08,17.46,3.12,3,true);
- shelving(.28,18.25,1.03,true)
+ meeting(3.8,17.59,2.76,3,true);
+ shelving(2.72,21.14,1.73,true,true)
  tv(5.58,18.48,.89,-Math.PI/2)
- part('Pizarra',()=>{
+ officeBoard=part('Pizarra',obj=>{
   box(3.7,1.54,16.085,3.7,2.7,.062,0x0b0c0d,22)
   for(const x of [2.47,3.7,4.93])box(x,1.54,16.121,.013,2.68,.012,black)
-  textPanel('○  →  ○   →  ○',3.65,1.86,16.124,1.68,.34,0,'transparent','#d2d7d4')
+  const panel=new T.Mesh(new T.PlaneGeometry(3.62,2.586),new T.MeshBasicMaterial({map:officeInk.texture,transparent:true,depthWrite:false}))
+  panel.position.set(3.7,1.54,16.132);panel.userData.ink=0xffffff
+  panel.breakable=obj;obj.extras.push(panel);building.add(panel)
  })
- couch(.53,19.05,Math.PI/2,1,false);couch(2.46,19.68,-Math.PI/2,1,false)
+ // Window settee and matching armchair facing across the corner.
+ officeSeat(.63,17.94,true,1.69)
+ officeSeat(1.35,16.57,false,.87)
+ plant(.5,16.49)
+ part('Mesa',()=>{
+  block(1.53,17.99,.55,.92,.405)
+  box(1.53,.39,17.99,.55,.03,.92,0xb6c4ca,6)
+  for(const dx of [-.228,.228])for(const dz of [-.41,.41])box(1.53+dx,.19,17.99+dz,.026,.38,.026,steel,10)
+ })
  
  quarterTurn=true
  desk(-20.85,1.76,-1)
@@ -2154,10 +2211,10 @@ function furnish(){
  for(let z of [1.75,5.07,8.4,18.1])meeting(33.23,z,2,2,true);desk(33.42,20.54,1);
  meeting(33,13.45,2.65,3);plant(34.4,10.9);plant(34.4,15.95);
  for(let z of [.13,3.62,6.77,10.27,16.67,19.82]){
-  box(33,1.57,z,1.6,.91,.06,black);
+  wallTV(33,1.57,z,1.6,.91,0);
  }
- box(8.93,1.57,20.68,.1,.94,1.75,black);
- box(8.67,1.57,20.68,.1,.94,1.75,black);
+ wallTV(8.93,1.57,20.68,1.75,.94,Math.PI/2);
+ wallTV(8.67,1.57,20.68,1.75,.94,-Math.PI/2);
  // Charcoal washroom lining, floating ceramic basins and light reveals.
  for(const x of [6.092,13.908])box(x,1.55,9.65,.034,3.079,4.12,0x3c3837,12)
  box(10,.007,9.65,7.83,.012,4.12,0x464342,12)
@@ -2197,19 +2254,6 @@ function furnish(){
  for(const x of [1.64,3.24,4.84])for(const side of [-1,1])desk(x,11.53+.4*side,side)
  for(const x of [1.59,3.19])desk(x,14.99,-1)
  roller(.226,11.41,3.36,true,1.154)
- for(const x of [1.18,2.38,3.98]){
-  part('Ordenador',()=>{
-   box(x,1.078,11.417,.367,.245,.069,black)
-   box(x,1.078,11.456,.333,.207,.01,0x668fae,5)
-  })
- }
- for(let j=0;j<3;j++){
-  const x=4.686+.127*j
-  cylinder(x,.909,12.116,.046,.25,0x5d8595,13)
-  cylinder(x,1.052,12.116,.022,.062,0x3760ab)
-  cylinder(x,.909,12.116,.048,.068,white)
- }
-
  // Informal area with wood pallet seating, pendant lights and kitchenette
  for(let x of [2.5,6.5,10.5]){
   meeting(x,3.47,2.75,3);
@@ -2258,11 +2302,13 @@ function furnish(){
  for(const z of [2.27,6.25,10.22,15.27,19.12])roller(34.78,z,3.24,true)
  for(const x of [23.97,27.31,31.3])roller(x,22.28,3.13,false,x===27.31?.58:1.42)
  for(const x of [16.81,20.42,24.02,27.62])roller(x,.218,3.35)
+ part('Mueble',()=>{
  solid(1.46,8.02,2.63,.655,1.97,white)
  for(let j=0;j<4;j++){
   box(.54+j*.601,1.01,8.354,.581,1.89,.024,0xe6e6e1)
   box(.737+j*.601,1.03,8.398,.026,.16,.049,steel,10)
  }
+ })
  for(const p of [[22.55,6.81],[29.74,21.8],[22.58,21.85],[29.8,.72],[14.77,.66]])plant(...p);
 }
 // Instancing keeps thousands of repeated objects down to a few draw calls.
@@ -3164,7 +3210,7 @@ function enter(explore=false,zombies=false,enemy='gonzalo'){
  exploring=!!explore
  root.classList.toggle('exploring',exploring);root.classList.remove('clean')
  shuffleWallpapers()
- focusedPC=null;boardReady=false;pcAction.hidden=true
+ focusedPC=null;boardReady=null;pcAction.hidden=true
  flyY=1.61;eye.fov=72;moving=0;slowFrames=0
  game.active=true;$('main').inert=true;scene.classList.remove('haunt');
  lastView="";setLevel(0);resetLift();clear();x=17.28;z=21.51;yaw=-.135;pitch=-.046;
