@@ -13,7 +13,9 @@ root.innerHTML=`<style>
 #floor aside{position:absolute;bottom:8%;left:7%;height:112px;width:112px;background:#ffffff14;border:1px solid #fff6;border-radius:100%;display:none}
 #floor i{position:absolute;left:36px;top:36px;background:#ffffff70;width:40px;height:40px;border-radius:100%}
 @media(pointer:coarse){#floor aside{display:block}#floor footer{bottom:47%}}@media(max-width:760px){#floor header{gap:4px}#floor button,#floor b{font-size:clamp(12px,3.6vw,16px);padding:11px 6px}}
-</style><header><b>00 · Recepción</b><button>Luz</button><button>Linterna</button><button>Menú</button></header><aside><i></i></aside><footer><small></small></footer>`;
+#floor #jump{display:none;position:absolute;right:calc(7% + 99px);bottom:10%;width:68px;height:68px;padding:0;border-radius:50%;border:1px solid #fff9}
+@media(pointer:coarse){#floor:not(.exploring):not(.opening) #jump{display:block}}
+</style><header><b>00 · Recepción</b><button>Luz</button><button>Linterna</button><button>Menú</button></header><button id="jump">Saltar</button><aside><i></i></aside><footer><small></small></footer>`;
 const [mode,lamp,exit]=root.querySelectorAll('button'),hint=root.querySelector('small'),stick=root.querySelector('aside');
 let renderer,world,eye,screen,lastTime,night=false,torch=false,seed=78,tip;
 const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
@@ -22,7 +24,7 @@ let walls,batches,rooms,level=0,atlas,a,building;
 function beginFloor(index){
  level=index;
  building=new T.Group();building.position.y=index*rise;world.add(building);
- walls=[];batches={};rooms=[];floors[index]={walls,rooms,building,opaque:[]};
+ walls=[];batches={};rooms=[];floors[index]={walls,rooms,building,opaque:[],lintels:[],supports:[],lamps:[]};
  atlas=document.createElement('canvas');atlas.width=1792;atlas.height=1152;
  a=atlas.getContext('2d');a.scale(51.2,51.2);a.fillStyle='white';a.fillRect(0,0,35,22.5);
 }
@@ -32,9 +34,13 @@ function shadow(x,z,w,d,p=.34){
  a.fillStyle='rgba(0,0,0,'+p+')';a.shadowColor='#000';a.shadowBlur=25;a.fillRect(x-w/2,z-d/2,w,d);
 }
 let quarterTurn=false
-function block(x,z,w,d){
+function block(x,z,w,d,top=Infinity){
  if(quarterTurn)[x,z,w,d]=[z,-x,d,w]
- walls.push([x-w/2,x+w/2,z-d/2,z+d/2]);shadow(x,z,w,d)}
+ const wall=[x-w/2,x+w/2,z-d/2,z+d/2]
+ wall.top=top
+ walls.push(wall)
+ if(Number.isFinite(top))floors[level].supports.push(wall)
+ shadow(x,z,w,d)}
 function box(x,y,z,w,h,d,c,k=0,shape='cube',ry=0,rz=0,rx=0){
  if(w<=0||h<=0||d<=0)return;
  if(quarterTurn){
@@ -93,6 +99,7 @@ function partition(vertical,fixed,start,end,doors=[],style='wall'){
  let from=start;
  for(const [u,name,width=1.24] of doors){
   const lo=u-width/2,hi=u+width/2;run(from,lo);from=hi;
+  if(style!=='glass')floors[level].lintels.push(vertical?[fixed-.21,fixed+.21,lo,hi]:[lo,hi,fixed-.21,fixed+.21])
   if(level<0&&(style==='linen'||fixed===14.82||fixed===14&&u>13)){
    for(const j of [lo,hi])piece(j,.065,1.13,2.26,.178,white)
    piece(u,width,2.66,.88,.14,style==='dark'?0x56575b:0xc4b8ac)
@@ -156,7 +163,7 @@ function architecture(){
  box(17.6,2.506,19.851,.194,.053,.138,0x222323)
  textPanel('SALIDA',17.6,2.84,22.399,.68,.21,Math.PI,'#157252');
  X(19.7,14,22,[[17.6,'',2.5]],'glass');Z(22,13.32,15.38);officeGlass();
- Z(14,16,18.32,[],'glass');Z(14,18.32,22.5,[[19,'',1.09]]);X(16,8.8,14,[[10.1,'',1.08]]);X(18.32,8.8,14);
+ Z(14,14.89,18.32,[],'glass');Z(14,18.32,22.5,[[19,'',1.09]]);X(16,8.8,14,[[10.1,'',1.08]]);X(18.32,8.8,14);
  Z(8.8,16,22.5);X(16,0,8.8,[[7.36,'']]);Z(5.95,16,19,[[17.55,'DESPACHO']]);
  X(19,3,8.8,[[7.4,'DESPACHO']]);Z(3,19,22.5);
  room('Sala 1',8.8,18.32,14,22.5);room('Sala 2',8.8,16,14,18.32);
@@ -305,6 +312,9 @@ function core(){
  }else if(level<0)solid(18,10.54,3.04,2.92,H,0xc4b8ac)
  else{
   solid(19.835,10.29,1.13,2.42,H,0x99938a)
+  // Continuous plaster across the storey joint on the inner return.
+  box(20.406,.7,10.29,.012,4.8,2.42,0x99938a)
+  for(const z of [9.074,11.506])box(19.966,.7,z,.892,4.8,.012,0x99938a)
   box(20.96,1.2,13.34,2.08,3.8,.08,0x99938a)
  }
  if(level<0)block(20.74,10.54,2.5,2.92);
@@ -565,12 +575,12 @@ function auditorium(){
  mural.position.set(33.64,1.535,.143);mural.userData.ink=0xd6817a;building.add(mural)
  // Long dark table with mustard tub seats.
  const cx=29.36
- block(cx,9.16,1.55,5.55)
+ block(cx,9.16,1.55,5.55,.848)
  box(cx,.792,9.16,1.546,.112,4.24,0x3c302e,13)
  for(const end of [-1,1]){
   cylinder(cx,.792,9.16+end*2.12,.773,.111,0x3c302e,13)
   const z=9.16+end*3.13
-  block(cx,z,.54,.51)
+  block(cx,z,.54,.51,.555)
   for(const a of [-1,1])for(const b of [-1,1])beam([cx+a*.211,.03,z+b*.21],[cx+a*.14,.45,z+b*.14],.016,black)
   cylinder(cx,.485,z,.264,.14,0xc69b4d,9)
   for(let j=-4;j<=4;j++)box(cx+.27*Math.sin(j*.29),.72,z+end*.265*Math.cos(j*.29),.104,.425,.072,0xe0b757,9,'pad',end*j*.29)
@@ -580,7 +590,7 @@ function auditorium(){
  }
  for(let i=0;i<6;i++)for(const s of [-1,1]){
   const x=cx+1.074*s,z=7.063+i*.837
-  block(x,z,.553,.576)
+  block(x,z,.553,.576,.555)
   for(const a of [-1,1])for(const b of [-1,1])beam([x+a*.219,.032,z+b*.209],[x+a*.143,.461,z+b*.142],.016,black)
   box(x,.485,z,.542,.139,.542,0xc69b4d,9,'pad')
   for(let m=-3;m<=3;m++){
@@ -593,6 +603,7 @@ function auditorium(){
   cylinder(cx,2.6,z,.011,.831,black)
   if(i===1)pendant(cx,z)
   else{
+   lampClearance(cx,z,.35,1.99)
    cylinder(cx,2.087,z,.133,.186,0xffe2ae,4)
    for(let j=0;j<9;j++)box(cx+.151*Math.sin(j*.698),2.186,z+.151*Math.cos(j*.698),.197,.068,.384,i?0xd27b53:0xf2dfb8,9,'pad',j*.698,0,.44)
   }
@@ -615,7 +626,7 @@ function auditorium(){
   }
  }
 
- block(28.95,3.93,1.66,.865)
+ block(28.95,3.93,1.66,.865,.415)
  box(28.95,.386,3.93,1.65,.057,.853,0x543e35,8)
  for(const x of [28.29,29.61])box(x,.191,3.93,.047,.38,.743,black)
  // An open pinboard with original paper sketches.
@@ -642,8 +653,10 @@ function auditorium(){
   box(x-.026,y-.036,(9.73+z)/2,.016,.045,run,0x996340,8)
   box((30.39+x)/2,y-.036,z-.01,x-30.39,.045,.02,0x996340,8)
  }
- block(34.07,12.58,1.6,5.7)
- block(32.63,16.135,4.48,1.41)
+ block(34.07,12.58,1.6,5.7,.44)
+ block(32.63,16.135,4.48,1.41,.44)
+ block(34.51,13.285,.72,7.11,.87)
+ block(32.27,16.535,3.76,.61,.87)
  tier(33.27,15.43,0,.44)
  tier(34.15,16.23,.44,.87)
  textPanel('Just be you!',34.865,1.248,13.48,2.96,.565,-Math.PI/2,'transparent','#1e1b21')
@@ -687,7 +700,11 @@ function beam(a,b,r,color){
  const rot=new T.Euler().setFromQuaternion(q);
  box(mid.x,mid.y,mid.z,r*2,height,r*2,color,10,'tube',rot.y,rot.z,rot.x);
 }
+function lampClearance(x,z,radius,bottom){
+ floors[level].lamps.push([x,z,(radius+.11)**2,bottom-1.76])
+}
 function pendant(x,z){
+ lampClearance(x,z,.24,1.96)
  cylinder(x,2.72,z,.012,.77,black);
  cylinder(x,2.354,z,.063,.125,black);
  cylinder(x,2.222,z,.071,.153,0xffce83,5);
@@ -702,6 +719,7 @@ function pendant(x,z){
  }
 }
 function shadeLamp(x,z){
+ lampClearance(x,z,.26,2)
  cylinder(x,2.614,z,.011,.84,black)
  cylinder(x,2.272,z,.069,.164,black)
  for(let j=0;j<=10;j++)cylinder(x,2.239-j*.021,z,.258*Math.sqrt(1-((10-j)/11)**2),.024,0x171719)
@@ -710,14 +728,14 @@ function shadeLamp(x,z){
 function diningRow(left,z,n){
  for(let j=0;j<n;j++){
   const x=left+.715+j*1.43
-  block(x,z,1.424,.822)
+  block(x,z,1.424,.822,.812)
   box(x,.747,z,1.428,.066,.815,black)
   for(let k=0;k<4;k++)box(x,.792,z-.3+k*.2,1.397,.039,.199,[0xd49e5b,0xd9ad70,0xd7a46a,0xddac67][(j+k)%4],18)
   shadeLamp(x,z)
   for(const d of [-1,1])for(const a of [-1,1]){
    box(x+.66*a,.371,z+.358*d,.04,.73,.04,black)
    const X=x+.351*a,Z=z+d*(.696+rnd()*.078)
-   block(X,Z,.429,.442)
+   block(X,Z,.429,.442,.50)
    box(X,.467,Z,.424,.061,.406,0x272625,9,'pad')
    for(const s of [-1,1]){
     for(const k of [-1,1])beam([X+s*.208,.02,Z+k*.211],[X+s*.152,.472,Z+k*.15],.017,black)
@@ -883,7 +901,7 @@ function billiards(){
  couch(29.49,21.927,Math.PI,2,true)
  couch(29.49,17.586,0,2,true)
  const x=31.94,z=19.762
- block(x,z,1.512,2.76)
+ block(x,z,1.512,2.76,.82)
  for(const s of [-1,1])for(const t of [-1,1])cylinder(x+s*.499,.347,z+t*1.068,.109,.684,0x201c1b)
  box(x,.621,z,1.485,.312,2.726,0x282220,8)
  box(x,.785,z,1.396,.05,2.66,0x299e80,9)
@@ -906,10 +924,10 @@ function lounge(){
  box(21.585,.69,18.55,.19,.627,2.48,ivory,9,'pad')
  for(const z of [17.39,19.71])box(21.18,.58,z,.915,.455,.176,ivory,9,'pad')
  plant(21.31,20.49)
- table(18.21,21.07,2.66,1.05)
+ table(18.21,20.82,2.66,1.05)
  for(const x of [17.48,18.94])for(const dir of [-1,1]){
-  const z=21.07+dir*.803
-  block(x,z,.45,.49)
+  const z=20.82+dir*.803
+  block(x,z,.45,.49,.503)
   for(const a of [-1,1])for(const b of [-1,1])beam([x+.215*a,.01,z+.213*b],[x+.117*a,.437,z+.086*b],.019,oak)
   box(x,.46,z,.48,.087,.461,white,0,'pad')
   box(x,.665,z+dir*.2,.481,.443,.079,white,0,'pad',0,0,dir*.18)
@@ -932,7 +950,7 @@ function lounge(){
  cylinder(15.29,1.385,19.274,.132,.007,0xd5c2a0)
  // Pale oak braces under the two moulded visitor seats.
  for(const x of [17.48,18.94])for(const side of [-1,1]){
-  const z=21.07+.803*side
+  const z=20.82+.803*side
   for(const dx of [-1,1])beam([x+dx*.181,.079,z-.171],[x-dx*.117,.369,z+.123],.006,black)
  }
  box(21.891,2.14,20.72,.092,.183,.16,0xae2427)
@@ -956,17 +974,18 @@ function roller(x,z,w,vertical=false,h=1.47){
  box(x,2.54-h,z,vertical?.049:w,.029,vertical?w:.049,black)
 }
 function softRoom(cx,z){
- block(cx,z,.94,.94)
+ block(cx,z,.94,.94,.774)
  cylinder(cx,.747,z,.559,.054,white)
  cylinder(cx,.36,z,.055,.72,black);cylinder(cx,.026,z,.315,.041,black)
  for(const d of [-1,1]){
-  const x=cx+d*.829
-  block(x,z,.461,.504)
+  const x=cx+d*.735
+  block(x,z,.461,.504,.53)
   for(const a of [-1,1])for(const b of [-1,1])
    beam([x+.21*a,.015,z+.207*b],[x+.16*a,.459,z+.147*b],.014,black)
   box(x,.47,z,.513,.122,.528,0x514e49,9,'pad')
   box(x+.235*d,.688,z,.116,.441,.529,0x514e49,9,'pad')
  }
+ lampClearance(cx,z,.25,2.08)
  cylinder(cx,2.661,z,.012,.876,black)
  for(let k=0;k<23;k++)cylinder(cx,2.379-k*.013,z,.034+.000436*k*k,.014,0xd4c29d)
  for(const x of [cx-.26,cx+.26])beam([cx,.737,z],[x,.035,z],.021,oak)
@@ -1053,7 +1072,7 @@ function upper(){
    Z(r,17.15,22.5,[[19.683,'',1.904]],'taupe')
    solid(14.7,20.167,.062,.864,2.25,white)
   }else Z(r,17.15,22.5);room(titles[j],l,17.15,r,22.5);
-  if(j===1)meeting(cx,19.92,1.73,2);
+  if(j===1)meeting(cx-.15,19.92,1.57,2);
   else{desk(cx,20.1,1);plant(l+.48,21.91);solid(r-.32,21.13,.43,1.91,1.33,white)}
  }
  X(17.15,0,14.7,holes,'taupe');
@@ -1073,7 +1092,7 @@ function upper(){
  for(let j=0;j<3;j++){
   const l=22+j*8/3;if(j)Z(l,6.63,9.31);
   room('Cabina '+'ABC'[j],l,6.63,l+8/3,9.31);
-  softRoom(l+1.34,8.04);
+  softRoom(l+1.51,8.04);
  }
  Z(26,11.99,14.85);
  for(let j=0;j<2;j++){
@@ -1093,12 +1112,12 @@ function upper(){
  }
  for(const x of [2.2,6.65,11.1])bench(x,2.92,3)
  for(const x of [2.1,6.25,10.4])bench(x,10.9,4)
- for(const x of [23.84,26.99,30.14,33.29]){
+ for(const x of [23.69,26.79,29.89,32.99]){
   bench(x,2.91,3)
   bench(x,19.46,3)
  }
  for(const z of [8.44,13.3]){
-  bench(31.23,z,2,[1])
+  bench(31.05,z,2,[1])
   bench(34.56,z,2,[-1])
  }
  for(const [cx,cz] of [[.62,.68],[9.36,6.89],[14.16,6.98],[30.56,14.32],[34.34,.5],[34.4,21.99]])plant(cx,cz)
@@ -1142,14 +1161,53 @@ function elevation(){
  if(!onStairs())return level*rise;
  return floors.stairHeight(x,z,level);
 }
+// Foot height above the current floor. Stair height is continuous across storeys.
+let feet=0,vy=0,grounded=true
+function resetJump(){feet=vy=0;grounded=true}
+function jump(){
+ if(!game.active||exploring||passenger||inCar()||inThreshold()||editor.open||!grounded||survival&&(horde.intro||horde.over))return
+ vy=6.75;grounded=false
+}
+function overlaps(w,u,v,r){
+ const dx=Math.max(w[0]-u,0,u-w[1]),dz=Math.max(w[2]-v,0,v-w[3])
+ return dx*dx+dz*dz<r*r
+}
+function headroom(u,v){
+ for(const [a,b,r2,h] of floors[level].lamps)if((u-a)**2+(v-b)**2<r2)return h
+ if(floors.onStairs(u,v,level)||u>19&&u<22&&v>11.8&&v<15.4||level===1&&Math.abs(u-17.45)<.25&&Math.abs(v-12.41)<.67)return .42
+ for(const [l,r,t,b] of floors[level].lintels)if(u>l&&u<r&&v>t&&v<b)return .47
+ return 1.18
+}
 function walk(dx,dz){
- const old=x;
- if(level===1&&serverGap<.83&&Math.abs(x+dx-17.555)<.25&&Math.abs(z-12.41)<.68)dx=0;
- if(level===0&&z>12&&z<13.34&&openAngle<1.28&&Math.abs(x+dx-stairDoorX)<.27)dx=0;
- if(free(x+dx,z))x+=dx;
- if(free(x,z+dz))z+=dz;
- // Switch storeys at the midpoint of the transverse flight.
- if(onStairs()&&z<9.1&&(old<seam)!==(x<seam))setLevel(level+(x>old?1:-1));
+ if(level===1&&serverGap<.83&&Math.abs(x+dx-17.555)<.25&&Math.abs(z-12.41)<.68)dx=0
+ if(level===0&&z>12&&z<13.34&&openAngle<1.28&&Math.abs(x+dx-stairDoorX)<.27)dx=0
+ const u=x+dx
+ if(dx&&free(u,z)){
+  const crossing=z>7.5&&z<9.1&&(x<seam)!==(u<seam)&&onStairs()
+  if(!crossing)x=u
+  else{
+   const next=level+Math.sign(dx)
+   // Crossing at the inside corner must clear the wall on BOTH floors.
+   if(floors[next]&&floors.onStairs(u,z,next)&&!blocked(u,z,floors[next].walls)){
+    setLevel(next);x=u
+   }
+  }
+ }
+ if(dz&&free(x,z+dz))z+=dz
+}
+function movePlayer(dx,dz,dt){
+ const n=Math.max(1,Math.ceil(dt*90)),h=dt/n
+ for(let i=0;i<n;i++){
+  walk(dx/n,dz/n)
+  let support=0
+  if(!onStairs())for(const w of floors[level].supports)
+   if(w.top>support&&overlaps(w,x,z,.19))support=w.top
+  feet+=vy*h-10*h*h;vy-=20*h
+  const limit=headroom(x,z)
+  if(feet>=limit){feet=limit;vy=Math.min(0,vy)}
+  grounded=feet<=support&&vy<=0
+  if(grounded){feet=support;vy=0}
+ }
 }
 // A single car serves three independent landing doors. Heights are in metres.
 const lift=document.createElement('div');
@@ -1170,6 +1228,7 @@ const stops=[-1,0,1],landing={},buttons=[],displays=[],targets=[];
 const car=new T.Group();
 let state,doorGap,carY,destination,origin,elapsed,duration,hold,passenger,carDoors,hum;
 function resetLift(){
+ resetJump()
  state='idle';doorGap=carY=destination=origin=elapsed=hold=0;passenger=false;
  car.position.y=0;lift.hidden=true;updateCar();
 }
@@ -1477,11 +1536,11 @@ function stairFlights(){
   if(!below&&x<18)beam([x,y+1.365,10.67],[x,y+1.365,9.035],.034,steel)
   beam([x,y+.86-.093*k,11.85],[x,y+.86+.515*k,10.67],.036,steel)
  }
- for(const x of [14,22])box(x,3.25,10.25,.14,.3,5.5,below?0xc4b8ac:0x99938a)
- box(18,3.25,7.5,8,.3,.14,below?0xc4b8ac:0x99938a)
- if(below)box(18,3.25,10.505,3.04,.3,2.85,0x99938a)
- else box(19.2,3.25,8.29,.14,.3,1.58,0xb0a899)
- if(below)box(18,3.25,12,3.04,.3,.14,0x99938a)
+ for(const x of below?[14,22]:[22])box(x,3.245,10.25,.138,.29,5.5,below?0xc4b8ac:0x99938a)
+ box(below?18:20.6,3.245,7.5,below?8:2.8,.29,.138,below?0xc4b8ac:0x99938a)
+ if(below)box(18,3.225,10.505,3.04,.25,2.85,0x99938a)
+ else box(19.225,3.245,8.29,.05,.29,1.58,0xb0a899)
+ if(below)box(18,3.225,11.965,3.04,.25,.07,0x99938a)
 }
 function firePoint(x,z,angle,bottle=true){
  const s=angle? -1:1
@@ -1577,16 +1636,24 @@ function reception(){
  box(19.77,.137,15.729,.288,.27,.33,0xb98c5d,8)
  box(19.77,.141,15.729,.041,.276,.337,0xe6d5b6)
  cylinder(21.52,.163,15.76,.151,.325,black)
- // L-shaped preserved moss on a thin glazed divider.
- for(const [z,h,d] of [[16.46,3.06,.86],[17.685,1.52,1.59]]){
-  solid(14.17,z,.183,d,h,0x46581e)
-  box(14.275,.074,z,.072,.148,d,white)
-  box(14.275,h-.025,z,.072,.05,d,white)
-  for(const side of [-1,1])box(14.275,h/2,z+side*(d/2-.018),.072,h,.036,white)
-  for(let j=0;j<930;j++){
-   const size=.056+.09*rnd()**2
-   ball(14.254,.166+rnd()*(h-.274),z+(rnd()-.5)*(d-.109),size,.88*size,size,[0x485424,0x56661e,0x78872e,0x273b0b,0x546025][j%5],rnd())
-  }
+ // A single stepped sheet, with trim only on the outside contour.
+ const start=14.89,corner=15.91,end=18.41,low=2.03
+ box(14.17,low/2,16.65,.183,low,end-start,0x405616,17)
+ box(14.17,(low+H)/2,15.4,.183,H-low,corner-start,0x405616,17)
+ block(14.22,16.65,.30,end-start)
+ box(14.272,.071,16.65,.11,.142,end-start,white)
+ box(14.272,low,17.16,.11,.032,end-corner,white)
+ for(const [z,y,h] of [[start,H/2,H],[end,low/2,low],[corner,(H+low)/2,H-low]])
+  box(14.272,y,z,.11,h,.037,white)
+ // Local seed keeps the arrangement independent of the other rooms.
+ let noiseSeed=431
+ const mossRand=()=>((noiseSeed=Math.imul(noiseSeed,1664525)+1013904223>>>0)/4294967296)
+ for(let i=0;i<2700;i++){
+  const z=start+.056+mossRand()*(end-start-.112)
+  const y=.19+mossRand()*((z<corner-.045?H:low)-.25)
+  const size=Math.min(.076+.139*mossRand()**4,1.96*(y-.134))
+  const shade=Math.floor(2.2+Math.sin(z*7+y*4)*.68+1.9*(mossRand()-.5))
+  box(14.26,y,z,size*.91,size*.93,size,[0x293d0c,0x3a510f,0x50661a,0x647923,0x849629][shade],0,'leaf',mossRand()*3)
  }
  firePoint(13.34,15.77,Math.PI)
  firePoint(21.91,18.927,-Math.PI/2)
@@ -1605,7 +1672,7 @@ function reception(){
 
 }
 function chair(x,z,dir,c=charcoal){
- block(x,z,.5,.52);
+ block(x,z,.455,.45,.52);
  cylinder(x,.25,z,.04,.38,black);
  for(let j=0;j<5;j++){
   let t=j*1.257;
@@ -1627,13 +1694,13 @@ function chair(x,z,dir,c=charcoal){
  }
 }
 function table(x,z,w,d){
- block(x,z,w,d);box(x,.744,z,w,.051,d,0xf4f2ec);
+ block(x,z,w,d,.77);box(x,.744,z,w,.051,d,0xf4f2ec);
  box(x,.69,z,w-.2,.05,d-.2,steel,10);
  for(let s of [-1,1])for(let t of [-1,1])box(x+s*(w/2-.11),.37,z+t*(d/2-.11),.055,.74,.055,white);
 }
 function meeting(x,z,w,n,compact=false){
  table(x,z,w,.96);box(x,.78,z,.48,.012,.14,grey);
- for(let j=0;j<n;j++)for(let s of [-1,1])chair(x+w*((j+.5)/n-.5),z+s*(compact ? .65:.79),s,white);
+ for(let j=0;j<n;j++)for(let s of [-1,1])chair(x+w*((j+.5)/n-.5),z+s*(compact ? .58:.75),s,white);
 }
 const workstations=[],wallpapers=[],displayPlane=new T.PlaneGeometry(.598,.332)
 const pcAction=document.createElement('button')
@@ -1843,6 +1910,7 @@ function fly(dt,f,s,key){
 
 function desk(x,z,s){
  registerPC(x,z,s)
+ block(x,z,.63,.064) // The monitor stays solid above the tabletop.
  // Cable runs stay attached to the desk, including when a row is mirrored.
  const index=workstations.length
  const bend=index%2?.13:-.13
@@ -1852,7 +1920,7 @@ function desk(x,z,s){
   box(x-.42,.8,z-s*.172,.217,.062,.141,0x363539)
   for(let i=0;i<3;i++)box(x-.5+i*.03,.803,z-s*.099,.018,.009,.006,steel)
  }
- table(x,z,1.55,.76);chair(x,z+s*(quarterTurn&&level===1?.55:.65),s);
+ table(x,z,1.55,.76);chair(x,z+s*.55,s);
  if(index%3!==0){
  box(x+.51,.34,z,.43,.68,.6,white);
  for(let i=1;i<4;i++)box(x+.51,i*.17,z+s*.305,.4,.01,.01,grey);
@@ -1878,7 +1946,7 @@ function plant(x,z){
  for(let i=0;i<28;i++)ball(x+rnd()*.43-.2,.74+rnd()*.49,z+rnd()*.43-.2,.13,.84,.085,i%2?0x44752d:0x264928,rnd()*1.6-.8);
 }
 function furnish(){
- meeting(11.34,20.56,2.55,3);meeting(12.08,17.14,2.18,2,true);
+ meeting(11.34,20.56,2.55,3);meeting(11.77,16.99,2.18,2,true);
  desk(5.05,20.96,1);meeting(3.21,17.31,3.1,3,true);
  quarterTurn=true
  desk(-20.85,1.76,-1)
@@ -1943,6 +2011,7 @@ function furnish(){
  for(let x of [2.5,6.5,10.5]){
   meeting(x,3.47,2.75,3);
   for(let j=-1;j<=1;j++){
+   lampClearance(x+j*.88,3.47,.15,2.15)
    cylinder(x+j*.88,2.72,3.47,.012,.8,black);
    cylinder(x+j*.88,2.28,3.47,.15,.16,black);
    cylinder(x+j*.88,2.18,3.47,.102,.055,0xffc47e,5);
@@ -2190,11 +2259,12 @@ function bake(){
     vec3 rgb=col*brightness*lightColor;
     #if K==14
      float halo=1.-smoothstep(.012,.167,mod(P.y+.001,.17));
-     if(abs(n.y)>.6){
+     if(n.y>.6){
       float along=P.x<16.48?11.8-P.z:P.z>11.49?20.4-P.x:P.z>9.08?P.z-9.08:P.x-18.42;
-      float gap=P.z<9.1&&P.x>16.48&&P.x<19.52?3.04/12.:.3;
+      float gap=P.x<16.48||P.z>11.49?.3:(P.z>9.08?.31:1.98/7.);
       halo=pow(clamp(mod(along,gap)/gap,0.,1.),3.);
      }
+     if(n.y<-.6)halo=0.;
      float stepGlow=1.-smoothstep(.0,.132,abs(mod(P.y+.197,.17)-.115));
      rgb+=vec3(1.,.977,.93)*(.064+.93*halo+.43*stepGlow*(1.-abs(n.y)))*mix(1.,.16,dim);
     #endif
@@ -2276,11 +2346,12 @@ function free(u,v){
  for(const enemy of [wanderer])if(enemy&&!enemy.health.dead&&enemy.p.l===level&&Math.hypot(enemy.p.x-u,enemy.p.z-v)<.6&&Math.hypot(enemy.p.x-u,enemy.p.z-v)<Math.hypot(enemy.p.x-x,enemy.p.z-z))return false;
  if(hunter&&!hunter.health.dead&&hunter.p.l===level&&Math.hypot(hunter.p.x-u,hunter.p.z-v)<.59&&Math.hypot(hunter.p.x-u,hunter.p.z-v)<Math.hypot(hunter.p.x-x,hunter.p.z-z))return false;
  }
- if(obstructs(u,v))return false;
- for(const [l,r,t,b] of walls){
-  if(u>l-.235&&u<r+.235&&v>t-.235&&v<b+.235)return false;
- }
- return true;
+ if(obstructs(u,v)||feet>headroom(u,v)+.001)return false
+ return !blocked(u,v,walls)
+}
+function blocked(u,v,list){
+ for(const w of list)if(w.top>feet+.0001&&overlaps(w,u,v,w.top===Infinity?.21:.19))return true
+ return false
 }
 // View-space contact shading. Keep the direct path on older graphics hardware.
 let post;
@@ -2461,12 +2532,12 @@ function tick(t){
  const speed=(keys.has('ShiftLeft')||keys.has('ShiftRight')||Math.hypot(joyX,joyY)>.94?4.1:2.24)*dt/Math.max(1,Math.hypot(f,s));
  const dx=(s*Math.cos(yaw)-f*Math.sin(yaw))*speed,dz=(-f*Math.cos(yaw)-s*Math.sin(yaw))*speed;
  if(exploring)fly(dt,f,s,key);else if(!passenger&&!(survival&&horde.intro)){
-  walk(dx,dz);
+  movePlayer(dx,dz,dt);
  }
  if(!exploring&&!(survival&&horde.intro))moving+=(f||s)?dt*9:0;
  for(const i of [-1,0,1])floors[i].building.visible=showStorey(i);
  car.visible=passenger||docked();
- eye.position.set(x,exploring?flyY:(passenger?carY:elevation())+1.61+(reduce.checked?0:.017*Math.sin(moving)),z);
+ eye.position.set(x,exploring?flyY:(passenger?carY:elevation()+feet)+1.61+(reduce.checked?0:.017*Math.sin(moving)),z);
  eye.rotation.set(pitch,yaw,0,'YXZ');
  const name=rooms.find(([,l,a,r,b])=>x>=l&&x<=r&&z>=a&&z<=b)?.[0];
  const place=passenger?'Ascensor · '+floorCode(Math.round(carY/rise)):inCar()?floorCode(level)+' · Ascensor':floorCode(level)+' · '+(onStairs()?'Escalera':name||'Distribuidor');
@@ -2491,7 +2562,7 @@ function tick(t){
  if(passenger&&hunter)hunter.root.visible=false;
  }
  // A still viewpoint doesn't need to redraw the full scene between lightning strikes.
- const view=[flyY,wanderer?.root.visible,chef?.root.visible,hunter?.root.visible,state,destination,carY,doorGap,openAngle,serverGap,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
+ const view=[feet,flyY,wanderer?.root.visible,chef?.root.visible,hunter?.root.visible,state,destination,carY,doorGap,openAngle,serverGap,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
  const swinging=!exploring&&combat.tick(dt,eye,[hunter,chef,wanderer].filter(Boolean),{x,z,l:level},openAngle,passenger||inCar()||inThreshold(),night,torch,moving)
  if(view===lastView&&!wanderer?.root.visible&&!chef?.root.visible&&!hunter?.root.visible&&!swinging)return;
  if(!survival&&lastView!==view)inspectPC();
@@ -2507,6 +2578,7 @@ function tick(t){
 }
 function look(dx,dy){if(survival&&horde.intro)return;yaw-=dx*.0031;pitch=Math.max(-1.43,Math.min(1.43,pitch-dy*.0031))}
 function bind(){
+ root.querySelector('#jump').onpointerdown=e=>{e.preventDefault();jump()}
  addEventListener('resize',resizeGame);
  addEventListener('blur',clear);
  addEventListener('keydown',e=>{
@@ -2529,7 +2601,8 @@ function bind(){
    if(e.code==='KeyH')root.classList.toggle('clean')
    return
   }
-  if(e.code==='Space'){e.preventDefault();combat.strike()}
+  if(e.code==='Space'){e.preventDefault();if(survival&&horde.intro)combat.strike();else jump()}
+  if(e.code==='KeyX')combat.strike()
   if(inCar()){
    if(['Digit0','Numpad0'].includes(e.code))selectStop(0);
    if(['Digit1','Numpad1'].includes(e.code))selectStop(1);
@@ -2868,8 +2941,8 @@ function enter(explore=false,zombies=false){
   const saved=survey.fromURL()
   if(saved)flyTo(saved)
  }else spawn()
- hint.textContent=matchMedia('(pointer:coarse)').matches?'Lleva el círculo al borde para correr · Arrastra para mirar':'WASD · Moverse   /   Shift · Correr   /   Clic o espacio · Hacha   /   M · Menú';
- if(survival)hint.textContent=matchMedia('(pointer:coarse)').matches?'Arrastra para apuntar · 10 bajas = +1 vida':'Clic o espacio · Disparar    /    R · Recargar    /    10 bajas = +1 vida'
+ hint.textContent=matchMedia('(pointer:coarse)').matches?'Lleva el círculo al borde para correr · Arrastra para mirar':'WASD · Moverse   /   Shift · Correr   /   Espacio · Saltar   /   Clic o X · Hacha   /   M · Menú';
+ if(survival)hint.textContent=matchMedia('(pointer:coarse)').matches?'Arrastra para apuntar · 10 bajas = +1 vida':'Espacio · Saltar   /   Clic o X · Disparar    /    R · Recargar    /    10 bajas = +1 vida'
  const showTip=()=>{hint.style.opacity=1;tip=setTimeout(()=>hint.style.opacity=0,4300)}
  if(survival&&horde.intro){hint.style.opacity=0;horde.ready=showTip}else showTip()
  lastTime=performance.now();storm=lastTime+6500;requestAnimationFrame(tick);
