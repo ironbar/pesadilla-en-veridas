@@ -10,8 +10,8 @@ root = Path(__file__).resolve().parents[1]
 url = "http://127.0.0.1:8011/"
 bridge = """
 Object.assign(window, {
-  floors, jump, movePlayer, keys, restart, leave, enter, workstations, togglePC,
-  actors:()=>[hunter,strongman,wanderer,chef,victor,maria],
+  clock43:()=>[adventureMs,night,countdown.hidden], skip43:ms=>tick(lastTime+ms), floors, jump, movePlayer, keys, restart, leave, enter, workstations, togglePC,
+  actors:()=>[hunter,strongman,wanderer,chef,victor,maria,eduardo,esteban],
   resetScene:()=>{scenery.reset();for(const e of actors())e.reset()},
   stand:(u,v,l=0,h=0,a=0,b=0)=>{
     setLevel(l);x=u;z=v;feet=h;vy=0;grounded=true;yaw=a;pitch=b
@@ -42,7 +42,7 @@ def serve(route):
  Object.assign(window,{mode,roster34:()=>{
    next=100
    const player={x:17.28,z:21.51,l:0,feet:0,grounded:true}
-   for(let i=0;i<30&&live.length<(mode.enemy==="all"?6:4);i++)spawn(player)
+   for(let i=0;i<30&&live.length<(mode.enemy==="all"?8:4);i++)spawn(player)
    return live.map(e=>e.enemy)
  },bodies34:()=>bodies.length,lives32:()=>lives,addZombie:(p,player)=>{
    const e=acquire(nextEnemy())
@@ -64,11 +64,43 @@ with sync_playwright() as pw:
     page.locator("nav button").nth(1).click()
     page.locator("#intro button").click()
     page.wait_for_function("actors().every(Boolean)", timeout=60000)
+    page.evaluate("""() => {
+      const check=(test,msg)=>{if(!test)throw Error(msg)}
+      const [hunter,,,,,,eduardo,esteban]=actors()
+      check(eduardo.root.scale.x<esteban.root.scale.x,'height')
+      for(const actor of [eduardo,esteban]){
+        check(actor.root.getObjectByName('Rotor').children.filter(o=>o.name==='Pala').length===3,'blades')
+        check(actor.canSpawn(Math.floor(actor.p.x*5),Math.floor(actor.p.z*5),actor.p.l),'spawn '+actor.root.name)
+      }
+      window.hits=0
+      const victim={x:17.28,z:21.51,l:0}
+      hunter.place({...victim,z:20.52},victim)
+      step(100)
+      check(!hits&&!clock43()[1],'peaceful')
+      for(const t of [17000,35000,49000,56000]){
+        skip43(t-clock43()[0])
+        check(clock43()[1],'outage '+t)
+        skip43(999)
+        check(clock43()[1]&&!hits,'safe outage')
+        skip43(1)
+        check(!clock43()[1],'light restored')
+      }
+      skip43(59999-clock43()[0])
+      check(!hits&&!clock43()[1],'minute')
+      skip43(1)
+      check(clock43()[1],'blackout')
+      hunter.place({...victim,z:20.52},victim)
+      step(115)
+      check(hits>0&&clock43()[1],'attack after blackout')
+      leave();enter()
+      check(clock43()[0]===0&&!clock43()[1],'adventure reset')
+    }""")
+    print("OK Adventure",flush=True)
     page.evaluate((root / "tests/gameplay.js").read_text())
     page.evaluate("leave();enter(false,true);mode.strike()")
     page.wait_for_function("!mode.intro||(step(2),false)", timeout=60000)
     page.evaluate("survivalTest()")
-    for enemy in ["chef", "blind", "strong", "gonzalo", "victor", "maria", "all"]:
+    for enemy in ["chef", "blind", "strong", "gonzalo", "victor", "maria", "eduardo", "esteban", "all"]:
         page.evaluate("leave()")
         page.locator("nav button").nth(0).click()
         page.locator(f'#roster button[data-enemy="{enemy}"]').click()
@@ -76,7 +108,7 @@ with sync_playwright() as pw:
         page.wait_for_function("!mode.intro||(step(1),false)", timeout=60000)
         page.evaluate("step(2)")
         ids = page.evaluate("roster34()")
-        expected = ["blind","chef","gonzalo","maria","strong","victor"] if enemy == "all" else [enemy]*4
+        expected = ["blind","chef","eduardo","esteban","gonzalo","maria","strong","victor"] if enemy == "all" else [enemy]*4
         assert sorted(ids) == expected, ids
         page.evaluate("step(15)")
         assert page.evaluate("mode.live.every(e=>e.p.l===0 && e.root.visible)")
@@ -84,7 +116,7 @@ with sync_playwright() as pw:
             page.evaluate("mixedGapTest()")
         page.evaluate("restart();step(2)")
         assert page.evaluate("mode.enemy") == enemy
-        if enemy in ("victor", "maria"):
+        if enemy in ("victor", "maria", "eduardo", "esteban"):
             page.evaluate("duoTest()")
         if enemy != "all":
             page.evaluate("""() => {

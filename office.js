@@ -351,12 +351,12 @@ function basementDoor(){
  }
 }
 function swing(dt){
- const near=!exploring&&(survival?horde.live:[hunter,wanderer,strongman,victor,maria]).some(hunter=>hunter&&!hunter.health.dead&&hunter.p.l===0&&Math.abs(hunter.p.x-stairDoorX)<1.65&&hunter.p.z>11.1&&hunter.p.z<13.52)||level===0&&Math.abs(x-stairDoorX)<1.95&&z>11.1&&z<13.52;
+ const near=!exploring&&(survival?horde.live:[hunter,wanderer,strongman,victor,maria,eduardo,esteban]).some(hunter=>hunter&&!hunter.health.dead&&hunter.p.l===0&&Math.abs(hunter.p.x-stairDoorX)<1.65&&hunter.p.z>11.1&&hunter.p.z<13.52)||level===0&&Math.abs(x-stairDoorX)<1.95&&z>11.1&&z<13.52;
  const target=near?Math.PI*.5:0;
  openAngle+=Math.sign(target-openAngle)*Math.min(dt*3.65,Math.abs(target-openAngle));
  leaf.rotation.y=-openAngle;
  const atServer=(u,v)=>Math.abs(u-17.45)<1.05&&Math.abs(v-12.41)<1
- const open=level===1&&atServer(x,z)||!exploring&&(survival?horde.live:[hunter,wanderer,strongman,victor,maria]).some(c=>c&&c.p.l===1&&atServer(c.p.x,c.p.z))
+ const open=level===1&&atServer(x,z)||!exploring&&(survival?horde.live:[hunter,wanderer,strongman,victor,maria,eduardo,esteban]).some(c=>c&&c.p.l===1&&atServer(c.p.x,c.p.z))
  serverGap+=Math.sign(+open-serverGap)*Math.min(dt*3,Math.abs(+open-serverGap))
  floors.serverIsOpen=serverGap>.83
  serverDoor.position.z=12.41-1.11*serverGap
@@ -2658,7 +2658,7 @@ function free(u,v){
  if(survival&&horde.live.some(e=>!e.health.dead&&e.p.l===level&&Math.hypot(e.p.x-u,e.p.z-v)<.57&&Math.hypot(e.p.x-u,e.p.z-v)<Math.hypot(e.p.x-x,e.p.z-z)))return false
  if(!survival){
  if(chef&&level===-1&&!chef.health.dead&&Math.hypot(chef.p.x-u,chef.p.z-v)<.65&&Math.hypot(chef.p.x-u,chef.p.z-v)<Math.hypot(chef.p.x-x,chef.p.z-z))return false;
- for(const enemy of [wanderer,strongman,victor,maria])if(enemy&&!enemy.health.dead&&enemy.p.l===level&&Math.hypot(enemy.p.x-u,enemy.p.z-v)<.6&&Math.hypot(enemy.p.x-u,enemy.p.z-v)<Math.hypot(enemy.p.x-x,enemy.p.z-z))return false;
+ for(const enemy of [wanderer,strongman,victor,maria,eduardo,esteban])if(enemy&&!enemy.health.dead&&enemy.p.l===level&&Math.hypot(enemy.p.x-u,enemy.p.z-v)<.6&&Math.hypot(enemy.p.x-u,enemy.p.z-v)<Math.hypot(enemy.p.x-x,enemy.p.z-z))return false;
  if(hunter&&!hunter.health.dead&&hunter.p.l===level&&Math.hypot(hunter.p.x-u,hunter.p.z-v)<.59&&Math.hypot(hunter.p.x-u,hunter.p.z-v)<Math.hypot(hunter.p.x-x,hunter.p.z-z))return false;
  }
  if(obstructs(u,v)||feet>headroom(u,v)+.001)return false
@@ -2759,13 +2759,36 @@ function label(){
  for(const i of [-1,0,1])for(const m of floors[i].building.children)if(m.userData.ink)m.material.color.setHex(m.userData.ink).multiplyScalar(night ? .19 : 1);
  uniforms.dim.value=+night;uniforms.flashlight.value=+torch;
 }
-mode.onclick=()=>{if(survival)return;night=!night;storm=performance.now()+3100;label()};
+// Brief outages change illumination only. Hostility starts at the final blackout.
+const countdown=document.createElement('span')
+countdown.style.cssText='font:clamp(15px,2vw,21px) Bebas;letter-spacing:.06em;background:#080e14bf;padding:7px;white-space:nowrap'
+mode.before(countdown)
+let adventureMs=0
+function advanceAdventure(ms){
+ const before=adventureMs
+ adventureMs=Math.min(63000,adventureMs+ms)
+ const dark=adventureMs>=60000
+ const flicker=light.checked&&[17000,35000,49000,56000].some(t=>adventureMs>=t&&adventureMs<t+1000)
+ if(night!==(dark||flicker)){
+  night=dark||flicker;uniforms.pulse.value=0;label()
+ }
+ if(before<60000&&dark){
+  countdown.style.color='#ff947c'
+  fx('hit',0)
+ }
+ if(!ms||Math.ceil(before/1000)!==Math.ceil(adventureMs/1000)||before<60000&&dark){
+  const seconds=Math.ceil((60000-adventureMs)/1000)
+  countdown.textContent=dark?'¡Corre!':'Apagón · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+ }
+ countdown.hidden=adventureMs>=63000
+}
+mode.onclick=()=>{if(!exploring)return;night=!night;storm=performance.now()+3100;label()};
 lamp.onclick=()=>{torch=!torch;label()};
 let survival=false,horde,axe
-let victor,maria
+let victor,maria,eduardo,esteban
 const duoLoads={}
 let strongman,strongmanLoad,wanderer, wandererLoad, chef, chefLoad, hunter, loading, combat
-floors.actors=()=>survival?(horde?.live||[]):[hunter,strongman,wanderer,chef,victor,maria].filter(Boolean)
+floors.actors=()=>survival?(horde?.live||[]):[hunter,strongman,wanderer,chef,victor,maria,eduardo,esteban].filter(Boolean)
 floors.occupants=()=>[...floors.actors().filter(e=>e.body().active).map(e=>e.p),{x,z,l:level}]
 const bruise=document.createElement('div')
 bruise.style.cssText='position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse,transparent 23%,#9c0c06b8 100%)'
@@ -2811,6 +2834,7 @@ function fx(kind,d){
  if(kind==='step')layer(145,.39*vol,audio.currentTime,.18)
  if(kind==='swing')layer(1700,.18*vol,audio.currentTime,.24)
  if(kind==='victor'){layer(4100,.78*vol,audio.currentTime,.065);layer(920,.48*vol,audio.currentTime+.012,.14)}
+ if(kind==='eduardo'||kind==='esteban'){layer(580,.6*vol,audio.currentTime,.11);layer(2820,.28*vol,audio.currentTime+.04,.17)}
  if(kind==='maria'){layer(175,.94*vol,audio.currentTime,.22);layer(2250,.22*vol,audio.currentTime+.045,.12)}
  if(kind==='bottle'){layer(91,.95*vol,audio.currentTime,.37);layer(390,.42*vol,audio.currentTime+.072,.19)}
  if(kind==='hit'){layer(230,.84,audio.currentTime,.31);layer(840,.28,audio.currentTime,.14)}
@@ -2832,13 +2856,15 @@ function loadChef(){
  }))).catch(err=>{chefImages=null;throw err})
 }
 function spawn(){
- for(const id of ['victor','maria']){
-  const current=id==='victor'?victor:maria
+ for(const [id,current] of Object.entries({victor,maria,eduardo,esteban})){
+  const load=id==='eduardo'||id==='esteban'?loadWind:loadDuo
   if(current)current.reset()
-  else if(!duoLoads[id])duoLoads[id]=loadDuo(id).then(factory=>{
+  else if(!duoLoads[id])duoLoads[id]=load(id).then(factory=>{
    const npc=makeHunt(T,world,floors,rise,factory(),struck,fx,lightActor)
    if(id==='victor')victor=npc
-   else maria=npc
+   else if(id==='maria')maria=npc
+   else if(id==='eduardo')eduardo=npc
+   else esteban=npc
   }).catch(err=>{delete duoLoads[id];console.error(err)})
  }
  if(strongman)strongman.reset()
@@ -2856,12 +2882,16 @@ function spawn(){
    console.error(err);loading=null;hint.textContent='No se pudo cargar a Gonzalo. Vuelve al menú y reintenta.';hint.style.opacity=1
  })
 }
+document.addEventListener('visibilitychange',()=>{
+ if(game.active)lastTime=performance.now()
+})
 function tick(t){
  if(!game.active)return;
  requestAnimationFrame(tick);
  const dtLift=Math.max(0,(t-lastTime)/1000);
  const dt=Math.min(.05,dtLift);lastTime=t;
- if(editor.open||survival&&horde.over)return
+ if(document.hidden||editor.open||survival&&horde.over)return
+ if(!survival&&!exploring&&adventureMs<63000)advanceAdventure(dtLift*1000)
  swing(dt);
  advanceLift(Math.min(.25,dtLift));
  const key=c=>+keys.has(c);
@@ -2895,15 +2925,15 @@ function tick(t){
  if(!exploring&&!survival){
  const player={x,z,l:level,feet,grounded},safe=passenger||inCar()||inThreshold()
  for(const npc of floors.actors()){
-  npc.tick(dt,player,npc===chef?passenger:safe,openAngle)
+  npc.tick(dt,player,npc===chef?passenger:safe,openAngle,adventureMs<60000,true)
   if(passenger)npc.root.visible=false
  }
  }
  // A still viewpoint doesn't need to redraw the full scene between lightning strikes.
  scenery.tick(dt);
- const view=[scenery.revision,floors.changeLog.length,feet,flyY,victor?.root.visible,maria?.root.visible,strongman?.root.visible,wanderer?.root.visible,chef?.root.visible,hunter?.root.visible,state,destination,carY,doorGap,openAngle,serverGap,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
- const swinging=!exploring&&combat.tick(dt,eye,[hunter,chef,wanderer,strongman,victor,maria].filter(Boolean),{x,z,l:level,feet,grounded},openAngle,passenger||inCar()||inThreshold(),night,torch,moving)
- if(view===lastView&&!victor?.root.visible&&!maria?.root.visible&&!strongman?.root.visible&&!wanderer?.root.visible&&!chef?.root.visible&&!hunter?.root.visible&&!swinging)return;
+ const view=[scenery.revision,floors.changeLog.length,feet,flyY,eduardo?.root.visible,esteban?.root.visible,victor?.root.visible,maria?.root.visible,strongman?.root.visible,wanderer?.root.visible,chef?.root.visible,hunter?.root.visible,state,destination,carY,doorGap,openAngle,serverGap,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
+ const swinging=!exploring&&combat.tick(dt,eye,[hunter,chef,wanderer,strongman,victor,maria,eduardo,esteban].filter(Boolean),{x,z,l:level,feet,grounded},openAngle,passenger||inCar()||inThreshold(),night,torch,moving)
+ if(view===lastView&&!eduardo?.root.visible&&!esteban?.root.visible&&!victor?.root.visible&&!maria?.root.visible&&!strongman?.root.visible&&!wanderer?.root.visible&&!chef?.root.visible&&!hunter?.root.visible&&!swinging)return;
  if(!survival&&lastView!==view)inspectPC();
  lastView=view;
  if(post&&dt>.04)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);
@@ -3270,8 +3300,11 @@ function enter(explore=false,zombies=false,enemy='gonzalo'){
  if(survival)horde.enemy=enemy
  combat=survival?horde:axe
  axe.ui.hidden=survival
- mode.hidden=survival
  exploring=!!explore
+ mode.hidden=!exploring
+ adventureMs=0
+ countdown.hidden=survival||exploring
+ countdown.style.color='#ffe1a3'
  root.classList.toggle('exploring',exploring);root.classList.remove('clean')
  shuffleWallpapers()
  focusedPC=null;boardReady=null;pcAction.hidden=true
@@ -3280,14 +3313,15 @@ function enter(explore=false,zombies=false,enemy='gonzalo'){
  lastView="";setLevel(0);resetLift();clear();x=17.28;z=21.51;yaw=-.135;pitch=-.046;
  exteriorLighting.dim.value=1;night=survival;torch=survival;label();quality=1;resizeGame();combat.reset()
  if(survival){
-  for(const npc of [hunter,chef,wanderer,strongman,victor,maria])npc?.reset()
+  for(const npc of [hunter,chef,wanderer,strongman,victor,maria,eduardo,esteban])npc?.reset()
  }else if(exploring){
   if(!post){makePost();resizeGame()}
-  for(const npc of [hunter,chef,wanderer,strongman,victor,maria])npc?.reset()
+  for(const npc of [hunter,chef,wanderer,strongman,victor,maria,eduardo,esteban])npc?.reset()
   const saved=survey.fromURL()
   if(saved)flyTo(saved)
- }else spawn()
+ }else{advanceAdventure(0);spawn()}
  hint.textContent=matchMedia('(pointer:coarse)').matches?'Lleva el círculo al borde para correr · Arrastra para mirar':'WASD · Moverse   /   Shift · Correr   /   Espacio · Saltar   /   Clic o X · Hacha   /   M · Menú';
+ if(!survival&&!exploring)hint.textContent='Explora durante un minuto. Cuando se vaya la luz definitivamente, te atacarán. · '+hint.textContent
  if(survival)hint.textContent=matchMedia('(pointer:coarse)').matches?'Arrastra para apuntar · 10 bajas = +1 vida':'Espacio · Saltar   /   Clic o X · Disparar    /    R · Recargar    /    10 bajas = +1 vida'
  const showTip=()=>{hint.style.opacity=1;tip=setTimeout(()=>hint.style.opacity=0,4300)}
  if(survival&&horde.intro){hint.style.opacity=0;horde.ready=showTip}else showTip()

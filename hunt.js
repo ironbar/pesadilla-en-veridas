@@ -4,8 +4,9 @@
 window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde){
  const strong=actor.strong,blind=actor.blind&&!horde,chef=actor.kitchen&&!horde,inside=p=>p.l===-1&&p.x>14&&p.x<28&&p.z>17&&p.z<22.5
  const whip=actor.id==='victor',bag=actor.id==='maria'
- const reachStart=whip?2.54:bag?1.19:strong?1.44:1.28
- const reachHit=whip?2.75:bag?1.34:strong?1.56:1.43
+ const junior=actor.id==='eduardo',senior=actor.id==='esteban'
+ const reachStart=junior?1.35:senior?1.49:whip?2.54:bag?1.19:strong?1.44:1.28
+ const reachHit=junior?1.48:senior?1.64:whip?2.75:bag?1.34:strong?1.56:1.43
  const W=175,D=113,N=W*D,L=N*3,R=.27
  // The blind variant cannot anticipate gaps, even when chasing in Survival.
  // Keep its routes separate from the sighted enemies in a mixed horde.
@@ -170,7 +171,9 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
  g.addColorStop(0,'#000b');g.addColorStop(1,'#0000');ctx.fillStyle=g;ctx.fillRect(0,0,64,64)
  const shadow=new T.Mesh(new T.PlaneGeometry(1.22,.83),new T.MeshBasicMaterial({transparent:true,map:new T.CanvasTexture(canvas),depthWrite:false}))
  shadow.rotation.x=-Math.PI/2;world.add(shadow)
- const patrol=(whip?[[9,6.1,1],[18.4,14,1],[17,14,0],[23.25,4.9,0],[17,16,-1],[17,15,0]]:
+ const patrol=(junior?[[23.25,10,0],[17,14,0],[18.4,14,1],[9,6.1,1],[17,15,0]]:
+  senior?[[18.4,14,1],[17,14,0],[17,16,-1],[29.5,13.8,-1],[17,15,0]]:
+  whip?[[9,6.1,1],[18.4,14,1],[17,14,0],[23.25,4.9,0],[17,16,-1],[17,15,0]]:
   bag?[[29.55,19.81,-1],[17,16,-1],[17,14,0],[23.25,10,0],[18.4,14,1],[25,18,1],[17,15,0]]:
   strong?[[23.3,17.4,0],[23.25,4.9,0],[17,14,0],[18.4,14,1],[9,6.1,1],[18.4,14,1],[17,16,-1],[29.5,13.8,-1],[17,16,-1],[23.25,10,0]]:blind?[[18.4,15,1],[4.1,8,1],[25,18,1],[17,15,0],[23.18,17.73,0],[17,16,-1],[5,16,-1],[17,15,0],[9,14,0]]:chef?[[16,19.67,-1],[22.86,19.68,-1],[26.83,19.72,-1],[16.98,17.84,-1],[20,19.68,-1]]:[[17.2,14.4,0],[17.1,18,0],[23.18,17.73,0],[18.4,14,1],[8.3,6.1,1],[28,17,1],[17,16,-1],[23,19.77,-1],[29.55,19.81,-1],[5,16,-1],[9,14,0]]).map(([x,z,l])=>({x,z,l}))
  const p={x:0,z:0,l:0}
@@ -264,14 +267,15 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   damage.reset();fall=0;root.rotation.set(0,0,0,'YXZ')
   shadow.scale.setScalar(1);shadow.rotation.y=0
   for(const s of spread)s.pivot.rotation.z=0
-  Object.assign(p,whip?{x:18.4,z:14,l:1}:bag?{x:17,z:16,l:-1}:strong?{x:23.3,z:10.4,l:0}:blind?{x:17,z:18,l:1}:chef?{x:21.7,z:19.66,l:-1}:{x:11.7,z:14.5,l:0})
+  Object.assign(p,junior?{x:23.18,z:17.73,l:0}:senior?{x:9,z:6.1,l:1}:whip?{x:18.4,z:14,l:1}:bag?{x:17,z:16,l:-1}:strong?{x:23.3,z:10.4,l:0}:blind?{x:17,z:18,l:1}:chef?{x:21.7,z:19.66,l:-1}:{x:11.7,z:14.5,l:0})
   time=phase=index=refresh=attack=cool=speed=run=0
   angle=strong?0:Math.PI/2;seen=null;goal=null;route=[]
   root.visible=shadow.visible=false
  }
  reset()
  const angleDiff=a=>Math.atan2(Math.sin(a),Math.cos(a))
- function tick(dt,player,safe,door){
+ function tick(dt,player,safe,door,peaceful=false,adventure=false){
+  if(peaceful){safe=true;seen=null;attack=0}
   activeBody=true;time+=dt;refresh-=dt;cool-=dt
   damage.tick(dt)
   if(health.dead){
@@ -290,6 +294,9 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   if(!blind&&(chef||time>3.9)&&sight&&(seen||range<3||Math.abs(angleDiff(aim-angle))<1.29)){
    seen={...player,until:time+6}
   }
+  // In Adventure the blackout alerts pursuers across floors. Keep the
+  // blind wanderer's random swings and the chef's kitchen boundary.
+  if(adventure&&!peaceful&&!safe&&!blind&&(!chef||inside(player)))seen={...player,until:time+6}
   if(horde)seen={...player,until:Infinity}
   if(seen&&time>seen.until)seen=null
   const lunge=horde&&health.disarmed
