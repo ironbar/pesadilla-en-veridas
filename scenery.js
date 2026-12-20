@@ -2,7 +2,7 @@
 // Instance ownership stays separate from the render batches. Only touched
 // instances need an undo matrix, including the floor strips cut out at runtime.
 window.makeScenery=function(T,floors,rise,lightActor){
- const types={Sofá:2,Estantería:2,Ordenador:1,Silla:1,Mesa:2,Estor:1,Cristal:1,Tabique:3,Puerta:2,Escultura:3,Televisor:1,Pizarra:2,Revestimiento:1,Mostrador:2,Maceta:1,Lámpara:1,Mueble:2}
+ const types={Coche:4,Servidor:3,Extintor:1,Sofá:2,Estantería:2,Ordenador:1,Silla:1,Mesa:2,Estor:1,Cristal:1,Tabique:3,Puerta:2,Escultura:3,Televisor:1,Pizarra:2,Revestimiento:1,Mostrador:2,Maceta:1,Lámpara:1,Mueble:2}
  let current=null
  function part(kind,build){
   const parent=current
@@ -36,7 +36,10 @@ window.makeScenery=function(T,floors,rise,lightActor){
  function remove(obj,l,point){
   if(obj.broken)return
   obj.broken=true;changed.add(obj)
-  fracture(obj,l,point)
+  if(obj.vehicle){
+   hide(...obj.vehicle.shadow)
+   wreck(obj.vehicle,l,point)
+  }else fracture(obj,l,point)
   for(const [mesh,i] of obj.pieces)hide(mesh,i)
   for(const mesh of obj.extras)mesh.visible=false
   for(const lamp of obj.lamps){const j=floors[l].lamps.indexOf(lamp);if(j>=0)floors[l].lamps.splice(j,1)}
@@ -133,16 +136,43 @@ window.makeScenery=function(T,floors,rise,lightActor){
   const count=kind==='Ordenador'?15:kind==='Cristal'?8:10
   // Brief chips and sparks have a short independent lifetime.
   for(let i=0;i<count&&effects.length<100;i++){
-   const m=new T.Mesh(chipGeometry,kind==='Ordenador'&&i<9?sparkMaterial:dustMaterial)
+   const m=new T.Mesh(chipGeometry,(kind==='Ordenador'||kind==='Coche')&&i<9?sparkMaterial:dustMaterial)
    m.position.set(point.x+rand()*.12,point.y-l*rise+rand()*.12,point.z+rand()*.12)
    m.scale.setScalar(kind==='Ordenador'?.032:.055+Math.random()*.045)
    m.rubble=true;floors[l].building.add(m)
    effects.push({m,l,v:new T.Vector3(rand()*3,1+Math.random()*2,rand()*3),life:.25+Math.random()*.4})
   }
  }
+ const tire=new T.TorusGeometry(.355,.145,8,24)
+ const steel=new T.MeshStandardMaterial({roughness:.43,metalness:.38})
+ function shatter({x,z},l,point){
+  const origin=new T.Vector3(point.x,point.y-l*rise,point.z)
+  for(let i=0;i<26;i++){
+   const at=new T.Vector3(x+rand()*2.2,1.14+rand()*.45,z+(i%2?.81:-.81))
+   fragment(l,chipGeometry,glassMaterial,at,new T.Quaternion(),new T.Vector3(.08+Math.random()*.14,.028,.13),new T.Color(0x82b2c8),origin,'Cristal')
+  }
+ }
+ function wreck({x,z,color},l,point){
+  const origin=new T.Vector3(point.x,point.y-l*rise,point.z)
+  const piece=(u,y,v,w,h,d,c,geo=rubbleGeometry,mat=steel)=>{
+   fragment(l,geo,mat,new T.Vector3(x+u,y,z+v),new T.Quaternion(),new T.Vector3(w,h,d),new T.Color(c),origin,'Coche')
+  }
+  for(const s of [-1,1]){
+   piece(2.07*s,.38,0,.12,.17,1.55,0x262930)
+   for(const t of [-1,1]){
+    piece(1.32*s,.34,.85*t,.67,.67,.21,0x171719,tire,rubbleMaterial)
+    piece(.48*s,.57,.88*t,.86,.61,.07,color)
+    piece(1.53*s,.82,.39*t,.93,.055,.74,color)
+    piece(2.08*s,.64,.59*t,.09,.15,.39,s<0?0xaf1321:0xc2cccf)
+    piece(.36*s,.37,.31*t,.65,.16,.43,0x353639)
+   }
+   piece(.5*s,1.42,0,.94,.055,1.29,color)
+  }
+  burst(l,point,'Coche')
+ }
  function fracture(obj,l,point){
   const origin=new T.Vector3(point.x,point.y-l*rise,point.z)
-  const pieces=obj.pieces.map(([mesh,i])=>{
+  const pieces=obj.pieces.slice(0,128).map(([mesh,i])=>{
    const matrix=new T.Matrix4();mesh.getMatrixAt(i,matrix)
    const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3()
    matrix.decompose(p,q,s)
@@ -276,14 +306,17 @@ window.makeScenery=function(T,floors,rise,lightActor){
    if(!b.visible)continue
    b.updateWorldMatrix(true,true)
    for(const o of b.children){
-    if(!o.visible||o.rubble)continue
+    if(!o.visible||o.rubble||o.userData.shadow)continue
     if(!o.isInstancedMesh){moving.push(o);continue}
     if(!bounds.has(o)){
+     // Vehicles are built at full size, with their origin at road level.
      const list=new Float32Array(4*o.count)
+     if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
+     const sphere=o.geometry.boundingSphere
      for(let i=0;i<o.count;i++){
       o.getMatrixAt(i,matrix);matrix.premultiply(o.matrixWorld)
-      center.setFromMatrixPosition(matrix).toArray(list,4*i)
-      list[4*i+3]=matrix.getMaxScaleOnAxis()*.88
+      center.copy(sphere.center).applyMatrix4(matrix).toArray(list,4*i)
+      list[4*i+3]=matrix.getMaxScaleOnAxis()*sphere.radius
      }
      bounds.set(o,list)
     }
@@ -318,6 +351,10 @@ window.makeScenery=function(T,floors,rise,lightActor){
   if(owner){
    if(owner.broken)return
    changed.add(owner);owner.hp-=power
+   if(owner.vehicle&&owner.vehicle.windows.visible){
+    owner.vehicle.windows.visible=false
+    shatter(owner.vehicle,owner.l,point)
+   }
    if(owner.hp>0){burst(owner.l,point,owner.kind);return owner.kind+' · '+owner.hp}
    remove(owner,owner.l,point)
    return owner.kind+' ×'
@@ -335,6 +372,7 @@ window.makeScenery=function(T,floors,rise,lightActor){
   }
   for(const obj of changed){
    obj.broken=false;obj.hp=types[obj.kind]
+   if(obj.vehicle)obj.vehicle.windows.visible=true
    for(const mesh of obj.extras)mesh.visible=true
    for(const lamp of obj.lamps)if(!floors[obj.l].lamps.includes(lamp))floors[obj.l].lamps.push(lamp)
    for(const w of obj.colliders){

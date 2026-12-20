@@ -231,7 +231,7 @@ window.makeFleet=function(T,uniforms,torchGLSL){
    void main(){coord=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec2 coord;
    void main(){vec2 q=coord*coord;gl_FragColor=vec4(.014,.016,.02,.75*(1.-smoothstep(.18,1.,dot(q,q))));}`})
- return (parent,placements)=>{
+ return (parent,placements,owners)=>{
   const shadows=new T.InstancedMesh(ground,shade,placements.length)
   const dummy=new T.Object3D()
   placements.forEach(([type,x,y,z,turn],i)=>{
@@ -240,6 +240,33 @@ window.makeFleet=function(T,uniforms,torchGLSL){
    dummy.updateMatrix();shadows.setMatrixAt(i,dummy.matrix)
   })
   parent.add(shadows)
+  if(owners){
+   // Garage cars have individual window panes as a group. Keep the much
+   // larger decorative exterior fleet on the original batched path.
+   shadows.userData.shadow=true
+   placements.forEach(([type,x,y,z,turn,color],i)=>{
+    const source=design(type),metal=[],windows=[]
+    const indices=source.index.array,tone=source.attributes.tone
+    for(let j=0;j<indices.length;j+=3){
+     const list=tone.getW(indices[j])===1?windows:metal
+     list.push(indices[j],indices[j+1],indices[j+2])
+    }
+    const obj=owners[i]
+    obj.vehicle={x,z,color,shadow:[shadows,i]}
+    for(const list of [metal,windows]){
+     const geometry=new T.BufferGeometry()
+     for(const [name,attr] of Object.entries(source.attributes))geometry.setAttribute(name,attr)
+     geometry.setIndex(list)
+     const mesh=new T.InstancedMesh(geometry,mat,1)
+     dummy.position.set(x,y,z);dummy.scale.setScalar(1);dummy.rotation.y=turn;dummy.updateMatrix()
+     mesh.setMatrixAt(0,dummy.matrix);mesh.setColorAt(0,new T.Color(color).convertLinearToSRGB())
+     mesh.owners=[obj];parent.add(mesh)
+     if(list===windows)obj.vehicle.windows=mesh
+     else obj.pieces.push([mesh,0])
+    }
+   })
+   return
+  }
   const groups=new Map()
   for(const p of placements){
    const k=p[0]+':'+Math.floor(p[1]/24)+':'+Math.floor(p[3]/24)

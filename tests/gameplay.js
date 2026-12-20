@@ -117,6 +117,32 @@
   check(label.includes('Televisor')&&debris33().count>count,'TV '+x+' '+z+' '+label+' '+JSON.stringify(state32()))
  }
  resetScene()
+ for(const [l,x,z,kind] of [[-1,15.74,6.99,'Estantería'],[-1,15.864,17.893,'Mueble'],
+    [1,14.07,8.23,'Servidor'],[0,14.22,16.65,'Tabique'],[0,21.54,18.43,'Mueble']]){
+  const w=floors[l].walls.find(w=>w.owner?.kind===kind&&x>w[0]&&x<w[1]&&z>w[2]&&z<w[3])
+  check(w,'missing '+kind)
+  floors.hit({owner:w.owner,point:{x,y:l*3.4+1,z}},4)
+  check(!floors[l].walls.includes(w)&&w.owner.pieces.every(([m,i])=>m.removed.has(i)),'incomplete destruction '+kind)
+ }
+ resetScene()
+ const garage=floors[-1]
+ const cars=garage.walls.map(w=>w.owner).filter(o=>o?.vehicle)
+ check(cars.length===3,'garage vehicles')
+ for(const car of cars){
+  const {z,windows}=car.vehicle
+  const wall=car.colliders[0]
+  const before=debris33().count
+  const stroke=()=>chop(6.14,z,Math.PI/2,-.77,-1)
+  const label=stroke()
+  check(label.includes('Coche')&&!windows.visible&&garage.walls.includes(wall),'hood '+z+' '+label)
+  for(let i=0;i<3;i++)stroke()
+  check(car.broken&&!garage.walls.includes(wall)&&debris33().count>before+30,'wreck '+z)
+  for(let i=0;i<55;i++)movePlayer(-.05,0,.025)
+  check(state32().x<4,'garage passage')
+ }
+ resetScene()
+ check(cars.every(c=>c.hp===4&&c.vehicle.windows.visible&&garage.walls.includes(c.colliders[0])),'garage reset')
+ check(lengths()===initial&&debris33().count===0,'wreck cleanup')
  const below=chop(15.43,4.63,0,-1.43)
  check(below.includes('Pared debajo')&&!floors.holes.length,'wall below '+below)
  check(chop(12.5,2.2,0,-1.43,-1).includes('Cimientos'),'basement feedback')
@@ -185,6 +211,13 @@
   check(blind.p.l===-1,'blind pursuit did not fall')
  }
  window.survivalTest=()=>{
+  restart()
+  stand(3,12,-1,0,0,-.45);step(2)
+  swing32();step(22)
+  check(cars[1].hp===2&&!cars[1].vehicle.windows.visible,'shotgun car damage')
+  swing32();step(22)
+  check(cars[1].broken,'shotgun car destruction')
+
   restart()
   stand(player.x,player.z,0,.77,0,-1.43)
   const e=addZombie({x:player.x,z:5.2,l:0},player)

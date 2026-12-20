@@ -9,7 +9,7 @@ window.loadDuo=(()=>{
   root.scale.setScalar(m?.000962:.00102)
   skin.color.setHex(m?0xe7ad94:0xb57451)
   const gold=mat(0xe4b26b,.28,.68)
-  const contour=m?[[0,0,66,66],[.05,38,78,8],[.16,62,81,-55],[.36,74,85,-96],[.58,78,82,-112],[.75,79,84,-108],[.9,68,64,-89],[1,0,-13,-13]]:
+  const contour=m?[[0,0,66,66],[.05,39,78,8],[.16,59,81,-55],[.36,74,85,-96],[.58,78,82,-112],[.75,79,84,-108],[.9,68,64,-89],[1,0,-13,-13]]:
    [[0,0,59,59],[.035,35,80,10],[.15,61,83,-50],[.33,70,78,-97],[.56,77,82,-112],[.76,78,78,-108],[.9,62,55,-86],[.97,35,27,-54],[1,0,-12,-12]]
   const face=grid(head,mat(0xffffff,.82,0,map),96,76,(u,v)=>{
    const a=PI*(2*u-1),c=cos(a),[f,w,front,back]=sample(contour,v*(contour.length-1))
@@ -18,7 +18,7 @@ window.loadDuo=(()=>{
    let z=(front+back)/2+(front-back)/2*Math.sign(c)*abs(c)**.76
    if(c>0)z+=min(1,c*4)*((m?22:30)*bump(0,89,13,16)+14*bump(0,108,10,30)+7*bump(15,86,8,7)
     -7*bump(34,124,21,11)+5*bump(38,142,24,10)+6*bump(43,97,26,17)+6*bump(0,51,34,11))
-   return [x,y+max(0,54-y)*.57*(1-c)+10*exp(-((y/13)**2)),z]
+   return [x,y+max(0,54-y)*.57*(1-c)+(m?13:10)*exp(-((y/13)**2)),z]
   })
   const uv=face.geometry.attributes.uv
   for(let j=0;j<=76;j++)for(let i=0;i<=96;i++)uv.setY(j*97+i,sample(contour,j/76*(contour.length-1))[0])
@@ -41,11 +41,11 @@ window.loadDuo=(()=>{
    }
    // Off-centre part and swept layers of hair, with a longer left side.
    threads=colors
-   ball(head,mat(0x875b45),0,154,-38,92,91,101)
+   ball(head,mat(0xac805e),0,152,-38,92,87,98)
    for(const side of [-1,1])for(let i=0;i<32;i++){
     const f=i/31,X=side*98,z=101-199*f,end=side<0?-248:-139
-    const rows=[[15+side*2,236-140*(f-.41)**2,z*.78-13,1],
-     [side*36,231-138*(f-.41)**2,z*.99-15,13],[X*(side<0?.58:.76),192-22*f,z*1.04-10,20],
+    const rows=[[15-side*3,240-124*(f-.41)**2,z*.78-13,6],
+     [side*36,240-122*(f-.41)**2,z*.99-15,13],[X*(side<0?.62:.77),199-22*f,z*1.04-10,21],
      [X,103,z-1,18],[X*1.14,9,z*1.15+6,21],
      [X*1.26,end*.57,z*1.47+11,21],[X*1.36,end+65*rnd(),z*1.72,1]]
     const wave=rnd()*PI*2
@@ -56,23 +56,30 @@ window.loadDuo=(()=>{
    }
   }
   const neck=suit(root,skin,[[1365,64,69],[1450,51,56],[1555,48,53]])
-  const body=part(m?'Jersey de cuello alto':'Chaqueta'),shirt=mat(m?0xf5e7db:0x343338)
+  const body=part(m?'Jersey de cuello alto':'Chaqueta'),shirt=mat(m?0xf5e7db:0x494749)
   suit(body,shirt,m?[[890,148,100],[926,161,109],[1040,137,90],[1120,133,98],[1240,168,122],[1310,179,128],[1390,187,95],[1426,157,86],[1453,65,57]]:
-   [[883,145,98],[915,172,111],[1010,165,116],[1250,196,121],[1360,210,119],[1408,194,105],[1444,107,81],[1455,64,59]],3)
+   [[883,170,102],[915,176,112],[1010,178,117],[1250,192,121],[1360,205,119],[1408,182,105],[1444,107,81],[1455,64,59]],3)
   if(m){
    suit(body,shirt,[[1430,82,73],[1464,68,65],[1478,70,65],[1490,63,61],[1513,65,62],[1516,47,45]],1)
   }else{
-   suit(body,black,[[1409,119,90],[1458,88,78],[1480,82,74],[1482,54,55]])
-   const tape=mat(0x008f9d)
+   // Charcoal overshirt, folded collar and a narrow teal inner layer.
+   const stitch=mat(0x686566),placket=mat(0x383638),lining=mat(0x138c91)
+   suit(body,lining,[[1388,65,84],[1430,76,108],[1476,66,79],[1484,55,70]])
+   suit(body,placket,[[1416,106,82],[1464,89,77],[1493,77,66],[1495,63,59]])
    for(const s of [-1,1]){
-    rod(body,tape,[s*76,1462,60],[s*59,1380,119],7)
-    rod(body,tape,[s*59,1380,119],[0,1144,138],7)
-    rod(body,black,[s*164,1396,58],[s*85,1430,67],9)
+    grid(body,shirt,20,20,(u,v)=>{
+     const [a,b,c,d,e,f]=sample([[9,1400,131,84,1355,123],[32,1458,103,114,1418,84],[70,1491,39,109,1440,9],[26,1491,-64,45,1441,-90]],3*v)
+     return [s*(a+u*(d-a)),b+u*(e-b),c+u*(f-c)+8*sin(PI*u)]
+    },false)
+    rod(body,lining,[s*34,1457,103],[s*5,1397,128],5)
+    rod(body,stitch,[s*107,1432,13],[s*185,1406,38],2)
    }
-   rod(body,black,[0,925,112],[0,1390,123],4)
-   const badge=mesh(body,new T.BoxGeometry(69,92,6),mat(0xd0d5da))
-   badge.position.set(0,1100,139)
-   rod(body,tape,[-32,1134,143],[32,1134,143],6)
+   const seam=[[893,110],[935,120],[1040,124],[1150,125],[1260,128],[1360,127],[1404,117]]
+   grid(body,placket,6,36,(u,v)=>{
+    const [y,z]=sample(seam,v*6)
+    return [32*u-16,y,z+2*sin(PI*u)]
+   },false)
+   for(const [y,z] of seam.slice(1))ball(body,black,0,y,z+5,6,6,3)
   }
   return {neck,body,shirt,threads}
  }
@@ -127,7 +134,7 @@ window.loadDuo=(()=>{
  return async id=>{
   const m=id==='maria'
   if(!maps.has(id)){
-   const image=new Image();image.src=id+'-uv.webp'
+   const image=new Image();image.src=id+'-uv.webp?v=40'
    maps.set(id,image.decode().then(()=>{
     const map=new THREE.Texture(image);map.colorSpace=THREE.SRGBColorSpace;map.needsUpdate=true
     return map

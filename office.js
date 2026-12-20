@@ -43,7 +43,7 @@ function block(x,z,w,d,top=Infinity){
  if(scenery.owner){wall.owner=scenery.owner;scenery.owner.colliders.push(wall)}
  walls.push(wall)
  if(Number.isFinite(top))floors[level].supports.push(wall)
- shadow(x,z,w,d)}
+ if(scenery.owner?.kind!=='Coche')shadow(x,z,w,d)}
 function box(x,y,z,w,h,d,c,k=0,shape='cube',ry=0,rz=0,rx=0){
  if(w<=0||h<=0||d<=0)return;
  if(quarterTurn){
@@ -456,12 +456,22 @@ function basement(){
   box(x,3.04,z,1.19,.09,.32,steel);box(x,2.984,z,1.12,.028,.245,0xe5f4ff,4);
  }
  // Washroom
- solid(11.21,8.92,1.45,.13,2.26,charcoal);
- cylinder(11.28,.23,8.29,.31,.45,white);block(11.28,8.28,.61,.85);
- solid(12.16,10.92,.16,3.92,2.18,charcoal);
- box(11.2,.54,9.52,.58,.92,.27,white);cylinder(11.2,.24,10,.31,.46,white);block(11.2,9.8,.63,1.16);
- solid(13.58,10.96,.62,2.45,.82,white);box(13.88,1.64,10.96,.07,1.36,2.4,steel,10);
- for(const z of [10.35,11.51]){cylinder(13.55,.84,z,.248,.08,steel);cylinder(13.76,.962,z,.03,.23,steel)}
+ part('Tabique',()=>{
+  solid(11.21,8.92,1.45,.13,2.26,charcoal);
+ })
+ part('Mueble',()=>{
+  cylinder(11.28,.23,8.29,.31,.45,white);block(11.28,8.28,.61,.85);
+ })
+ part('Tabique',()=>{
+  solid(12.16,10.92,.16,3.92,2.18,charcoal);
+ })
+ part('Mueble',()=>{
+  box(11.2,.54,9.52,.58,.92,.27,white);cylinder(11.2,.24,10,.31,.46,white);block(11.2,9.8,.63,1.16);
+ })
+ part('Mueble',()=>{
+  solid(13.58,10.96,.62,2.45,.82,white);box(13.88,1.64,10.96,.07,1.36,2.4,steel,10);
+  for(const z of [10.35,11.51]){cylinder(13.55,.84,z,.248,.08,steel);cylinder(13.76,.962,z,.03,.23,steel)}
+ })
  lowerLobby();garage();laboratory();auditorium();canteen();billiards();
 }
 function garage(){
@@ -495,8 +505,10 @@ function garage(){
  for(let j=0;j<28;j++)box(.14,.083+j*.092,4.33,.09,.086,4.56,steel,10);
  for(const z of [1.98,6.68]){
   box(.19,1.36,z,.24,2.72,.156,black);
-  cylinder(.65,.42,z,.087,.84,yellow);block(.65,z,.18,.18);
-  for(const y of [.28,.58])cylinder(.65,y,z,.089,.14,black);
+  part('Mueble',()=>{
+   cylinder(.65,.42,z,.087,.84,yellow);block(.65,z,.18,.18);
+   for(const y of [.28,.58])cylinder(.65,y,z,.089,.14,black);
+  })
  }
  box(.18,2.72,4.33,.26,.19,4.92,black);
  textPanel('ACCESO VEHÍCULOS',.324,2.72,4.33,1.84,.19,Math.PI/2,'#1b3735');
@@ -504,40 +516,44 @@ function garage(){
  for(const side of [-1,1])box(4.56,.009,4.33+side*.25,.84,.015,.103,white,0,'cube',-side*.67);
  box(5.22,.009,4.33,1.88,.015,.103,white);
  const parked=[['estate',3,0,15.85,0,0x405166],['van',3,0,9.25,0,0xaeb2b0],['saloon',3,0,19.15,0,0x892c33]]
- for(const [,x,,z] of parked)block(x,z,4.28,1.97)
- fleet(building,parked)
+ const cars=parked.map(([,x,,z])=>part('Coche',()=>block(x,z,4.28,1.97)))
+ fleet(building,parked,cars)
 }
 function laboratory(){
- solid(18,.6,7.13,.91,.86,0xb6c2c9);
- box(18, .898,.6,7.19,.08,1,0xebf4f5);
- for(let x=14.98;x<21.7;x+=1.01){
-  box(x,1.97,.314,.97,.83,.46,white);box(x,1.97,.55,.86,.69,.027,0x74828b);
-  box(x,1.5,.48,.97,.038,.105,0xdeffff,5);
-  box(x,.43,1.068,.955,.71,.03,white);box(x,.69,1.102,.29,.025,.05,steel);
- }
- for(const x of [15.5,19.86]){
-  box(x,1.2,.78,.86,.54,.44,0xadb8b8);
-  box(x-.116,1.2,1.013,.48,.32,.04,0x123744);
-  for(let j=0;j<13;j++)box(x-.33+j*.035,1.2+.074*Math.sin(j*.94),1.042,.035,.012,.01,0x41eeac,5);
-  for(let j=0;j<3;j++)box(x+.26,1.07+j*.13,1.061,.079,.045,.079,black,0,'tube',0,0,Math.PI/2);
- }
- for(let j=0;j<8;j++){cylinder(16.53+j*.23,1.06,.76,.081,.26,0x547878);cylinder(16.53+j*.23,1.209,.76,.048,.051,0x35678a)}
+ part('Mostrador',()=>{
+  solid(18,.6,7.13,.91,.86,0xb6c2c9);
+  box(18, .898,.6,7.19,.08,1,0xebf4f5);
+  for(let x=14.98;x<21.7;x+=1.01){
+   box(x,1.97,.314,.97,.83,.46,white);box(x,1.97,.55,.86,.69,.027,0x74828b);
+   box(x,1.5,.48,.97,.038,.105,0xdeffff,5);
+   box(x,.43,1.068,.955,.71,.03,white);box(x,.69,1.102,.29,.025,.05,steel);
+  }
+  for(const x of [15.5,19.86]){
+   box(x,1.2,.78,.86,.54,.44,0xadb8b8);
+   box(x-.116,1.2,1.013,.48,.32,.04,0x123744);
+   for(let j=0;j<13;j++)box(x-.33+j*.035,1.2+.074*Math.sin(j*.94),1.042,.035,.012,.01,0x41eeac,5);
+   for(let j=0;j<3;j++)box(x+.26,1.07+j*.13,1.061,.079,.045,.079,black,0,'tube',0,0,Math.PI/2);
+  }
+  for(let j=0;j<8;j++){cylinder(16.53+j*.23,1.06,.76,.081,.26,0x547878);cylinder(16.53+j*.23,1.209,.76,.048,.051,0x35678a)}
+ })
  desk(15.84,3.77,-1);desk(20.28,3.77,-1);
  function rack(x,z,angle){
   const dx=angle ? .7:2.43,dz=angle?2.43:.7;
-  block(x,z,dx,dz);
-  for(const i of [-1,1])for(const j of [-1,1])box(x+i*(dx/2-.04),1.21,z+j*(dz/2-.04),.073,2.42,.073,0x425369);
-  for(let k=0;k<5;k++){
-   const y=.18+k*.54;
-   box(x,y,z,dx,.06,dz,0xb76b33);
-   for(let j=-1;j<=1;j++){
-    if(rnd()<.21)continue;
-    const a=x+(angle?0:j*.745),b=z+(angle?j*.745:0),h=.23+rnd()*.21;
-    box(a,y+.03+h/2,b,.65,h,.61,rnd()<.75?0xb28f65:0x878884,11);
-    box(a,y+.032+h,b,.088,.007,.614,0xdac298);
-    box(a+(angle?(x<25?.328:-.328):0),y+.18,b+(angle?0:.307),angle?.006:.19,.089,angle?.19:.006,white);
+  part('Estantería',()=>{
+   block(x,z,dx,dz);
+   for(const i of [-1,1])for(const j of [-1,1])box(x+i*(dx/2-.04),1.21,z+j*(dz/2-.04),.073,2.42,.073,0x425369);
+   for(let k=0;k<5;k++){
+    const y=.18+k*.54;
+    box(x,y,z,dx,.06,dz,0xb76b33);
+    for(let j=-1;j<=1;j++){
+     if(rnd()<.21)continue;
+     const a=x+(angle?0:j*.745),b=z+(angle?j*.745:0),h=.23+rnd()*.21;
+     box(a,y+.03+h/2,b,.65,h,.61,rnd()<.75?0xb28f65:0x878884,11);
+     box(a,y+.032+h,b,.088,.007,.614,0xdac298);
+     box(a+(angle?(x<25?.328:-.328):0),y+.18,b+(angle?0:.307),angle?.006:.19,.089,angle?.19:.006,white);
+    }
    }
-  }
+  })
  }
  for(const x of [15.74,18.35,20.94])rack(x,6.99,false);
  for(const z of [1.68,4.5,7.32,10.14,12.96]){if(z<12)rack(24.82,z,true);if(z>3)rack(22.59,z,true)}
@@ -575,24 +591,30 @@ function lowerLobby(){
   box(x,.02,15.91,.158,.014,1.56,steel,10)
   for(const side of [-1,1]){
    const z=15.91+side*.735
-   solid(x-.413,z,.785,.048,2.218,white)
-   box(x-.705,1.05,z-side*.045,.045,.186,.057,steel,10)
-   box(x-.644,1.072,z-side*.086,.157,.026,.028,black)
-   for(const y of [.22,1.93])cylinder(x-.05,y,z,.013,.087,steel,10)
+   part('Puerta',()=>{
+    solid(x-.413,z,.785,.048,2.218,white)
+    box(x-.705,1.05,z-side*.045,.045,.186,.057,steel,10)
+    box(x-.644,1.072,z-side*.086,.157,.026,.028,black)
+    for(const y of [.22,1.93])cylinder(x-.05,y,z,.013,.087,steel,10)
+   })
   }
  }
  // Door leaves parked against the returns of the corridor.
  for(const [x,z,turn] of [[16.39,14.54,0],[16.469,17.659,0],[28.7,20.506,1]]){
   const w=turn?1.26:.052,d=turn?.052:1.22
-  box(x,1.106,z,w,2.154,d,0xe8e4dd)
-  block(x,z,w,d)
-  box(x+(turn?.46:.075),1.04,z+(turn?-.069:.426),turn?.192:.029,.032,turn?.03:.186,steel,10)
+  part('Puerta',()=>{
+   box(x,1.106,z,w,2.154,d,0xe8e4dd)
+   block(x,z,w,d)
+   box(x+(turn?.46:.075),1.04,z+(turn?-.069:.426),turn?.192:.029,.032,turn?.03:.186,steel,10)
+  })
  }
  textPanel('SALIDA',17.12,2.386,17.09,.61,.17,0,'#155e43')
  firePoint(18.14,17.205,0,false)
- solid(13.319,15.168,1.239,.041,2.182,0x636661)
- box(12.83,1.084,15.213,.045,.147,.044,steel,10)
- box(12.907,1.118,15.255,.185,.029,.03,steel,10)
+ part('Puerta',()=>{
+  solid(13.319,15.168,1.239,.041,2.182,0x636661)
+  box(12.83,1.084,15.213,.045,.147,.044,steel,10)
+  box(12.907,1.118,15.255,.185,.029,.03,steel,10)
+ })
  box(25.02,1.1,14.918,.111,.119,.032,white)
 }
 function highWindow(x,y,z,w,rot=false){
@@ -773,25 +795,31 @@ function auditorium(){
  box(34.54,1.01,11.88,.05,.22,.05,steel)
  ball(34.54,1.208,11.88,.206,.206,.065,0x292731,0)
  // Easel in the corner and a lectern facing the audience.
- block(32.14,15.02,.52,.67)
- for(const d of [-1,1])beam([31.94,.025,15.02+d*.31],[32.12,1.83,15.02+d*.2],.018,steel)
- beam([32.41,.025,15.02],[32.12,1.74,15.02],.018,steel)
- box(32.027,1.302,15.02,.044,1.054,.72,white,0,'cube',0,-.10)
- box(31.94,.78,15.02,.09,.028,.74,steel)
+ part('Pizarra',()=>{
+  block(32.14,15.02,.52,.67)
+  for(const d of [-1,1])beam([31.94,.025,15.02+d*.31],[32.12,1.83,15.02+d*.2],.018,steel)
+  beam([32.41,.025,15.02],[32.12,1.74,15.02],.018,steel)
+  box(32.027,1.302,15.02,.044,1.054,.72,white,0,'cube',0,-.10)
+  box(31.94,.78,15.02,.09,.028,.74,steel)
+ })
  // Slim decorative firs along the return wall.
  for(const [x,h] of [[28.42,1.37],[29.1,1.92],[29.83,1.57]]){
-  block(x,16.56,.28,.28)
-  cylinder(x,.038,16.56,.14,.026,black)
-  cylinder(x,h/2,16.56,.016,h,0x72583e)
-  for(let i=0;i<11;i++)for(let j=0;j<7;j++){
-   const a=j*.898+2.4*i,r=h*(.098-.008*i)
-   box(x+r*.68*Math.sin(a),h*(.45+.051*i),16.56+r*.68*Math.cos(a),r*.75,.065,r*1.78,i%2?0x21422d:0x2d5233,0,'leaf',a,0,.46)
-  }
+  part('Maceta',()=>{
+   block(x,16.56,.28,.28)
+   cylinder(x,.038,16.56,.14,.026,black)
+   cylinder(x,h/2,16.56,.016,h,0x72583e)
+   for(let i=0;i<11;i++)for(let j=0;j<7;j++){
+    const a=j*.898+2.4*i,r=h*(.098-.008*i)
+    box(x+r*.68*Math.sin(a),h*(.45+.051*i),16.56+r*.68*Math.cos(a),r*.75,.065,r*1.78,i%2?0x21422d:0x2d5233,0,'leaf',a,0,.46)
+   }
+  })
  }
- solid(26.57,12.48,.65,.52,1.041,0x413839,8)
- box(26.57,1.107,12.48,.794,.06,.65,oak,18,'cube',0,0,.19)
- beam([26.34,1.19,12.31],[26.4,1.55,12.31],.013,black)
- beam([26.4,1.55,12.31],[26.59,1.59,12.37],.02,black)
+ part('Mueble',()=>{
+  solid(26.57,12.48,.65,.52,1.041,0x413839,8)
+  box(26.57,1.107,12.48,.794,.06,.65,oak,18,'cube',0,0,.19)
+  beam([26.34,1.19,12.31],[26.4,1.55,12.31],.013,black)
+  beam([26.4,1.55,12.31],[26.59,1.59,12.37],.02,black)
+ })
 
 }
 function beam(a,b,r,color){
@@ -935,71 +963,79 @@ function canteen(){
 
  cylinder(14.35,1.147,20,.022,.402,steel,10);box(14.519,1.343,20,.382,.042,.044,steel,10)
  for(const z of [17.686,21.882]){
-  solid(14.59,z,.974,.907,2.222,0x787674,10)
-  box(15.086,1.48,z,.035,.875,.804,black)
-  box(15.115,1.46,z,.033,.04,.825,steel,10)
-  box(15.121,.778,z,.041,.037,.72,steel,10)
+  part('Mueble',()=>{
+   solid(14.59,z,.974,.907,2.222,0x787674,10)
+   box(15.086,1.48,z,.035,.875,.804,black)
+   box(15.115,1.46,z,.033,.04,.825,steel,10)
+   box(15.121,.778,z,.041,.037,.72,steel,10)
+  })
  }
  for(const z of [19.44,20.53,20.68]){
   cylinder(14.53,1.056,z,.049,.22,0x51906e)
   cylinder(14.53,1.18,z,.024,.054,white)
  }
  // Coffee island, shelves and potted herbs.
- block(16.88,21.254,.785,2.161)
- box(16.88,1.037,21.254,.832,.092,2.178,white)
- box(16.88,.078,21.254,.822,.127,2.17,white)
- // Stacked timber crates. Alternate upright books and flat piles.
- const spines=[0x333737,0x8b4025,0xe0ca99,0x446063,0xb4a87a,0x304533]
- for(let i=0;i<4;i++)for(let j=0;j<2;j++){
-  const z=20.47+i*.525,y=j?.578:.142
-  for(let k=0;k<5;k++)box(16.889,y+.21,z+(k-2)*.098,.02,.42,.091,0x735236,8)
-  for(let k=0;k<5;k++){
-   const c=spines[(2*i+j+k)%6],h=.232+.032*((i+3*k+j)%5)
-   if((i+j)%3===0)box(17.093,y+.025+k*.053,z+.023*Math.sin(k),.247,.048,.329,c)
-   else{
-    const v=z-.183+k*.063
-    box(17.08,y+h/2,v,.238,h,.058,c)
-    box(17.201,y+h-.057,v,.006,.011,.05,0xdfcc9f)
+ part('Mostrador',()=>{
+  block(16.88,21.254,.785,2.161)
+  box(16.88,1.037,21.254,.832,.092,2.178,white)
+  box(16.88,.078,21.254,.822,.127,2.17,white)
+  // Stacked timber crates. Alternate upright books and flat piles.
+  const spines=[0x333737,0x8b4025,0xe0ca99,0x446063,0xb4a87a,0x304533]
+  for(let i=0;i<4;i++)for(let j=0;j<2;j++){
+   const z=20.47+i*.525,y=j?.578:.142
+   for(let k=0;k<5;k++)box(16.889,y+.21,z+(k-2)*.098,.02,.42,.091,0x735236,8)
+   for(let k=0;k<5;k++){
+    const c=spines[(2*i+j+k)%6],h=.232+.032*((i+3*k+j)%5)
+    if((i+j)%3===0)box(17.093,y+.025+k*.053,z+.023*Math.sin(k),.247,.048,.329,c)
+    else{
+     const v=z-.183+k*.063
+     box(17.08,y+h/2,v,.238,h,.058,c)
+     box(17.201,y+h-.057,v,.006,.011,.05,0xdfcc9f)
+    }
    }
   }
- }
- for(const z of [20.799,21.843])for(let i=0;i<13;i++){
-  ball(17.31+.027*Math.sin(i),1.143-i*.051,z+.063*Math.cos(i*3),.061,.126,.045,i%2?0x364825:0x628139,i*.87)
- }
- for(const y of [.095,.553])box(16.88,y,21.254,.747,.048,2.121,oak,18)
- for(let i=0;i<=4;i++)box(16.88,.52,20.206+i*.525,.739,.979,.041,0x684c35,8)
- for(let i=0;i<9;i++){
-  const z=20.344+i*.228
-  cylinder(17.101,1.175,z,.098,.187,0xaaa694,10)
-  for(let j=0;j<12;j++)ball(17.101+rnd()*.16-.08,1.29+rnd()*.115,z+rnd()*.17-.085,.078,.229,.061,0x51702a,rnd()*1.77-.9)
- }
- for(const z of [20.394,20.972,21.55,22.128])pendant(16.82,z)
- for(const z of [20.51,21.23,21.95]){
-  box(16.706,1.421,z,.381,.667,.556,0x222021,9,'pad')
-  box(16.495,1.407,z,.038,.318,.412,steel,10)
-  cylinder(16.422,1.168,z,.059,.149,white)
- }
+  for(const z of [20.799,21.843])for(let i=0;i<13;i++){
+   ball(17.31+.027*Math.sin(i),1.143-i*.051,z+.063*Math.cos(i*3),.061,.126,.045,i%2?0x364825:0x628139,i*.87)
+  }
+  for(const y of [.095,.553])box(16.88,y,21.254,.747,.048,2.121,oak,18)
+  for(let i=0;i<=4;i++)box(16.88,.52,20.206+i*.525,.739,.979,.041,0x684c35,8)
+  for(let i=0;i<9;i++){
+   const z=20.344+i*.228
+   cylinder(17.101,1.175,z,.098,.187,0xaaa694,10)
+   for(let j=0;j<12;j++)ball(17.101+rnd()*.16-.08,1.29+rnd()*.115,z+rnd()*.17-.085,.078,.229,.061,0x51702a,rnd()*1.77-.9)
+  }
+  for(const z of [20.394,20.972,21.55,22.128])pendant(16.82,z)
+  for(const z of [20.51,21.23,21.95]){
+   box(16.706,1.421,z,.381,.667,.556,0x222021,9,'pad')
+   box(16.495,1.407,z,.038,.318,.412,steel,10)
+   cylinder(16.422,1.168,z,.059,.149,white)
+  }
+ })
  diningRow(17.92,21.22,6)
  diningRow(18.25,18.309,6)
  // Service trolley near the ovens.
- block(15.864,17.893,.63,.702)
- for(const side of [-1,1]){
-  cylinder(15.864+.289*side,.537,17.893,.017,.953,steel)
-  for(const a of [-1,1])ball(15.864+.29*side,.089,17.893+.262*a,.11,.157,.147,black)
- }
- box(15.864,.521,17.893,.571,.758,.627,0x285186,9,'pad')
- box(15.864,.914,17.893,.604,.113,.669,black)
- box(15.864,1.01,17.893,.535,.144,.445,0x376887)
- beam([15.89,.975,17.856],[16.18,2.01,17.688],.016,oak)
- // Trolley handles, caster forks and the blue collection bin.
- for(const dx of [-.277,.277]){
-  beam([15.864+dx,.962,17.578],[15.864+dx,1.167,17.412],.018,steel)
-  beam([15.864+dx,.203,17.563],[15.864+dx,.203,18.212],.022,steel)
- }
- beam([15.587,1.167,17.412],[16.141,1.167,17.412],.026,black)
- solid(15.365,17.488,.414,.498,.791,0x1d4377)
- box(15.365,.877,17.488,.459,.19,.557,0x255589,9,'pad')
- box(15.589,.868,17.488,.019,.083,.32,black)
+ part('Mueble',()=>{
+  block(15.864,17.893,.63,.702)
+  for(const side of [-1,1]){
+   cylinder(15.864+.289*side,.537,17.893,.017,.953,steel)
+   for(const a of [-1,1])ball(15.864+.29*side,.089,17.893+.262*a,.11,.157,.147,black)
+  }
+  box(15.864,.521,17.893,.571,.758,.627,0x285186,9,'pad')
+  box(15.864,.914,17.893,.604,.113,.669,black)
+  box(15.864,1.01,17.893,.535,.144,.445,0x376887)
+  beam([15.89,.975,17.856],[16.18,2.01,17.688],.016,oak)
+  // Trolley handles, caster forks and the blue collection bin.
+  for(const dx of [-.277,.277]){
+   beam([15.864+dx,.962,17.578],[15.864+dx,1.167,17.412],.018,steel)
+   beam([15.864+dx,.203,17.563],[15.864+dx,.203,18.212],.022,steel)
+  }
+  beam([15.587,1.167,17.412],[16.141,1.167,17.412],.026,black)
+ })
+ part('Mueble',()=>{
+  solid(15.365,17.488,.414,.498,.791,0x1d4377)
+  box(15.365,.877,17.488,.459,.19,.557,0x255589,9,'pad')
+  box(15.589,.868,17.488,.019,.083,.32,black)
+ })
  // Bean-to-cup machine to the right as you enter the pool room.
  part('Mostrador',()=>{solid(27.54,21.32,.68,1.421,.878,oak,18)
  box(27.54,.91,21.32,.72,.066,1.45,black)
@@ -1072,21 +1108,25 @@ function lounge(){
   })
  }
  const x=15.016,z=18.254
- block(x,z,.35,.934)
- for(const dz of [-.45,0,.45])box(x,.935,z+dz,.35,1.87,.03,white)
- for(let i=0;i<=4;i++){
-  box(x,.047+.449*i,z,.35,.037,.927,white)
-  if(i===4)break
-  for(let j=0;j<10;j++){
-   const h=.192+.169*rnd()
-   box(x,.071+i*.449+h/2,z-.382+j*.073+(j>4?.066:0),.265,h,.059,[0x783832,white,0x273948,0x908465,black][(i+j)%5])
+ part('Estantería',()=>{
+  block(x,z,.35,.934)
+  for(const dz of [-.45,0,.45])box(x,.935,z+dz,.35,1.87,.03,white)
+  for(let i=0;i<=4;i++){
+   box(x,.047+.449*i,z,.35,.037,.927,white)
+   if(i===4)break
+   for(let j=0;j<10;j++){
+    const h=.192+.169*rnd()
+    box(x,.071+i*.449+h/2,z-.382+j*.073+(j>4?.066:0),.265,h,.059,[0x783832,white,0x273948,0x908465,black][(i+j)%5])
+   }
   }
- }
+ })
  solid(15.03,20.56,.44,2.02,.29,white)
- cylinder(15.29,1.537,19.274,.156,.31,charcoal)
- cylinder(15.29,.71,19.274,.022,1.42,black)
- cylinder(15.29,.019,19.274,.163,.033,black)
- cylinder(15.29,1.385,19.274,.132,.007,0xd5c2a0)
+ part('Lámpara',()=>{
+  cylinder(15.29,1.537,19.274,.156,.31,charcoal)
+  cylinder(15.29,.71,19.274,.022,1.42,black)
+  cylinder(15.29,.019,19.274,.163,.033,black)
+  cylinder(15.29,1.385,19.274,.132,.007,0xd5c2a0)
+ })
  // Pale oak braces under the two moulded visitor seats.
  for(const x of [17.48,18.94])for(const side of [-1,1]){
   const z=20.82+.803*side
@@ -1184,25 +1224,31 @@ function upper(){
  }
  for(let j=0;j<6;j++){
   const cx=14.07+(j%3)*.94,cz=j<3?8.23:10.7
-  solid(cx,cz,.88,1.03,2.18,black);
-  for(let n=0;n<16;n++){
-   box(cx,.19+n*.12,cz+.53,.8,.103,.055,0x33383e);
-   box(cx-.1,.19+n*.12,cz+.565,.52,.046,.016,black);
-   for(let k=0;k<3;k++)box(cx+.18+k*.047,.19+n*.12,cz+.566,.018,.014,.012,rnd()<.87?0x7affa1:0xffb746,5);
-  }
+  part('Servidor',()=>{
+   solid(cx,cz,.88,1.03,2.18,black);
+   for(let n=0;n<16;n++){
+    box(cx,.19+n*.12,cz+.53,.8,.103,.055,0x33383e);
+    box(cx-.1,.19+n*.12,cz+.565,.52,.046,.016,black);
+    for(let k=0;k<3;k++)box(cx+.18+k*.047,.19+n*.12,cz+.566,.018,.014,.012,rnd()<.87?0x7affa1:0xffb746,5);
+   }
+  })
  }
  for(const cx of [14.41,16.44]){
-  cylinder(cx,.24,14.01,.305,.46,white)
-  box(cx,.57,13.58,.61,.74,.27,white)
-  block(cx,13.93,.65,1)
+  part('Mueble',()=>{
+   cylinder(cx,.24,14.01,.305,.46,white)
+   box(cx,.57,13.58,.61,.74,.27,white)
+   block(cx,13.93,.65,1)
+  })
   const side=cx<15.45?-1:1,sx=cx+side*.69
-  block(sx,15.09,.45,.75)
   box(cx,.009,14.56,1.87,.012,2.28,0x403f3e,12)
-  box(sx,.767,15.09,.45,.15,.75,white)
-  box(sx,.845,15.09,.32,.012,.59,0x969694)
-  cylinder(sx+.15*side,.988,15.09,.031,.29,steel,10)
-  box(sx+.08*side,1.122,15.09,.18,.032,.052,steel,10)
-  box(sx+.21*side,1.69,15.09,.035,1.17,.77,0x515353,19)
+  part('Mueble',()=>{
+   block(sx,15.09,.45,.75)
+   box(sx,.767,15.09,.45,.15,.75,white)
+   box(sx,.845,15.09,.32,.012,.59,0x969694)
+   cylinder(sx+.15*side,.988,15.09,.031,.29,steel,10)
+   box(sx+.08*side,1.122,15.09,.18,.032,.052,steel,10)
+   box(sx+.21*side,1.69,15.09,.035,1.17,.77,0x515353,19)
+  })
  }
  Z(22,0,6.63,[[5.57,'ESTE',1.54]],'glass');
  X(4.62,17.45,22,[[20.27,'REUNIÓN',1.37]],'glass');
@@ -1713,12 +1759,14 @@ function firePoint(x,z,angle,bottle=true){
  const s=angle? -1:1
  textPanel(bottle?'EXTINTOR':'ALARMA',x,2.13,z,.217,.217,angle,'#ab2027')
  if(!bottle){box(x,1.34,z,.115,.113,.066,0xb31322);box(x,1.34,z+.036*s,.054,.053,.01,white);return}
- cylinder(x,.53,z,.097,.57,0xbd131c,13)
- cylinder(x,.293,z,.1,.096,black)
- cylinder(x,.625,z,.098,.14,white)
- cylinder(x,.83,z,.039,.095,steel)
- box(x,.89,z,.19,.034,.04,0xb81519)
- beam([x+.041,.86,z],[x+.131,.43,z],.014,black)
+ part('Extintor',()=>{
+  cylinder(x,.53,z,.097,.57,0xbd131c,13)
+  cylinder(x,.293,z,.1,.096,black)
+  cylinder(x,.625,z,.098,.14,white)
+  cylinder(x,.83,z,.039,.095,steel)
+  box(x,.89,z,.19,.034,.04,0xb81519)
+  beam([x+.041,.86,z],[x+.131,.43,z],.014,black)
+ })
 }
 function officeGlass(){
  // One procedural engineering drawing across the glazing, including the transom.
@@ -1772,21 +1820,26 @@ function officeGlass(){
  for(const z of [15.39,16.78,18.68,20.65,22.42])box(22,H/2,z,.097,H,.049,white)
  box(22,2.32,17.73,.09,.068,1.92,white)
  // The side of the tripod leaves an open walking lane next to it.
- block(21.54,18.43,.98,.4)
- box(21.54,.045,18.42,1.14,.08,.46,charcoal)
- for(const x of [21.075,22.005])box(x,.55,18.42,.116,.96,.26,steel,10)
- box(21.54,1.027,18.42,1.092,.14,.3,steel,10)
- box(21.54,1.103,18.42,1.1,.024,.303,black)
- cylinder(21.54,.884,18.25,.091,.11,black)
- for(const a of [.18,2.274,4.369])beam([21.54,.866,18.26],[21.54+.475*Math.cos(a),.866+.475*Math.sin(a),18.06],.021,steel)
- box(21.15,1.31,18.42,.111,.4,.196,black)
- box(21.088,1.36,18.42,.015,.23,.163,0xc4def2,4)
+ part('Mueble',()=>{
+ // Sensor panel on the inside of the turnstile.
+ box(21.152,1.352,18.314,.091,.334,.029,black)
+ box(21.152,1.376,18.296,.072,.237,.011,0xb3d4dd,4)
+  block(21.54,18.43,.98,.4)
+  box(21.54,.045,18.42,1.14,.08,.46,charcoal)
+  for(const x of [21.075,22.005])box(x,.55,18.42,.116,.96,.26,steel,10)
+  box(21.54,1.027,18.42,1.092,.14,.3,steel,10)
+  box(21.54,1.103,18.42,1.1,.024,.303,black)
+  cylinder(21.54,.884,18.25,.091,.11,black)
+  for(const a of [.18,2.274,4.369])beam([21.54,.866,18.26],[21.54+.475*Math.cos(a),.866+.475*Math.sin(a),18.06],.021,steel)
+  box(21.15,1.31,18.42,.111,.4,.196,black)
+  box(21.088,1.36,18.42,.015,.23,.163,0xc4def2,4)
+ })
 }
 
 function reception(){
  core();
  // A recessed worktop behind the visitor counter.
- part('Mostrador',()=>{block(20.18,17.04,3.12,.72,1.12)
+ const counter=part('Mostrador',()=>{block(20.18,17.04,3.12,.72,1.12)
  box(20.18,.59,17.37,3.08,.967,.08,0xcac5be)
  box(20.18,1.093,17.04,3.16,.052,.8,white)
  box(20.18,.096,17.337,3.04,.052,.063,0xfff5d9,4)
@@ -1797,46 +1850,45 @@ function reception(){
  box(20.44,1.05,16.82,.62,.33,.045,black)
  })
  chair(19.96,16.19,-1,white)
- part('Ordenador',()=>{
+ counter.children.push(part('Ordenador',()=>{
  box(21.49,1.38,17.04,.236,.52,.131,black);box(21.49,1.43,17.112,.185,.305,.009,0xc6deed,4)
  box(21.49,1.221,17.114,.042,.016,.009,0x428ccc,5)
  box(18.769,.171,16.909,.157,.21,.401,oak,8)
  box(21.3,1.196,17.15,.186,.157,.162,charcoal)
  box(21.31,1.22,17.234,.055,.028,.01,0x48cfa6,5)
- })
+ }))
  box(19.77,.137,15.729,.288,.27,.33,0xb98c5d,8)
  box(19.77,.141,15.729,.041,.276,.337,0xe6d5b6)
  cylinder(21.52,.163,15.76,.151,.325,black)
  // A single stepped sheet, with trim only on the outside contour.
  const start=mossEdge,corner=15.91,end=18.41,low=2.03
  // Backing on the meeting room side, below the glazed transom.
- box(13.948,low/2,16.65,.046,low,end-start,white)
- box(13.948,(low+H)/2,15.4,.046,H-low,corner-start,white)
- box(14.17,low/2,16.65,.183,low,end-start,0x405616,17)
- box(14.17,(low+H)/2,15.4,.183,H-low,corner-start,0x405616,17)
- block(14.22,16.65,.30,end-start)
- box(14.272,.071,16.65,.11,.142,end-start,white)
- box(14.272,low,17.16,.11,.032,end-corner,white)
- for(const [z,y,h] of [[start,H/2,H],[end,low/2,low],[corner,(H+low)/2,H-low]])
-  box(14.272,y,z,.11,h,.037,white)
- // Local seed keeps the arrangement independent of the other rooms.
- let noiseSeed=431
- const mossRand=()=>((noiseSeed=Math.imul(noiseSeed,1664525)+1013904223>>>0)/4294967296)
- for(let i=0;i<2700;i++){
-  const z=start+.056+mossRand()*(end-start-.112)
-  const y=.19+mossRand()*((z<corner-.045?H:low)-.25)
-  const size=Math.min(.076+.139*mossRand()**4,1.96*(y-.134))
-  const shade=Math.floor(2.2+Math.sin(z*7+y*4)*.68+1.9*(mossRand()-.5))
-  box(14.26,y,z,size*.91,size*.93,size,[0x293d0c,0x3a510f,0x50661a,0x647923,0x849629][shade],0,'leaf',mossRand()*3)
- }
+ part('Tabique',()=>{
+  box(13.948,low/2,16.65,.046,low,end-start,white)
+  box(13.948,(low+H)/2,15.4,.046,H-low,corner-start,white)
+  box(14.17,low/2,16.65,.183,low,end-start,0x405616,17)
+  box(14.17,(low+H)/2,15.4,.183,H-low,corner-start,0x405616,17)
+  block(14.22,16.65,.30,end-start)
+  box(14.272,.071,16.65,.11,.142,end-start,white)
+  box(14.272,low,17.16,.11,.032,end-corner,white)
+  for(const [z,y,h] of [[start,H/2,H],[end,low/2,low],[corner,(H+low)/2,H-low]])
+   box(14.272,y,z,.11,h,.037,white)
+  // Local seed keeps the arrangement independent of the other rooms.
+  let noiseSeed=431
+  const mossRand=()=>((noiseSeed=Math.imul(noiseSeed,1664525)+1013904223>>>0)/4294967296)
+  for(let i=0;i<2700;i++){
+   const z=start+.056+mossRand()*(end-start-.112)
+   const y=.19+mossRand()*((z<corner-.045?H:low)-.25)
+   const size=Math.min(.076+.139*mossRand()**4,1.96*(y-.134))
+   const shade=Math.floor(2.2+Math.sin(z*7+y*4)*.68+1.9*(mossRand()-.5))
+   box(14.26,y,z,size*.91,size*.93,size,[0x293d0c,0x3a510f,0x50661a,0x647923,0x849629][shade],0,'leaf',mossRand()*3)
+  }
+ })
  firePoint(13.34,corridorWall-.22,Math.PI)
  firePoint(21.91,18.927,-Math.PI/2)
  for(const z of [13.52,14.95,16.41]){
   cylinder(14.55,3.06,z,.063,.026,0xffefd7,4)
  }
- // Sensor panel on the inside of the turnstile.
- box(21.152,1.352,18.314,.091,.334,.029,black)
- box(21.152,1.376,18.296,.072,.237,.011,0xb3d4dd,4)
  for(const x of [20.863,21.25]){
   box(x,.156,15.688,.344,.302,.249,0x232327,9,'pad')
   box(x,.349,15.69,.176,.09,.028,black,0,'pad')
@@ -2225,15 +2277,18 @@ function furnish(){
   for(const sign of [-1,1]){
    box(x+sign*1.067,1.723,7.651,.047,1.212,.037,0xfff5e8,4)
    const u=x+.563*sign
-   block(u,7.944,1.012,.64)
-   box(u,.769,7.94,1.01,.137,.646,white)
-   box(u,.839,8.001,.899,.014,.395,0xa6a4a0)
-   cylinder(u,.851,7.968,.042,.013,steel,10)
-   cylinder(u,1.002,7.742,.032,.333,steel,10)
-   box(u,1.153,7.835,.056,.034,.235,steel,10)
-   cylinder(u,.569,7.907,.031,.288,steel,10)
+   part('Mueble',()=>{
+    block(u,7.944,1.012,.64)
+    box(u,.769,7.94,1.01,.137,.646,white)
+    box(u,.839,8.001,.899,.014,.395,0xa6a4a0)
+    cylinder(u,.851,7.968,.042,.013,steel,10)
+    cylinder(u,1.002,7.742,.032,.333,steel,10)
+    box(u,1.153,7.835,.056,.034,.235,steel,10)
+    cylinder(u,.569,7.907,.031,.288,steel,10)
+   })
   }
-  solid(x+1.46,9.64,.16,2.96,2.28,charcoal);cylinder(x+1.91,.212,8.5,.244,.42,white);
+  part('Tabique',()=>solid(x+1.46,9.64,.16,2.96,2.28,charcoal))
+  part('Mueble',()=>cylinder(x+1.91,.212,8.5,.244,.42,white))
  }
  // Open shelving with coloured binders.
  for(const [x,z] of [[1.66,15.72]]){

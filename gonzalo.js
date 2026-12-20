@@ -186,7 +186,8 @@ for(let s of [-1,1]){
  mapped(arm,58,88,512,640,(u,v,col)=>{
  let [y,w,x,z]=sample(sleeve,v*(sleeve.length-1)),a=pi*(2*u-1),e=sin(a),c=cos(a),f=cl((y-535)/249)
  let fold=(1.7*sin(7*a+y*.017)+3*sin(y*.23+3*sin(a*2+y*.02))*g(y-675,64)+1.8*sin(4*a+.03*y))*cl((742-y)/25)
- let r=w*(variant?.id?1.23:strong?1.55:1.23)+fold,rot=grip?.75*cl(f*2):.16
+ if(variant?.id==='victor')fold+=2.4*g(y-378-16*cos(a),3)+3.6*sin(a*9)*g(y-371,49)
+ let r=w*(variant?.id==='victor'?1.39:variant?.id?1.23:strong?1.55:1.23)+fold,rot=grip?.75*cl(f*2):.16
  return [s*x*1.26+(strong&&!variant?.id?s*43*(1-f):0)+e*r,H(y)+(grip?93*f:0)+c*r*sin(rot),z+(grip?159*f:0)+c*r*cos(rot)]
  })
  if(s<0)texIndex++ // the baked hand map is replaced by skin material
