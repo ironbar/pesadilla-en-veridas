@@ -1,0 +1,50 @@
+dialog.choose-fighter #roster [data-enemy=all]{display:none}
+dialog.choose-fighter h2:after{content:"9 duelos   /   Sin armas";display:block;color:#db9b69;font-size:18px;margin-top:8px}
+@media(max-height:500px){nav{margin-top:2vh}nav button{height:10.7dvh;min-height:0;font-size:5.2dvh}h1{font-size:11dvh}}
+#club{position:fixed;inset:0;z-index:60;overflow:hidden;background:#101419;color:#fff4db;touch-action:none;user-select:none;-webkit-user-select:none;font:20px/1 Bebas,sans-serif;letter-spacing:.07em}
+#club [hidden],#club[hidden]{display:none!important}
+#club canvas{width:100%;height:100%}
+#club .glass{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#05070bed,transparent 24%,transparent 71%,#05070bd9),radial-gradient(ellipse,transparent 50%,#090a114d)}
+#club .score{position:absolute;top:5%;left:5%;width:90%;display:grid;grid-template-columns:1fr auto 1fr;gap:2.4vw;align-items:center;font-size:clamp(17px,3vw,40px);text-shadow:0 2px 6px black}
+#club .score small{font-size:.54em;letter-spacing:.12em;color:#e3ddcf}
+#club .score strong{display:flex;align-items:center;gap:10px;font-weight:400}
+#club .score section{--accent:#56dcdf}
+#club .score section:last-child{text-align:right;--accent:#ff6845}
+#club .score section:last-child strong{flex-direction:row-reverse}
+#club .score em{font-size:.58em;color:var(--accent);font-style:normal}
+#club .meter{height:clamp(8px,1.6vh,17px);background:#262a2e;transform:skewX(-18deg);margin:5px 0;box-shadow:0 1px 5px #0009}
+#club .meter i{display:block;background:var(--accent);height:100%;transition:width .12s}
+#club .meter.guard{height:4px}
+#club .guard i{background:#ffdf9a}
+#club section:last-child i{margin-left:auto}
+#club .round{text-align:center;line-height:.98;font-size:1.04em}
+#club .round small{display:block;color:#e9b470;margin-bottom:4px}
+#club .exit{position:absolute;left:2%;bottom:2%;font-size:16px;padding:13px;color:white}
+#club .call{position:absolute;top:17%;width:100%;text-align:center;color:#ffdd9e;text-shadow:0 2px 4px #000,0 0 16px #000;pointer-events:none;font-size:clamp(20px,3.6vh,42px)}
+#club .guide{position:absolute;bottom:4%;left:15%;right:15%;text-align:center;font:500 clamp(11px,1.3vw,16px)/1.8 system-ui;letter-spacing:0;color:#e9e5d8}
+#club kbd{font:bold .9em system-ui;color:#fff;border:1px solid #ffffff61;border-radius:4px;padding:.18em .38em;margin-left:.75em}
+#club .intro,#club .result{position:absolute;left:0;right:0;bottom:8%;text-align:center;background:linear-gradient(90deg,transparent,#090c11d9,transparent);padding:2vh 0}
+#club .intro{pointer-events:none}
+#club h2{font-size:clamp(37px,9vh,98px);margin:6px 0}
+#club .tag{color:#ffb36b;letter-spacing:.17em;font-size:clamp(15px,2.6vh,25px)}
+#club .result{inset:0;display:grid;place-content:center;background:#050812bf}
+#club .result button{margin:8px auto;padding:13px 22px;font-size:22px;color:white}
+#club .go{background:#b73623;min-width:215px}
+#club .pad{display:none}
+#club.touch .pad{display:block;position:absolute;inset:0;pointer-events:none;--d:clamp(49px,min(16vw,16vh),85px)}
+#club.touch .guide{display:none}
+#club .pad button,#club .stick{position:absolute;pointer-events:auto;border-radius:50%;color:white;background:#0e161cbb;border:2px solid #f5f2e89c;width:var(--d);height:var(--d);font-size:calc(var(--d)*.23);box-shadow:0 3px 14px #0006;touch-action:none}
+#club .pad button.down{background:#0b8d95}
+#club .pad .stick{width:calc(var(--d)*1.95);height:calc(var(--d)*1.95);left:6%;bottom:7%;display:grid;place-items:center}
+#club .stick b{border-radius:50%;background:#c9edef94;width:47%;height:47%;border:2px solid #fff9}
+#club .stick:before,#club .stick:after{position:absolute;font-size:13px;color:#fff;top:8%;content:'ACERCAR'}
+#club .stick:after{top:auto;bottom:8%;content:'ALEJAR'}
+#club [data-hand=left]{bottom:calc(6% + var(--d)*.72);right:calc(5% + var(--d)*1.13)}
+#club [data-hand=right]{bottom:calc(6% + var(--d)*1.32);right:5%;border-color:#ff805f}
+#club [data-hand=guard]{bottom:4%;right:6%;border-color:#e3bf79}
+#club.touch .exit{bottom:auto;left:50%;transform:translateX(-50%);top:14%;font-size:13px;padding:9px}
+#club.touch .call{top:25%}
+@media(max-width:600px){#club .score{width:94%;left:3%;gap:3vw}#club .score strong{gap:4px;letter-spacing:.03em}#club .score small{font-size:11px}#club .intro{bottom:22%}}
+
+dialog.choose-fighter #roster:after{content:"Alterna los puños para hacer más daño. Bloquea justo antes del golpe para contraatacar.";grid-column:1/-1;color:#e3ddcf;font:14px/1.35 system-ui;text-align:center;padding:5px}
+@media(max-height:500px){dialog.choose-fighter #roster:after{font-size:12px;padding:0}dialog.choose-fighter h2:after{display:none}}

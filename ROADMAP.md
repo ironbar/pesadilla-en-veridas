@@ -10,10 +10,10 @@ Un juego de terror cómico para compartir con excompañeros. Lo importante es re
 - [x] Supervivencia con escopeta, tres vidas y recuperación por bajas. Se puede elegir un villano o mezclar los diez.
 - [x] El Manitas golpea con la pistola de termofusible. Prueba de hacha frente a los diez personajes, incluida la detección bajo el cuello alto de María y el pañuelo del Jeque.
 
-## Propuestas pendientes de priorizar
+## Propuestas y avances de las versiones 47 y 48
 
-- [ ] **El club de la lucha.** Elegir personaje y rival para un duelo individual. Los otros ocho forman un círculo alrededor del combate.
-- [ ] **Apagones en Aventura.** Durante el primer minuto, hacer que la luz parpadee rápidamente, se apague un segundo, parpadee y vuelva. Mantener la tregua hasta el apagón definitivo.
+- [x] **El club de la lucha.** Circuito de nueve rivales con dos golpes, bloqueo, contraataque y público. Se puede repetir un asalto perdido.
+- [x] **Apagones en Aventura.** Durante el primer minuto, hacer que la luz parpadee rápidamente, se apague un segundo, parpadee y vuelva. Mantener la tregua hasta el apagón definitivo.
 - [ ] **Martillo y nuevas armas.** Probar un golpe que lance al rival por el aire. Comprobar qué ocurre al chocar con paredes, muebles y otros personajes.
 - [ ] **Televisores.** Encender y apagar cada tele con el mismo control que los monitores. Al romperla debe dejar de responder.
 - [ ] **Auditoría de destrucción.** Recorrer las tres plantas con hacha y escopeta. Registrar por objeto y ubicación qué sigue intacto, qué pierde el soporte y qué bloquea el paso tras romperse. Diferenciar las protecciones deliberadas de los fallos. Incluir variantes de televisores, macetas, coches y suelos.

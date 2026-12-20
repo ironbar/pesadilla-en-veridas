@@ -1,6 +1,6 @@
 'use strict';
 window.office=(()=>{
-const T=window.THREE,game={active:false,enter},root=document.createElement('div');
+const T=window.THREE,game={active:false,enter,loadCiego,loadChef},root=document.createElement('div');
 root.id='floor';root.hidden=true;document.body.append(root);
 root.innerHTML=`<style>
 #floor{position:fixed;inset:0;background:#080b0e;touch-action:none;user-select:none;color:white;font:16px system-ui;text-shadow:0 2px 5px black}
@@ -2763,12 +2763,23 @@ function label(){
 const countdown=document.createElement('span')
 countdown.style.cssText='font:clamp(15px,2vw,21px) Bebas;letter-spacing:.06em;background:#080e14bf;padding:7px;white-space:nowrap'
 mode.before(countdown)
+// Absolute times prevent frame drops from extending the truce or a flash.
+const outages=[17000,35000,49000,56000]
+function powerCut(ms){
+ for(const start of outages){
+  const t=ms-start
+  // A false start, one full second off, then an unstable return.
+  if((t>=-390&&t< -220)||(t>=0&&t<1000)||(t>=1160&&t<1410))return true
+ }
+ // Two failed starts before the permanent blackout.
+ return (ms>=58900&&ms<59100)||(ms>=59400&&ms<59700)
+}
 let adventureMs=0
 function advanceAdventure(ms){
  const before=adventureMs
  adventureMs=Math.min(63000,adventureMs+ms)
  const dark=adventureMs>=60000
- const flicker=light.checked&&[17000,35000,49000,56000].some(t=>adventureMs>=t&&adventureMs<t+1000)
+ const flicker=light.checked&&powerCut(adventureMs)
  if(night!==(dark||flicker)){
   night=dark||flicker;uniforms.pulse.value=0;label()
  }
@@ -2918,7 +2929,7 @@ function tick(t){
   storm=t+12000+rnd()*14000
   if(exteriorLighting.dim.value&&!exploring){thunder();uniforms.pulse.value=light.checked?1:0}
  }
- if(exploring)uniforms.pulse.value=0;
+ if(exploring||(!survival&&adventureMs<60000&&night))uniforms.pulse.value=0;
  uniforms.pulse.value*=Math.exp(-dt*3.2);
  const flash=uniforms.pulse.value+(survival?horde.flash:0)
  fill.intensity=(night?.12:1.34)+flash
@@ -3334,7 +3345,7 @@ function leave(){
  game.active=false;root.hidden=true;motor(false);clear();clearTimeout(tip);
  if(document.pointerLockElement)document.exitPointerLock();
  if(exploring&&survey.fromURL())history.replaceState(null,'',location.pathname+location.search)
- $('main').inert=false;items[exploring?2:survival?0:1].focus();
+ $('main').inert=false;items[exploring?3:survival?0:1].focus();
 }
 exit.onclick=leave
 function openView(){

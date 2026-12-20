@@ -113,7 +113,7 @@ async function prepareVisitor(){
  preparing=true
  try{
   const T=THREE,images=await gonzaloImages()
-  if(window.office?.active||reduce.checked)return
+  if(window.club?.active||window.office?.active||reduce.checked)return
   const actor=makeGonzalo(images),room=new T.Scene()
   const camera=new T.OrthographicCamera(-.995,.995,.55,-.55,.1,10)
   camera.position.set(0,1.35,4)
@@ -147,7 +147,7 @@ async function prepareVisitor(){
  finally{preparing=false}
 }
 function frame(t){
-  if(window.office?.active){requestAnimationFrame(frame);return}
+  if(window.club?.active||window.office?.active){requestAnimationFrame(frame);return}
   requestAnimationFrame(frame);
   if(t>haunt-2200&&!visitor&&!preparing&&intro.hidden&&!reduce.checked)prepareVisitor()
   if(t>haunt && visitor && intro.hidden && !reduce.checked){
@@ -197,22 +197,24 @@ function select(i){
   selected=(i+items.length)%items.length;
   items.forEach((el,j)=>el.classList.toggle('active',j===selected));
 }
-function panel(i){
-  $('#heading').textContent=['Opciones','Créditos','Elige tus enemigos'][i];
+function panel(i,fight=false){
+  dialog.classList.toggle('choose-fighter',fight);
+  $('#heading').textContent=fight?'Elige a tu luchador':['Opciones','Créditos','Elige tus enemigos'][i];
   dialog.querySelectorAll('section').forEach((el,j)=>el.hidden=j!==i);
   dialog.showModal();
 }
 $('#back').onclick=()=>dialog.close();
-dialog.onclose=()=>{if(!office.active)items[selected].focus()};
+dialog.onclose=()=>{if(!office.active&&!club.active)items[selected].focus()};
 const choices=[...document.querySelectorAll('#roster button')]
 for(const choice of choices)choice.onclick=()=>{
  dialog.close()
- office.enter(false,true,choice.dataset.enemy)
+ if(dialog.classList.contains('choose-fighter'))club.enter(choice.dataset.enemy)
+ else office.enter(false,true,choice.dataset.enemy)
 }
 dialog.onkeydown=e=>{
  if($('#roster').hidden||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return
  e.preventDefault()
- const list=[...choices,$('#back')]
+ const list=[...choices.filter(b=>b.offsetWidth),$('#back')]
  list[(list.indexOf(document.activeElement)+(['ArrowDown','ArrowRight'].includes(e.key)?1:-1)+list.length)%list.length].focus()
 }
 function finish(){
@@ -235,10 +237,10 @@ function start(){
 intro.querySelector('button').onclick=finish;
 items.forEach((el,i)=>{
   el.onpointerenter=el.onfocus=()=>select(i);
-  el.onclick=()=>{select(i);if(i===0)panel(2);else if(i===1)start();else if(i===2)office.enter(true);else panel(i-3)};
+  el.onclick=()=>{select(i);if(i===0)panel(2);else if(i===1)start();else if(i===2)panel(2,true);else if(i===3)office.enter(true);else panel(i-4)};
 });
 document.onkeydown=e=>{
-  if(window.office?.active)return;
+  if(window.club?.active||window.office?.active)return;
   if(dialog.open)return;
   if(!intro.hidden){if(e.key==='Escape')finish();return}
   if(['ArrowUp','ArrowDown'].includes(e.key)){

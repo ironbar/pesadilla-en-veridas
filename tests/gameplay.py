@@ -128,21 +128,28 @@ with sync_playwright() as pw:
       hunter.place({...victim,z:20.52},victim)
       step(100)
       check(!hits&&!clock43()[1],'peaceful')
-      for(const t of [17000,35000,49000,56000]){
+      const at=(t,dark)=>{
         skip43(t-clock43()[0])
-        check(clock43()[1],'outage '+t)
-        skip43(999)
-        check(clock43()[1]&&!hits,'safe outage')
-        skip43(1)
-        check(!clock43()[1],'light restored')
+        check(clock43()[1]===dark&&!hits,'truce lighting '+t)
       }
-      skip43(59999-clock43()[0])
-      check(!hits&&!clock43()[1],'minute')
+      for(const t of [17000,35000,49000,56000]){
+        at(t-391,false);at(t-390,true);at(t-220,false)
+        at(t,true);at(t+999,true);at(t+1000,false)
+        at(t+1160,true);at(t+1410,false)
+      }
+      at(58900,true);at(59100,false);at(59400,true);at(59700,false)
+      at(59999,false)
       skip43(1)
       check(clock43()[1],'blackout')
       hunter.place({...victim,z:20.52},victim)
       step(115)
       check(hits>0&&clock43()[1],'attack after blackout')
+      leave();enter()
+      const option=document.querySelector('#light')
+      window.hits=0;option.checked=false
+      at(16620,false);at(17001,false);at(18200,false);at(59500,false)
+      at(60000,true)
+      option.checked=true
       leave();enter()
       check(clock43()[0]===0&&!clock43()[1],'adventure reset')
     }""")
