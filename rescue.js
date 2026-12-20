@@ -6,12 +6,25 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
   point(4.1,6.1,1),point(28.1,15.87,1)
  ]
  const routes=[
-  [[23.3,4.9],[23.25,17.4],[32.5,10.9]],
-  [[10.5,14.4],[4.3,8.5],[12.9,5.7],[17.3,6.1]],
-  [[12.9,6.1,1],[4.1,14.5,1],[8.7,6.1,1]],
-  [[33,11.1,1],[19,15.9,1],[27,15.9,1]],
-  [[8.9,10.1,-1],[5,4,-1],[10.9,15.9,-1]],
-  [[26.7,8.7,-1],[29.5,14.3,-1],[19.1,16,-1]]
+  [[23.3,4.9],[23.3,15.7],[25.9,10.9]],
+  [[10.5,14.3],[4.3,8.5],[1.9,13.1]],
+  [[0.9,1.9],[10.1,1.9],[12.9,5.7]],
+  [[14.9,1.3],[21.9,5.5],[17.3,6.1]],
+  [[34.5,1.7],[30.3,5.9],[30.1,12.3]],
+  [[31.7,20.5],[26.9,20.3],[22.9,19.5]],
+  [[1.9,19.7],[5.5,17.3],[8.3,16.9]],
+  [[12.9,6.1,1],[8.7,6.1,1],[2.9,6.1,1]],
+  [[32.9,11.1,1],[31.5,5.9,1],[30.5,14.9,1]],
+  [[1.3,14.5,1],[4.1,10.3,1],[9.7,14.3,1]],
+  [[1.9,17.9,1],[8.9,15.9,1],[12.1,20.9,1]],
+  [[18.1,3.7,1],[18.9,5.9,1],[22.5,5.7,1]],
+  [[23.9,15.9,1],[27.9,20.5,1],[29.1,16.1,1]],
+  [[8.9,10.1,-1],[4.9,3.9,-1],[10.9,15.9,-1]],
+  [[26.7,8.7,-1],[29.5,14.3,-1],[25.1,15.9,-1]],
+  [[2.9,7.9,-1],[8.5,17.7,-1],[7.7,21.1,-1]],
+  [[15.9,19.5,-1],[21.7,19.7,-1],[25.7,19.7,-1]],
+  [[17.9,2.1,-1],[12.5,2.3,-1],[20.5,2.1,-1]],
+  [[31.9,18.1,-1],[31.5,21.5,-1],[30.1,18.5,-1]],
  ].map(row=>row.map(q=>point(...q)))
  const ui=document.createElement('div')
  ui.id='rescue';ui.hidden=true;root.append(ui)
@@ -94,7 +107,7 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
   if(document.pointerLockElement)document.exitPointerLock()
   get('.finish div').textContent=win?'EXTRACCIÓN COMPLETADA':'OPERACIÓN FALLIDA'
   get('.finish h2').textContent=win?'María está a salvo':reason
-  get('.finish p').textContent=Math.floor(elapsed/60)+':'+String(Math.floor(elapsed%60)).padStart(2,'0')+'   ·   Guardias abatidos '+kills+' / 7'
+  get('.finish p').textContent=Math.floor(elapsed/60)+':'+String(Math.floor(elapsed%60)).padStart(2,'0')+'   ·   Guardias abatidos '+kills+' / '+(live.length-1)
   if(win&&audio)for(const i of [0,1,2])layer(530+i*320,.3,audio.currentTime+.15*i,.4)
  }
  function hurt(){
@@ -153,10 +166,7 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
  }
  function fire(player){
   queued=false;ammo--;cool=.265;mode.flash=.16
-  if(audio){
-   const t=audio.currentTime
-   layer(290,.95,t,.135);layer(1850,.35,t,.055);layer(5300,.14,t+.07,.05)
-  }
+  fx('suppressed',0)
   ray.set(eye.position,eye.getWorldDirection(new T.Vector3()));ray.far=32
   let hit,target
   for(const e of live){
@@ -174,7 +184,7 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
    target.hp-=type==='head'||type==='neck'?100:type==='torso'?52:35
    const lethal=target.hp<=0
    target.hit(hit,{effects:{},stun:.29},player)
-   if(lethal){target.health.dead=true;kills++}
+   if(lethal){target.kill();kills++}
    mark=.18
   }
  }

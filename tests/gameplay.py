@@ -28,6 +28,9 @@ return game;
 def serve(route):
     name = route.request.url.split('?')[0].split('/')[-1] or "index.html"
     path = root / name
+    if name=="hunt.js":
+        code=path.read_text().replace("return {tick,reset,sync,p,root","return {backGap:()=>damage.lowest(root,true)-height(p),tick,reset,sync,p,root")
+        return route.fulfill(body=code,content_type="application/javascript")
     if name not in ("office.js", "survival.js"):
         return route.fulfill(path=path)
     code = path.read_text()
@@ -38,7 +41,7 @@ def serve(route):
                          "return;")
                 .replace("return game;", bridge))
     else:
-        code = code.replace(" return mode\n", """
+        code = code.replace('function archive(e){', 'function archive(e){if(!(Math.abs(e.backGap())<.005))throw Error("floating "+e.enemy)').replace(" return mode\n", """
  Object.assign(window,{mode,roster34:()=>{
    next=100
    const player={x:17.28,z:21.51,l:0,feet:0,grounded:true}
@@ -81,6 +84,8 @@ with sync_playwright() as pw:
         if(label!=='Cuello')throw Error('neck '+i+' '+label)
         axe.strike()
         for(let k=0;k<5;k++)tick()
+        for(let k=0;k<25;k++)e.tick(.05,player,true,2)
+        if(!(Math.abs(e.backGap())<.005))throw Error('floating body '+i+' '+e.backGap())
         if(!e.health.dead||!e.parts.length)throw Error('axe '+i+' '+axe.ui.querySelector('output').textContent)
         e.reset()
         if(e.health.dead||e.parts.length)throw Error('reset '+i)

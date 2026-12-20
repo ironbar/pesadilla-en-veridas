@@ -231,12 +231,13 @@ return {root,pose,rest,anatomy,blind:true}
 
 // Use El Ciego's actual palms, digit lofts, watch, forearms and sleeves.
 // Grip landmarks are millimetres in weapon space, not screen coordinates.
-window.equipCiego=function(images,scene,gun,pump=null){
+window.equipCiego=function(images,scene,gun,pump=null,axe=false){
  const T=THREE,V=(...a)=>new T.Vector3(...a),arms=[]
  const nail=new T.MeshStandardMaterial({color:0xe1ad94,roughness:.48})
  const body=makeCiego(images,(hand,s,digit)=>{
   const support=s===1,front=support&&pump
-  const base=front?[-14,-92,-503]:pump?[44,-97,-65]:support?[-51,-113,-368]:[43,-99,-344]
+  if(axe&&support)return
+  const base=axe?[41,56,7]:front?[-14,-92,-503]:pump?[44,-97,-65]:support?[-51,-113,-368]:[43,-99,-344]
   hand.position.fromArray(base).multiplyScalar(.001)
   hand.rotation.x=Math.PI/2
   hand.scale.set(s*.001,.001,.001)
@@ -261,7 +262,13 @@ window.equipCiego=function(images,scene,gun,pump=null){
    geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
    mesh.material=palm.clone();mesh.material.vertexColors=true
   }
-  if(front){
+  if(axe){
+   for(let i=0;i<4;i++){
+    const y=87-i*21
+    bend([[42,y,0],[28,y,-20],[6,y,-30],[-19,y,-25],[-33,y,2],[-21,y,24],[-6,y,26]],10.7-i*.49)
+   }
+   bend([[36,59,46],[20,68,37],[-2,77,32],[-22,84,21],[-34,79,6],[-35,66,-6]],11.6,true)
+  }else if(front){
    for(let i=0;i<4;i++){
     const z=-547+i*21,y=-24-i*5
     bend([[-13,-89,z+10],[10,-83,z],[33,-67,z],[43,-46,z],[38,y,z]],10.7-i*.5)
@@ -289,6 +296,7 @@ window.equipCiego=function(images,scene,gun,pump=null){
  body.position.set(0,-1.61,.09);body.rotation.y=Math.PI
  if(pump)scene.add(body)
  for(const s of [-1,1]){
+  if(axe&&s===1)continue
   const sleeve=body.getObjectByName('Brazo '+s),fore=sleeve.getObjectByName('Antebrazo')
   const hand=fore.getObjectByName('Mano'),upper=sleeve.children[0]
   ;(s===1&&pump||gun).add(hand)

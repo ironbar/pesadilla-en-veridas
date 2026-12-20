@@ -162,7 +162,11 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   const dx=Math.sin(yaw),dz=Math.cos(yaw)
   root.position.set(p.x+.24*land*dx,height(p)+.13*land,p.z+.24*land*dz)
   damage.tick(0)
-  if(fall===1)root.position.y+=height(p)+.021-damage.lowest(root)
+  if(fall===1){
+   // Rest on the back, not the lowest accessory, arm or shoe.
+   const back=damage.lowest(root,true)
+   root.position.y+=height(p)+.002-(Number.isFinite(back)?back:damage.lowest(root))
+  }
   shadow.rotation.order='YXZ';shadow.rotation.y=yaw
   shadow.scale.set(1+.23*land,1+1.7*land,1)
   shadow.position.set(p.x-.52*land*dx,height(p)+.023,p.z-.52*land*dz)
@@ -410,7 +414,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   run=Math.min(1,Math.max(0,(speed-1.32)/2.05))
   const last=phase
   phase+=step*Math.PI/(.58+.36*run)
-  if(Math.floor(last/Math.PI)!==Math.floor(phase/Math.PI)&&p.l===player.l)sound('step',range)
+  if(Math.floor(last/Math.PI)!==Math.floor(phase/Math.PI)&&p.l===player.l&&!airborne&&range<9)sound('step',range,p)
   const y=height(p)+lift
   root.position.set(p.x,y,p.z);root.rotation.y=angle
   root.visible=(p.l===player.l||floors.holeAt(Math.max(player.l,p.l),p.x,p.z,.7)&&Math.abs(player.l-p.l)===1||stairs(p)&&Math.abs(height(player)-y)<2.4)
@@ -434,7 +438,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   attack=0;cool=1.2;if(!blind)seen={...player,until:time+6}
   return damage.apply(h,weapon)
  }
- return {tick,reset,sync,p,root,aim,hit,health,path,shadow,body,parts:damage.parts,pick:damage.pick,
+ return {tick,reset,sync,p,root,aim,hit,health,path,shadow,body,parts:damage.parts,pick:damage.pick,kill:damage.kill,
   alert(q){if(!escort&&!health.dead){seen={...q,until:time+5};goal=null}},
   closeTo(q,door){return p.l===q.l&&dist(p,q)<1.95&&line(p,q,.02,door<1.28,true)},
   canSpawn:(x,z,l)=>!!grid[(l+1)*N+z*W+x]&&!floors.holeAt(l,(x+.5)/5,(z+.5)/5,R),

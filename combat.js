@@ -71,11 +71,11 @@ window.makeDamage=function(T,world,actor){
   if(h)return {...h,region:regions.get(h.object)}
  }
  // A frozen copy keeps the current pose, including bent joints.
- function lowest(group){
+ function lowest(group,torso=false){
   group.updateWorldMatrix(true,true)
   let bottom=Infinity
   group.traverseVisible(m=>{
-   if(!m.isMesh)return
+   if(!m.isMesh||torso&&regions.get(m)?.type!=='torso')return
    const geo=m.geometry,pos=geo.attributes.position,idx=geo.index
    const {start,count}=geo.drawRange,limit=Math.min(start+count,idx?idx.count:pos.count)
    const e=m.matrixWorld.elements
@@ -99,7 +99,7 @@ window.makeDamage=function(T,world,actor){
   group.quaternion.copy(end)
   const bottom=lowest(group)
   group.quaternion.identity()
-  const rest=floor+.022+center.y-bottom
+  const rest=floor+.003+center.y-bottom
   parts.push({group,side,weapon,end,rest,t:0,origin:center.clone()})
  }
  function section(mesh,row,columns){
@@ -296,7 +296,12 @@ window.makeDamage=function(T,world,actor){
   for(const a of anatomy)if(a.weapon)a.weapon.visible=true
   Object.assign(state,{dead:false,disarmed:false,stun:0,limp:false})
  }
- return {parts,state,pick,apply,tick,reset,lowest}
+ function kill(){
+  state.dead=true
+  root.updateWorldMatrix(true,true)
+  for(const a of anatomy)if(a.weapon)drop(a.weapon)
+ }
+ return {parts,state,pick,apply,tick,reset,lowest,kill}
 }
 
 // Separate first-person pass: the tool cannot clip into furniture.
@@ -326,9 +331,13 @@ window.makeAxe=function(T,hud,screen,fx,floors){
  plate([[-.132,.05],[-.149,.053],[-.155,.018],[-.155,-.033],[-.148,-.084],[-.129,-.073]],.024,0xe2e6eb,.5)
  plate([[.055,-.012],[.12,.015],[.121,.022],[.055,.021]],.022,0x747d86,.42)
  for(const y of [.315,.345])mesh(new T.CylinderGeometry(.006,.006,.041,12),0xa3a29d,0,y,0,.45).rotation.x=Math.PI/2
- const grip=mesh(new T.SphereGeometry(1,20,14),0x242126,.012,.048,.014)
- grip.scale.set(.054,.073,.048)
- for(let i=0;i<4;i++)mesh(new T.SphereGeometry(1,16,10),0x383434,-.009,.101-.027*i,.029).scale.set(.037,.015,.023)
+ let rig,loading
+ function dress(){
+  if(!loading)loading=office.loadCiego().then(images=>{
+   rig=equipCiego(images,layer,axe,null,true)
+   last=null
+  }).catch(err=>{loading=null;console.error(err)})
+ }
  const ui=document.createElement('div')
  ui.innerHTML=`<style>
  #aim{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;width:5px;height:5px;border-radius:50%;background:white;box-shadow:0 0 0 1px #0009,0 0 6px #000}
@@ -344,7 +353,7 @@ window.makeAxe=function(T,hud,screen,fx,floors){
  const ray=new T.Raycaster(),center=new T.Vector2()
  let elapsed=1,target=null,enabled=false,message='',hold=0,pending=null,last=null
  button.onpointerdown=e=>{e.preventDefault();strike()}
- function reset(){elapsed=1;hold=0;pending=target=last=null;enabled=false;label.textContent=''}
+ function reset(){dress();elapsed=1;hold=0;pending=target=last=null;enabled=false;label.textContent=''}
  function strike(){
   if(!enabled||elapsed<.78)return
   elapsed=0;pending=target;fx('swing',1)
@@ -389,8 +398,9 @@ window.makeAxe=function(T,hud,screen,fx,floors){
   camera.updateProjectionMatrix()
   const width=Math.min(1,aspect/.97)
   axe.scale.setScalar(Math.max(.47,width))
-  axe.position.set(.321*aspect+.055*pull-.43*aspect*follow,-.45* Math.max(.47,width)+.042*pull-.04*follow+.007*Math.sin(walk),-.66)
-  axe.rotation.set(-.32-.22*pull-.31*follow,-.61,.19-.62*pull+1.12*follow,'ZYX')
+  axe.position.set(.193*Math.min(1.7,aspect)+.055*pull-.32*Math.min(1.7,aspect)*follow,-.33*Math.max(.47,width)+.042*pull-.04*follow+.007*Math.sin(walk),-.66)
+  axe.rotation.set(-.32-.22*pull-.31*follow,-.19,.19-.62*pull+1.12*follow,'ZYX')
+  rig?.solve()
   ambient.intensity=night?.37:1.7;sun.intensity=night?(torch?1.15:.32):2.2
   const dirty=elapsed<.85||before<.85||enabled!==last
   last=enabled;return dirty

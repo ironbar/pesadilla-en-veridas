@@ -2653,7 +2653,7 @@ function bake(){
 }
 let x,z,yaw,pitch,moving=0,joyX=0,joyY=0,drag,joyId,storm=0;
 const keys=new Set();
-function clear(){vertical=0;keys.clear();drag=null;joyId=null;joyX=joyY=0;stick.firstChild.style.transform=''}
+function clear(){strideDistance=0;vertical=0;keys.clear();drag=null;joyId=null;joyX=joyY=0;stick.firstChild.style.transform=''}
 function free(u,v){
  if(survival&&horde.live.some(e=>!e.health.dead&&e.p.l===level&&Math.hypot(e.p.x-u,e.p.z-v)<.57&&Math.hypot(e.p.x-u,e.p.z-v)<Math.hypot(e.p.x-x,e.p.z-z)))return false
  if(!survival){
@@ -2830,7 +2830,48 @@ function playShotgun(kind){
  else source.start(0,2.82,.34)
  return true
 }
-function fx(kind,d){
+// Short, cached mono samples so nearby footsteps can be panned independently.
+const sounds=new Map()
+function sampleEffect(kind,gain,pan=0){
+ if(!audio||audio.state!=='running'||gain<=0||muted)return
+ const shot=kind==='suppressed',rate=audio.sampleRate
+ let buffer=sounds.get(kind)
+ if(!buffer){
+  buffer=audio.createBuffer(1,Math.ceil(rate*(shot?.42:.24)),rate)
+  const out=buffer.getChannelData(0)
+  let low=0,mid=0
+  for(let i=0;i<out.length;i++){
+   const t=i/rate,n=Math.random()*2-1
+   low+=(n-low)*(1-Math.exp(-1800/rate))
+   mid+=(n-mid)*(1-Math.exp(-13000/rate))
+   const env=(start,decay)=>t<start?0:Math.min(1,(t-start)*1500)*Math.exp(-(t-start)*decay)
+   // Short gas burst, falling pitch, then the slide opening and closing.
+   const v=shot?
+    (1.7*mid+.32*n)*env(0,66)+(.88*Math.sin(6.283*(130*t+7*(1-Math.exp(-44*t))))+2.6*low)*env(.001,22)
+    +(.54*n+.43*mid)*(env(.043,145)+.87*env(.103,135))+.64*low*env(.06,11):
+    (.72*Math.sin(6.283*(94*t+.9*(1-Math.exp(-67*t))))+2.9*low)*env(0,35)
+    +(.67*mid+.16*n)*env(.038,27)+.6*low*env(.085,31)
+   out[i]=Math.tanh(v)
+  }
+  sounds.set(kind,buffer)
+ }
+ const source=audio.createBufferSource(),volume=audio.createGain()
+ source.buffer=buffer;volume.gain.value=gain
+ if(!shot)source.playbackRate.value=.9+Math.random()*.2
+ source.connect(volume)
+ if(pan&&audio.createStereoPanner){
+  const balance=audio.createStereoPanner();balance.pan.value=pan
+  volume.connect(balance).connect(master)
+ }else volume.connect(master)
+ source.start()
+}
+let strideDistance=0
+function fx(kind,d,source){
+ if(kind==='suppressed')return sampleEffect(kind,1.22)
+ if(kind==='step'){
+  const side=source?((source.x-x)*Math.cos(yaw)-(source.z-z)*Math.sin(yaw))/Math.max(.01,d):0
+  return sampleEffect(kind,.69*Math.max(0,1-d/9)**1.5,Math.min(.94,Math.max(-.94,side)))
+ }
  if(!audio||!noise||audio.state!=='running'||d>14)return
  // Retain a procedural fallback if the recording is unavailable.
  if((kind==='blast'||kind==='pump'||kind==='shell')&&playShotgun(kind))return
@@ -2842,7 +2883,6 @@ function fx(kind,d){
  }
  if(kind==='shell')layer(2100,.18,audio.currentTime,.12)
  if(kind==='pump'){layer(2800,.22,audio.currentTime,.11);layer(950,.33,audio.currentTime+.105,.086)}
- if(kind==='step')layer(145,.39*vol,audio.currentTime,.18)
  if(kind==='swing')layer(1700,.18*vol,audio.currentTime,.24)
  if(kind==='victor'){layer(4100,.78*vol,audio.currentTime,.065);layer(920,.48*vol,audio.currentTime+.012,.14)}
  if(kind==="manitas"||kind==="jeque"||kind==="eduardo"||kind==='esteban'){layer(580,.6*vol,audio.currentTime,.11);layer(2820,.28*vol,audio.currentTime+.04,.17)}
@@ -2914,7 +2954,13 @@ function tick(t){
  const speed=(keys.has('ShiftLeft')||keys.has('ShiftRight')||Math.hypot(joyX,joyY)>.94?4.1:2.24)*dt/Math.max(1,Math.hypot(f,s));
  const dx=(s*Math.cos(yaw)-f*Math.sin(yaw))*speed,dz=(-f*Math.cos(yaw)-s*Math.sin(yaw))*speed;
  if(exploring)fly(dt,f,s,key);else if(!passenger&&!(survival&&horde.intro)){
+  const oldX=x,oldZ=z
   movePlayer(dx,dz,dt);
+  const distance=Math.hypot(x-oldX,z-oldZ)
+  if(grounded&&distance>dt*2.7&&distance<.32){
+   strideDistance+=distance
+   if(strideDistance>=1.05){strideDistance-=1.05;sampleEffect('step',.46)}
+  }else strideDistance=0
  }
  if(!exploring&&!(survival&&horde.intro))moving+=(f||s)?dt*9:0;
  for(const i of [-1,0,1])floors[i].building.visible=showStorey(i);

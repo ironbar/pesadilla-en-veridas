@@ -12,7 +12,7 @@ Un juego de terror cómico para compartir con excompañeros. Lo importante es re
 
 ## Propuestas y avances de las versiones 47 a 49
 
-- [x] **Rescate de rehenes.** Localiza a María en uno de cinco escondites y escóltala hasta el vestíbulo. Siete Víctores, pistola con silenciador y órdenes de seguimiento y espera con E o por pantalla.
+- [x] **Rescate de rehenes.** Localiza a María en uno de cinco escondites y escóltala hasta el vestíbulo. Veinte Víctores, pistola con silenciador y órdenes de seguimiento y espera con E o por pantalla.
 - [x] **El club de la lucha.** Circuito de nueve rivales con dos golpes, bloqueo, contraataque y público. Se puede repetir un asalto perdido.
 - [x] **Apagones en Aventura.** Durante el primer minuto, hacer que la luz parpadee rápidamente, se apague un segundo, parpadee y vuelva. Mantener la tregua hasta el apagón definitivo.
 - [ ] **Martillo y nuevas armas.** Probar un golpe que lance al rival por el aire. Comprobar qué ocurre al chocar con paredes, muebles y otros personajes.

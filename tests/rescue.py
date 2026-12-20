@@ -18,7 +18,7 @@ Object.assign(window, {
   },
   debris33:()=>({count:scenery.count,active:scenery.active}),
   state32:()=>({x,z,level,feet,grounded}),
-  swing32:()=>combat.strike(), axe46:()=>combat,mission:()=>horde,
+  swing32:()=>combat.strike(), axe46:()=>combat,mission:()=>horde,fx,sounds,
   step:(n=1)=>{while(n-->0)tick(lastTime+50)},
 })
 return game;
@@ -28,6 +28,9 @@ return game;
 def serve(route):
     name = route.request.url.split('?')[0].split('/')[-1] or "index.html"
     path = root / name
+    if name=="hunt.js":
+        code=path.read_text().replace("return {tick,reset,sync,p,root","return {patrol,backGap:()=>damage.lowest(root,true)-height(p),tick,reset,sync,p,root")
+        return route.fulfill(body=code,content_type="application/javascript")
     if name=="rescue.js":
         code=path.read_text().replace("site=sites[last]", "site=sites[window.location49||0]")
         return route.fulfill(body=code,content_type="application/javascript")
@@ -36,7 +39,7 @@ def serve(route):
     code = path.read_text()
     if name == "office.js":
         code = (code.replace("requestAnimationFrame(tick);", "")
-                .replace("function struck(){", "function struck(){window.hits++;")
+                .replace("source.start()", "window.samples.push([kind,gain,pan]);source.start()")
                 .replace("if(post)post.draw();else renderer.render(world,eye);",
                          "return;")
                 .replace("return game;", bridge))
@@ -67,9 +70,44 @@ with sync_playwright() as pw:
     page.on("pageerror",lambda e: print(e.stack))
     page.on("console",lambda e:print(e.text[:160]) if e.type=="error" else None)
     page.locator("nav button").nth(3).click()
-    page.wait_for_function("window.mission && mission().live.length===8",timeout=60000)
+    page.wait_for_function("window.mission && mission().live.length===21",timeout=60000)
+    page.wait_for_function("audio?.state==='running'")
+    print(page.evaluate("""()=>{
+      window.samples=[]
+      const m=mission()
+      m.strike();step(2)
+      const guards=m.live.slice(1)
+      if(guards.length!==20)throw Error('guard count')
+      for(const e of guards){
+        const route=e.patrol
+        route.forEach((v,i)=>{
+          if(!e.path(v,route[(i+1)%route.length]).length)throw Error('unreachable '+JSON.stringify(v))
+        })
+      }
+      const start=guards.map(g=>({...g.p}))
+      step(45)
+      const moved=guards.filter((g,i)=>Math.hypot(g.p.x-start[i].x,g.p.z-start[i].z)>.2)
+      if(moved.length<19)throw Error('moving '+moved.length)
+      samples.length=0
+      fx('step',10,{x:10,z:21})
+      if(samples.length)throw Error('distant guard audible')
+      fx('step',2,{x:19,z:21});fx('step',6,{x:11,z:21})
+      if(samples[0][1]<=samples[1][1]||samples[0][2]*samples[1][2]>=0)throw Error('guard pan')
+      for(const e of guards)e.health.dead=true
+      samples.length=0
+      stand(23.25,14);keys.add('KeyW');step(14)
+      if(samples.length)throw Error('noisy walk')
+      keys.add('ShiftLeft');step(12);keys.clear()
+      if(!samples.length)throw Error('silent run')
+      m.strike();step(1)
+      if(!sounds.has('suppressed'))throw Error('silent shot')
+      const data=sounds.get('suppressed').getChannelData(0)
+      const rms=Math.sqrt(data.reduce((s,n)=>s+n*n,0)/data.length)
+      if(!(rms>.04))throw Error('low shot level')
+      return {patrolling:moved.length,steps:samples.length-1,rms}
+    }"""))
     for i in range(5):
-        if i: page.evaluate("location49="+str(i)+";restart()")
+        page.evaluate("location49="+str(i)+";restart()")
         result=page.evaluate("""()=>{
           step(126)
           const m=mission(),a=m.live[0],p=a.p
@@ -93,6 +131,7 @@ with sync_playwright() as pw:
       const ammo=document.querySelector('#rescue .ammo')
       const first=ammo.textContent
       m.reload();step(30)
+      if(Math.abs(g.backGap())>.005)throw Error("floating "+g.backGap())
       return [g.hp,g.health.dead,first,ammo.textContent]
     }""")
     assert combat[1] and combat[-1].startswith("12 /"),combat
