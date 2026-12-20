@@ -4,6 +4,20 @@ Un juego de terror cómico para compartir con excompañeros. Lo importante es re
 
 [Abrir el juego](https://ironbar.github.io/pesadilla-en-veridas/)
 
+## Estado de la versión 46
+
+- [x] Aventura con un minuto de exploración, cortes breves y apagón. Cruces de patrulla sin solapamiento en el recorrido de prueba.
+- [x] Supervivencia con escopeta, tres vidas y recuperación por bajas. Se puede elegir un villano o mezclar los diez.
+- [x] El Manitas golpea con la pistola de termofusible. Prueba de hacha frente a los diez personajes, incluida la detección bajo el cuello alto de María y el pañuelo del Jeque.
+
+## Propuestas pendientes de priorizar
+
+- [ ] **El club de la lucha.** Elegir personaje y rival para un duelo individual. Los otros ocho forman un círculo alrededor del combate.
+- [ ] **Apagones en Aventura.** Durante el primer minuto, hacer que la luz parpadee rápidamente, se apague un segundo, parpadee y vuelva. Mantener la tregua hasta el apagón definitivo.
+- [ ] **Martillo y nuevas armas.** Probar un golpe que lance al rival por el aire. Comprobar qué ocurre al chocar con paredes, muebles y otros personajes.
+- [ ] **Televisores.** Encender y apagar cada tele con el mismo control que los monitores. Al romperla debe dejar de responder.
+- [ ] **Auditoría de destrucción.** Recorrer las tres plantas con hacha y escopeta. Registrar por objeto y ubicación qué sigue intacto, qué pierde el soporte y qué bloquea el paso tras romperse. Diferenciar las protecciones deliberadas de los fallos. Incluir variantes de televisores, macetas, coches y suelos.
+
 ## Decisiones acordadas
 
 - **Tono B.** Suspense con situaciones absurdas. Que un extintor, una silla o un ruido inoportuno puedan cambiar una persecución.
@@ -65,7 +79,7 @@ Las alturas, distancias y caras ocultas siguen siendo estimaciones. Si una vista
 - [x] v32: destrucción de mobiliario, ordenadores, estores, cristal, tabiques y boquetes limitados en suelo; actualización de colisiones, caídas y rutas.
 - [x] v33: fragmentos 3D del objeto, animación física de rotura, restos persistentes y reinicio; algunos restos voluminosos obstaculizan el paso.
 - [ ] Daños por componentes en ordenadores, lámparas, puertas, sillas, mesas y decoración.
-- [ ] Tabiques perforables, tuberías, barricadas, escombros persistentes y rutas dinámicas. Verificar rendimiento antes de generalizar.
+- [ ] Perforación parcial de tabiques, tuberías y barricadas. Ampliar la respuesta de las rutas a los escombros. Verificar rendimiento antes de generalizar.
 
 ### 4. Sonido e inteligencia artificial
 
@@ -84,14 +98,14 @@ Las alturas, distancias y caras ocultas siguen siendo estimaciones. Si una vista
 
 ### 6. Primera partida completa · Escape
 
-- [ ] Probar partidas de 15–30 minutos. Apagón, edificio bloqueado, pista inicial, tres objetivos variables y salida final.
+- [ ] Probar partidas de 15–30 minutos. Tras el apagón, edificio bloqueado, pista inicial, tres objetivos variables y salida final.
 - [ ] Combinar tarjetas, electricidad, servidores, disco, emergencia y garaje. Variar inicio, enemigos, recursos, puertas y luces mediante semillas compartibles.
 - [ ] Hacer viable resolverlo con sigilo, combate o improvisación. Mostrar tiempo, distancia, objetivos, enemigos, daños, destrucción y puntuación.
 
 ### 7. Rejugabilidad
 
 - [ ] Supervivientes y rescate con seguimiento y rutas alternativas. Nuevos villanos, eventos, secretos, bromas internas y finales.
-- [ ] Dificultades, logros y clasificaciones. Probar Rescate, Supervivencia, Exterminio, Pesadilla y Sandbox.
+- [ ] Dificultades, logros y clasificaciones. Probar Rescate, Exterminio, Pesadilla y Sandbox.
 
 ### 8. Posible cooperativo
 
