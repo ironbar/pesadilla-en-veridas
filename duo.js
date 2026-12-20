@@ -5,7 +5,7 @@ window.loadDuo=(()=>{
  const maps=new Map()
  const {PI,sin,cos,abs,exp,max,min}=Math
  const clamp=t=>max(0,min(1,t))
- function build({T,root,head,part,mat,ball,rod,grid,suit,mesh,sample,skin,black,rnd},map,m){
+ function build({T,root,head,part,mat,ball,rod,grid,suit,mesh,sample,skin,black,rnd},[map,jacket,sleeve],m){
   root.scale.setScalar(m?.000962:.00102)
   skin.color.setHex(m?0xe7ad94:0xb57451)
   const gold=mat(0xe4b26b,.28,.68)
@@ -56,30 +56,11 @@ window.loadDuo=(()=>{
    }
   }
   const neck=suit(root,skin,[[1365,64,69],[1450,51,56],[1555,48,53]])
-  const body=part(m?'Jersey de cuello alto':'Chaqueta'),shirt=mat(m?0xf5e7db:0x494749)
-  suit(body,shirt,m?[[890,148,100],[926,161,109],[1040,137,90],[1120,133,98],[1240,168,122],[1310,179,128],[1390,187,95],[1426,157,86],[1453,65,57]]:
-   [[883,170,102],[915,176,112],[1010,178,117],[1250,192,121],[1360,205,119],[1408,182,105],[1444,107,81],[1455,64,59]],3)
+  const body=part(m?'Jersey de cuello alto':'Chaqueta'),shirt=m?mat(0xf5e7db):mat(0xffffff,.64,0,sleeve)
+  suit(body,m?shirt:mat(0xffffff,.65,0,jacket),m?[[890,148,100],[926,161,109],[1040,137,90],[1120,133,98],[1240,168,122],[1310,179,128],[1390,187,95],[1426,157,86],[1453,65,57]]:
+   [[823,196,141],[879,196,139],[1010,178,117],[1250,192,121],[1360,205,119],[1408,182,105],[1444,107,81],[1480,67,61]],3)
   if(m){
    suit(body,shirt,[[1430,82,73],[1464,68,65],[1478,70,65],[1490,63,61],[1513,65,62],[1516,47,45]],1)
-  }else{
-   // Charcoal overshirt, folded collar and a narrow teal inner layer.
-   const stitch=mat(0x686566),placket=mat(0x383638),lining=mat(0x138c91)
-   suit(body,lining,[[1388,65,84],[1430,76,108],[1476,66,79],[1484,55,70]])
-   suit(body,placket,[[1416,106,82],[1464,89,77],[1493,77,66],[1495,63,59]])
-   for(const s of [-1,1]){
-    grid(body,shirt,20,20,(u,v)=>{
-     const [a,b,c,d,e,f]=sample([[9,1400,131,84,1355,123],[32,1458,103,114,1418,84],[70,1491,39,109,1440,9],[26,1491,-64,45,1441,-90]],3*v)
-     return [s*(a+u*(d-a)),b+u*(e-b),c+u*(f-c)+8*sin(PI*u)]
-    },false)
-    rod(body,lining,[s*34,1457,103],[s*5,1397,128],5)
-    rod(body,stitch,[s*107,1432,13],[s*185,1406,38],2)
-   }
-   const seam=[[893,110],[935,120],[1040,124],[1150,125],[1260,128],[1360,127],[1404,117]]
-   grid(body,placket,6,36,(u,v)=>{
-    const [y,z]=sample(seam,v*6)
-    return [32*u-16,y,z+2*sin(PI*u)]
-   },false)
-   for(const [y,z] of seam.slice(1))ball(body,black,0,y,z+5,6,6,3)
   }
   return {neck,body,shirt,threads}
  }
@@ -131,19 +112,26 @@ window.loadDuo=(()=>{
   }
   grip.bend(0,0,0,0)
  }
+ async function texture(path){
+  const image=new Image()
+  image.src=path
+  await image.decode()
+  const map=new THREE.Texture(image)
+  map.colorSpace=THREE.SRGBColorSpace
+  map.needsUpdate=true
+  return map
+ }
  return async id=>{
   const m=id==='maria'
   if(!maps.has(id)){
-   const image=new Image();image.src=id+'-uv.webp?v=40'
-   maps.set(id,image.decode().then(()=>{
-    const map=new THREE.Texture(image);map.colorSpace=THREE.SRGBColorSpace;map.needsUpdate=true
-    return map
-   }).catch(err=>{maps.delete(id);throw err}))
+   const paths=[id+'-uv.webp?v=40']
+   if(!m)paths.push('victor-jacket.webp','victor-sleeve.webp')
+   maps.set(id,Promise.all(paths.map(texture)).catch(err=>{maps.delete(id);throw err}))
   }
-  const map=await maps.get(id)
+  const textures=await maps.get(id)
   return ()=>makeOfficeRig(null,null,{
    name:m?'María':'Víctor',weaponName:m?'Bolso':'Látigo',id,
-   build:api=>build(api,map,m),weapon:m?bag:whip,
+   build:api=>build(api,textures,m),weapon:m?bag:whip,
    swing(side,item,spine,ready,follow,stride,run,t,distance){
     const a=stride*.42-(m?.70:1.55)*ready-.79*follow,b=-.12-.56*ready
     side.arm(a,b)
