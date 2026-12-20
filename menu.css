@@ -66,9 +66,8 @@ dialog:has(#roster:not([hidden])) h2{font-size:clamp(28px,5dvh,46px);margin-bott
 #roster [data-enemy=chef]{--pos:100%}
 #roster button:is(:hover,:focus-visible){background:radial-gradient(ellipse at center,#933e32,#341a1b);border-color:#f35a47;color:white}
 #roster:not([hidden])+#back{margin-top:10px}
-#roster button[data-enemy=maria]:before{background-image:url(duo.webp?v=40);background-size:200% 100%}
+#roster button[data-enemy=maria]:before{background-image:url(maria-menu.webp);background-size:100% 100%}
 #roster button[data-enemy=victor]:before{background-image:url(victor-menu.webp);background-size:100% 100%}
-#roster [data-enemy=maria]{--pos:100%}
 @media(max-width:850px) and (min-height:501px){
  #roster:not([hidden]){grid-template-columns:repeat(3,1fr)}
  #roster button:not([data-enemy=all]):before{height:min(26dvh,36vw)}
