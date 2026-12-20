@@ -65,6 +65,29 @@ with sync_playwright() as pw:
     page.locator("#intro button").click()
     page.wait_for_function("actors().every(Boolean)", timeout=60000)
     page.evaluate("""() => {
+      const group=actors(), [,strong,,,,,eduardo]=group
+      const anchors=group.map(e=>({...e.p,t:0}))
+      window.hits=0
+      for(let frame=1;frame<1200;frame++){
+        step()
+        if(frame===120 && !(strong.p.z>16 && eduardo.p.z<12))
+          throw Error('head-on patrol blocked in ground floor office')
+        const bodies=group.map(e=>e.body())
+        for(const [i,b] of bodies.entries()){
+          const a=anchors[i]
+          if(Math.hypot(b.x-a.x,b.z-a.z)>.85)anchors[i]={...b,t:frame}
+          else if(frame-a.t>200)throw Error('patrol stalled '+i+' at '+frame)
+          for(const c of bodies.slice(i+1)){
+            if(Math.abs(b.y-c.y)<1.35 && Math.hypot(b.x-c.x,b.z-c.z)<b.r+c.r-.001)
+              throw Error('patrol overlap '+i+' at '+frame)
+          }
+        }
+      }
+      if(hits)throw Error('patrol attacked before blackout')
+      leave();enter()
+    }""")
+    print("OK patrol",flush=True)
+    page.evaluate("""() => {
       const check=(test,msg)=>{if(!test)throw Error(msg)}
       const [hunter,,,,,,eduardo,esteban]=actors()
       const sheikh=actors()[8]

@@ -171,10 +171,10 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
  g.addColorStop(0,'#000b');g.addColorStop(1,'#0000');ctx.fillStyle=g;ctx.fillRect(0,0,64,64)
  const shadow=new T.Mesh(new T.PlaneGeometry(1.22,.83),new T.MeshBasicMaterial({transparent:true,map:new T.CanvasTexture(canvas),depthWrite:false}))
  shadow.rotation.x=-Math.PI/2;world.add(shadow)
- const patrol=(actor.id==='jeque'?[[17,16,-1],[17,14,0],[18.4,14,1],[9,6.1,1],[17,14,0],[29.55,19.81,-1]]:junior?[[23.25,10,0],[17,14,0],[18.4,14,1],[9,6.1,1],[17,15,0]]:
+ const patrol=(actor.id==='jeque'?[[17,16,-1],[17,14,0],[18.4,14,1],[9,6.1,1],[17,14,0],[29.5,13.8,-1]]:junior?[[23.25,10,0],[17,14,0],[18.4,14,1],[9,6.1,1],[17,15,0]]:
   senior?[[18.4,14,1],[17,14,0],[17,16,-1],[29.5,13.8,-1],[17,15,0]]:
   whip?[[9,6.1,1],[18.4,14,1],[17,14,0],[23.25,4.9,0],[17,16,-1],[17,15,0]]:
-  bag?[[29.55,19.81,-1],[17,16,-1],[17,14,0],[23.25,10,0],[18.4,14,1],[25,18,1],[17,15,0]]:
+  bag?[[17,14,0],[23.25,10,0],[18.4,14,1],[25,18,1],[17,15,0]]:
   strong?[[23.3,17.4,0],[23.25,4.9,0],[17,14,0],[18.4,14,1],[9,6.1,1],[18.4,14,1],[17,16,-1],[29.5,13.8,-1],[17,16,-1],[23.25,10,0]]:blind?[[18.4,15,1],[4.1,8,1],[25,18,1],[17,15,0],[23.18,17.73,0],[17,16,-1],[5,16,-1],[17,15,0],[9,14,0]]:chef?[[16,19.67,-1],[22.86,19.68,-1],[26.83,19.72,-1],[16.98,17.84,-1],[20,19.68,-1]]:[[17.2,14.4,0],[17.1,18,0],[23.18,17.73,0],[18.4,14,1],[8.3,6.1,1],[28,17,1],[17,16,-1],[23,19.77,-1],[29.55,19.81,-1],[5,16,-1],[9,14,0]]).map(([x,z,l])=>({x,z,l}))
  const p={x:0,z:0,l:0}
  let swingTurn=0,originAngle=0
@@ -195,6 +195,24 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
    }
   }
   return false
+ }
+ // If the patrol cannot make progress, walk to a clear passing spot.
+ // Don't let path smoothing pull us back into the same occupied cell.
+ let passing=null,blockedFor=0,anchor=null,attempts=0
+ function clearPassing(){
+  passing=anchor=null;blockedFor=attempts=0
+ }
+ function passingSpot(next,door){
+  const bearing=Math.atan2(next.z-p.z,next.x-p.x)
+  const sign=attempts%2?1:-1
+  for(const length of [.96,.68,.44])for(const offset of [1.32*sign,-1.32*sign,1.76*sign,-1.76*sign,2.3,-2.3,Math.PI]){
+   const q={x:p.x+length*Math.cos(bearing+offset),z:p.z+length*Math.sin(bearing+offset),l:p.l}
+   if(chef&&!inside(q)||!open(q.x,q.z,q.l,R)||!line(p,q,R,door<1.28))continue
+   if((p.x-floors.seam)*(q.x-floors.seam)<0&&(stairs(p)||stairs(q)))continue
+   if(blockedBody(q,height(q),true))continue
+   return q
+  }
+  return null
  }
  function support(q){
   let top=0
@@ -263,11 +281,12 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   return true
  }
  function reset(){
+  clearPassing()
   lift=ready=velocity=0;flight=returnTo=null;activeBody=false
   damage.reset();fall=0;root.rotation.set(0,0,0,'YXZ')
   shadow.scale.setScalar(1);shadow.rotation.y=0
   for(const s of spread)s.pivot.rotation.z=0
-  Object.assign(p,actor.id==='jeque'?{x:29.55,z:19.81,l:-1}:junior?{x:23.18,z:17.73,l:0}:senior?{x:9,z:6.1,l:1}:whip?{x:18.4,z:14,l:1}:bag?{x:17,z:16,l:-1}:strong?{x:23.3,z:10.4,l:0}:blind?{x:17,z:18,l:1}:chef?{x:21.7,z:19.66,l:-1}:{x:11.7,z:14.5,l:0})
+  Object.assign(p,actor.id==='jeque'?{x:29.5,z:13.8,l:-1}:junior?{x:23.18,z:17.73,l:0}:senior?{x:9,z:6.1,l:1}:whip?{x:18.4,z:14,l:1}:bag?{x:17,z:16,l:-1}:strong?{x:23.3,z:10.4,l:0}:blind?{x:17,z:18,l:1}:chef?{x:21.7,z:19.66,l:-1}:{x:11.7,z:14.5,l:0})
   time=phase=index=refresh=attack=cool=speed=run=0
   angle=strong?0:Math.PI/2;seen=null;goal=null;route=[]
   root.visible=shadow.visible=false
@@ -319,6 +338,10 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
    }
    if(attack>1.32){attack=0;cool=whip?1.85:bag?.98:strong?1.55:1.15}
   }
+  if(seen||airborne||lift||attack||health.stun)clearPassing()
+  if(passing&&(dist(p,passing)<.09||time>passing.until||!line(p,passing,R,door<1.28))){
+   passing=null;goal=null;anchor=null;blockedFor=0
+  }
   const target=seen||patrol[index]
   if(!goal||target.l!==goal.l||dist(target,goal)>.45&&refresh<=0){
    route=path(p,target);goal=target;refresh=.25
@@ -327,12 +350,12 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   for(let i=Math.min(route.length-1,15);i>0;i--){
    if(line(p,route[i],R)){route.splice(0,i);break}
   }
-  let next=route[0]
+  let next=passing||route[0]
   if(seen&&clear&&line(p,player,.23))next=player
   if(!next&&seen&&clear&&p.l===player.l&&range<1.28)next=player
   if(!next&&!attack&&!airborne&&!lift&&!(seen&&sight&&player.grounded&&player.feet>.1)){
    if(seen)seen=null
-   else index=(index+1)%patrol.length
+   else {clearPassing();index=(index+1)%patrol.length}
    goal=null
   }
   if(lift&&seen)next=player
@@ -353,15 +376,31 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
    if(!blockedBody(q,height(q)+lift,true,true)){p.x=nx;p.z=nz}
    else{
     const bearing=Math.atan2(nz-p.z,nx-p.x)
-    const side=strong||blind?-1:1
+    // Same local right for both travellers means opposite world directions.
     let moved=false
-    for(const a of [side*.65,-side*.65,side*1.12,-side*1.12,side*1.57,-side*1.57]){
+    for(const a of [.65,-.65,1.12,-1.12,1.57,-1.57]){
      const q={x:p.x+Math.cos(bearing+a)*step,z:p.z+Math.sin(bearing+a)*step,l:p.l}
      if((!chef||inside(q))&&open(q.x,q.z,q.l,R)&&line(p,q,R,door<1.28)&&!blockedBody(q,height(q),true,true)){
       p.x=q.x;p.z=q.z;moved=true;break
      }
     }
     if(!moved){step=0;speed=0}
+    if(!seen&&!passing){
+     if(!anchor||dist(anchor,p)>.48||time-anchor.t>2){
+      if(!anchor||dist(anchor,p)>1.3)attempts=0
+      anchor={...p,t:time};blockedFor=0
+     }
+     blockedFor+=dt
+     if(blockedFor>.35||time-anchor.t>1){
+      attempts++;blockedFor=0
+      passing=passingSpot(next,door)
+      if(passing)passing.until=time+1.65
+      if(attempts>=2||!passing){
+       index=(index+1)%patrol.length;attempts=0
+      }
+      goal=null
+     }
+    }
    }
    if(chef){p.x=Math.max(14.35,Math.min(27.65,p.x));p.z=Math.max(17.35,Math.min(22.15,p.z))}
    if(stairs(p)&&p.z<9.1&&(old<floors.seam)!==(p.x<floors.seam))p.l+=p.x>old?1:-1
