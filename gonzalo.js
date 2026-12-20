@@ -29,7 +29,7 @@ function mat(color,roughness=.8,metalness=0,map=null){const material=new T.MeshS
  material.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <colorspace_fragment>',
   'gl_FragColor.rgb=pow(max(gl_FragColor.rgb,vec3(0.0)),vec3(0.454545));')}
  return material}
-const pants=mat(variant?.id==='victor'?0x786052:0x292832),black=mat(0x141216,.42),skin=cloth(strong?[217,151,134]:[184,125,103],97,.02),ivory=mat(0xeee0bc,.35),gold=mat(0xc79557,.29,.77)
+const pants=mat(variant?.id==='jeque'?0xeeeae0:variant?.id==='victor'?0x786052:0x292832),black=mat(0x141216,.42),skin=cloth(strong?[217,151,134]:[184,125,103],97,.02),ivory=mat(0xeee0bc,.35),gold=mat(0xc79557,.29,.77)
 function mesh(p,geo,m){let o=new T.Mesh(geo,m);p.add(o);return o}
 function ball(p,m,x,y,z,w,h,d,r=0){let o=mesh(p,new T.SphereGeometry(1,20,14),m);o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.z=r;return o}
 function rod(p,m,a,b,r,s=r,n=16){let A=V(...a),B=V(...b),o=mesh(p,new T.CylinderGeometry(s,r,A.distanceTo(B),n),m);o.position.lerpVectors(A,B,.5);o.quaternion.setFromUnitVectors(V(0,1,0),B.sub(A).normalize());return o}

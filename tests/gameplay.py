@@ -11,7 +11,7 @@ url = "http://127.0.0.1:8011/"
 bridge = """
 Object.assign(window, {
   clock43:()=>[adventureMs,night,countdown.hidden], skip43:ms=>tick(lastTime+ms), floors, jump, movePlayer, keys, restart, leave, enter, workstations, togglePC,
-  actors:()=>[hunter,strongman,wanderer,chef,victor,maria,eduardo,esteban],
+  actors:()=>[hunter,strongman,wanderer,chef,victor,maria,eduardo,esteban,jeque],
   resetScene:()=>{scenery.reset();for(const e of actors())e.reset()},
   stand:(u,v,l=0,h=0,a=0,b=0)=>{
     setLevel(l);x=u;z=v;feet=h;vy=0;grounded=true;yaw=a;pitch=b
@@ -42,7 +42,7 @@ def serve(route):
  Object.assign(window,{mode,roster34:()=>{
    next=100
    const player={x:17.28,z:21.51,l:0,feet:0,grounded:true}
-   for(let i=0;i<30&&live.length<(mode.enemy==="all"?8:4);i++)spawn(player)
+   for(let i=0;i<30&&live.length<(mode.enemy==="all"?9:4);i++)spawn(player)
    return live.map(e=>e.enemy)
  },bodies34:()=>bodies.length,lives32:()=>lives,addZombie:(p,player)=>{
    const e=acquire(nextEnemy())
@@ -67,6 +67,8 @@ with sync_playwright() as pw:
     page.evaluate("""() => {
       const check=(test,msg)=>{if(!test)throw Error(msg)}
       const [hunter,,,,,,eduardo,esteban]=actors()
+      const sheikh=actors()[8]
+      check(sheikh.root.getObjectByName("Bastón")&&sheikh.canSpawn(Math.floor(sheikh.p.x*5),Math.floor(sheikh.p.z*5),sheikh.p.l),"sheikh spawn")
       check(eduardo.root.scale.x<esteban.root.scale.x,'height')
       for(const actor of [eduardo,esteban]){
         check(actor.root.getObjectByName('Rotor').children.filter(o=>o.name==='Pala').length===3,'blades')
@@ -100,7 +102,7 @@ with sync_playwright() as pw:
     page.evaluate("leave();enter(false,true);mode.strike()")
     page.wait_for_function("!mode.intro||(step(2),false)", timeout=60000)
     page.evaluate("survivalTest()")
-    for enemy in ["chef", "blind", "strong", "gonzalo", "victor", "maria", "eduardo", "esteban", "all"]:
+    for enemy in ["chef", "blind", "strong", "gonzalo", "victor", "maria", "eduardo", "esteban", "jeque", "all"]:
         page.evaluate("leave()")
         page.locator("nav button").nth(0).click()
         page.locator(f'#roster button[data-enemy="{enemy}"]').click()
@@ -108,7 +110,7 @@ with sync_playwright() as pw:
         page.wait_for_function("!mode.intro||(step(1),false)", timeout=60000)
         page.evaluate("step(2)")
         ids = page.evaluate("roster34()")
-        expected = ["blind","chef","eduardo","esteban","gonzalo","maria","strong","victor"] if enemy == "all" else [enemy]*4
+        expected = ["blind","chef","eduardo","esteban","gonzalo","jeque","maria","strong","victor"] if enemy == "all" else [enemy]*4
         assert sorted(ids) == expected, ids
         page.evaluate("step(15)")
         assert page.evaluate("mode.live.every(e=>e.p.l===0 && e.root.visible)")
@@ -116,7 +118,7 @@ with sync_playwright() as pw:
             page.evaluate("mixedGapTest()")
         page.evaluate("restart();step(2)")
         assert page.evaluate("mode.enemy") == enemy
-        if enemy in ("victor", "maria", "eduardo", "esteban"):
+        if enemy in ("victor", "maria", "eduardo", "esteban", "jeque"):
             page.evaluate("duoTest()")
         if enemy != "all":
             page.evaluate("""() => {
