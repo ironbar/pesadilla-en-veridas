@@ -1,7 +1,8 @@
 'use strict';
 // Navigation grid derived from the same furniture and walls as the player.
 // The middle of the U-shaped landing is the only link between floors.
-window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde){
+window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde,mission){
+ const escort=!!mission?.escort,nav=mission?.nav||horde
  const strong=actor.strong,blind=actor.blind&&!horde,chef=actor.kitchen&&!horde,inside=p=>p.l===-1&&p.x>14&&p.x<28&&p.z>17&&p.z<22.5
  const whip=actor.id==='victor',bag=actor.id==='maria'
  const junior=actor.id==='eduardo',senior=actor.id==='esteban'
@@ -11,7 +12,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
  // The blind variant cannot anticipate gaps, even when chasing in Survival.
  // Keep its routes separate from the sighted enemies in a mixed horde.
  const gridKey=actor.blind?'blindGrid':'grid'
- const grid=horde?.[gridKey]||new Uint8Array(L),parents=new Int32Array(L),queue=new Int32Array(L)
+ const grid=nav?.[gridKey]||new Uint8Array(L),parents=new Int32Array(L),queue=new Int32Array(L)
  const pos=i=>({x:(i%W+.5)/5,z:(Math.floor(i/W)%D+.5)/5,l:Math.floor(i/N)-1})
  const id=(x,z,l)=>(l+1)*N+Math.floor(z*5)*W+Math.floor(x*5)
  const stairs=p=>floors.onStairs(p.x,p.z,p.l)
@@ -26,9 +27,9 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   grid[i]=+(open(x,z,l,R)&&(!chef||l===-1&&x>14.35&&x<27.65&&z>17.35&&z<22.15))
   if(stairs({x,z,l})&&(l===1&&x<floors.seam&&z<9.1||l===-1&&x>=floors.seam))grid[i]=0
  }
- if(!horde?.[gridKey]){
+ if(!nav?.[gridKey]){
   for(let i=0;i<L;i++)cell(i)
-  if(horde)horde[gridKey]=grid
+  if(nav)nav[gridKey]=grid
   if(!floors.changeLog.length)grid.base=grid.slice()
   grid.epoch=floors.epoch;grid.cursor=floors.changeLog.length
  }
@@ -171,7 +172,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
  g.addColorStop(0,'#000b');g.addColorStop(1,'#0000');ctx.fillStyle=g;ctx.fillRect(0,0,64,64)
  const shadow=new T.Mesh(new T.PlaneGeometry(1.22,.83),new T.MeshBasicMaterial({transparent:true,map:new T.CanvasTexture(canvas),depthWrite:false}))
  shadow.rotation.x=-Math.PI/2;world.add(shadow)
- const patrol=(actor.id==='manitas'?[[23.25,10,0],[17,14,0],[17,16,-1],[29.5,13.8,-1],[17,16,-1],[17,14,0],[23.25,4.9,0]]:actor.id==='jeque'?[[17,16,-1],[17,14,0],[18.4,14,1],[9,6.1,1],[17,14,0],[29.5,13.8,-1]]:junior?[[23.25,10,0],[17,14,0],[18.4,14,1],[9,6.1,1],[17,15,0]]:
+ const patrol=mission?.route||(actor.id==='manitas'?[[23.25,10,0],[17,14,0],[17,16,-1],[29.5,13.8,-1],[17,16,-1],[17,14,0],[23.25,4.9,0]]:actor.id==='jeque'?[[17,16,-1],[17,14,0],[18.4,14,1],[9,6.1,1],[17,14,0],[29.5,13.8,-1]]:junior?[[23.25,10,0],[17,14,0],[18.4,14,1],[9,6.1,1],[17,15,0]]:
   senior?[[18.4,14,1],[17,14,0],[17,16,-1],[29.5,13.8,-1],[17,15,0]]:
   whip?[[9,6.1,1],[18.4,14,1],[17,14,0],[23.25,4.9,0],[17,16,-1],[17,15,0]]:
   bag?[[17,14,0],[23.25,10,0],[18.4,14,1],[25,18,1],[17,15,0]]:
@@ -305,21 +306,22 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
    return
   }
   sync()
-  const airborne=vertical(dt,player,safe,door)
+  const airborne=vertical(dt,player,safe||escort,door)
   const range=dist(p,player),aim=Math.atan2(player.x-p.x,player.z-p.z)
   if(chef&&!inside(player)){seen=null;attack=0}
   const sight=(!chef||inside(player))&&!safe&&range<12&&Math.abs(height(p)-height(player))<.87&&line(p,player,.025,door<1.28,lift>0||player.feet>.1)
   const clear=sight&&!airborne&&Math.abs((player.feet||0)-lift)<.39
-  if(!blind&&(chef||time>3.9)&&sight&&(seen||range<3||Math.abs(angleDiff(aim-angle))<1.29)){
+  if(!escort&&!blind&&(chef||time>3.9)&&sight&&(seen||range<3||Math.abs(angleDiff(aim-angle))<1.29)){
    seen={...player,until:time+6}
   }
   // In Adventure the blackout alerts pursuers across floors. Keep the
   // blind wanderer's random swings and the chef's kitchen boundary.
   if(adventure&&!peaceful&&!safe&&!blind&&(!chef||inside(player)))seen={...player,until:time+6}
+  if(escort)seen=mission.follow?{...player,until:Infinity}:null
   if(horde)seen={...player,until:Infinity}
   if(seen&&time>seen.until)seen=null
   const lunge=horde&&health.disarmed
-  if((horde||!health.disarmed)&&!health.stun&&!attack&&cool<=0&&seen&&clear&&range<(lunge?.87:reachStart)&&Math.abs(angleDiff(aim-angle))<.54)attack=.001
+  if(!escort&&(horde||!health.disarmed)&&!health.stun&&!attack&&cool<=0&&seen&&clear&&range<(lunge?.87:reachStart)&&Math.abs(angleDiff(aim-angle))<.54)attack=.001
   // Proximity only triggers the swing. The heading is independent of player bearing.
   if(blind&&clear&&range<1.85&&!health.disarmed&&!health.stun&&!attack&&cool<=0){
    originAngle=angle;swingTurn=(Math.random()*2-1)*Math.PI;attack=.001
@@ -343,17 +345,17 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
    passing=null;goal=null;anchor=null;blockedFor=0
   }
   const target=seen||patrol[index]
-  if(!goal||target.l!==goal.l||dist(target,goal)>.45&&refresh<=0){
+  if(!(escort&&!mission.follow)&&(!goal||target.l!==goal.l||dist(target,goal)>.45&&refresh<=0)){
    route=path(p,target);goal=target;refresh=.25
   }
   while(route.length&&dist(p,route[0])<.065&&p.l===route[0].l)route.shift()
   for(let i=Math.min(route.length-1,15);i>0;i--){
    if(line(p,route[i],R)){route.splice(0,i);break}
   }
-  let next=passing||route[0]
+  let next=escort&&!mission.follow?null:passing||route[0]
   if(seen&&clear&&line(p,player,.23))next=player
   if(!next&&seen&&clear&&p.l===player.l&&range<1.28)next=player
-  if(!next&&!attack&&!airborne&&!lift&&!(seen&&sight&&player.grounded&&player.feet>.1)){
+  if(!next&&!(escort&&!mission.follow)&&!attack&&!airborne&&!lift&&!(seen&&sight&&player.grounded&&player.feet>.1)){
    if(seen)seen=null
    else {clearPassing();index=(index+1)%patrol.length}
    goal=null
@@ -364,9 +366,9 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   angle+=Math.sign(delta)*Math.min(Math.abs(delta),dt*(seen?7:4))
   const nearDoor=p.l===0&&p.z>12&&p.z<13.35&&Math.abs(p.x-floors.stairDoorX)<.39
   const waiting=p.l===1&&!floors.serverIsOpen&&p.z>11.85&&p.z<12.97&&Math.abs(p.x-17.555)<.34
-  const halt=airborne||lift>0||waiting||blind&&clear&&range<.79&&Math.abs(delta)<1.35||health.stun||(!attack&&seen&&clear&&range<1.28&&Math.abs(delta)>.54)||!next||attack||nearDoor&&door<1.28||seen&&clear&&range<(lunge?.72:1.06)
+  const halt=escort&&!mission.follow||airborne||lift>0||waiting||blind&&clear&&range<.79&&Math.abs(delta)<1.35||health.stun||(!attack&&seen&&clear&&range<1.28&&Math.abs(delta)>.54)||!next||attack||nearDoor&&door<1.28||seen&&clear&&range<(lunge?.72:1.06)
   const sprint=!chef&&seen&&!stairs(p)&&(!clear||range>1.65)
-  const pace=halt?0:(health.limp?.56:1)*(blind?1.03:chef?.78:sprint?(horde?horde.speed:strong?2.73:3.37):stairs(p)?1.04:1.32)*Math.max(0,Math.cos(delta))
+  const pace=halt?0:(health.limp?.56:1)*(blind?1.03:chef?.78:sprint?(escort?3.05:horde?horde.speed:strong?2.73:3.37):stairs(p)?1.04:1.32)*Math.max(0,Math.cos(delta))
   speed+=Math.max(-dt*11,Math.min(dt*6,pace-speed))
   let step=halt?0:Math.min(dt*speed,dist(p,next))
   if(step){
@@ -433,6 +435,8 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   return damage.apply(h,weapon)
  }
  return {tick,reset,sync,p,root,aim,hit,health,path,shadow,body,parts:damage.parts,pick:damage.pick,
+  alert(q){if(!escort&&!health.dead){seen={...q,until:time+5};goal=null}},
+  closeTo(q,door){return p.l===q.l&&dist(p,q)<1.95&&line(p,q,.02,door<1.28,true)},
   canSpawn:(x,z,l)=>!!grid[(l+1)*N+z*W+x]&&!floors.holeAt(l,(x+.5)/5,(z+.5)/5,R),
   settled:()=>fall===1&&damage.parts.every(o=>o.settled),
   place(at,player){reset();Object.assign(p,at);activeBody=true;angle=Math.atan2(player.x-p.x,player.z-p.z);phase=Math.random()*6.28}

@@ -2795,7 +2795,7 @@ function advanceAdventure(ms){
 }
 mode.onclick=()=>{if(!exploring)return;night=!night;storm=performance.now()+3100;label()};
 lamp.onclick=()=>{torch=!torch;label()};
-let survival=false,horde,axe
+let survival=false,horde,axe,zombieMode,rescue
 let victor,maria,eduardo,esteban,jeque,manitas
 const duoLoads={}
 let strongman,strongmanLoad,wanderer, wandererLoad, chef, chefLoad, hunter, loading, combat
@@ -2958,7 +2958,7 @@ function tick(t){
  updateOutside(t);
  if(post)post.draw();else renderer.render(world,eye);if(!exploring)combat.draw(renderer);
 }
-function look(dx,dy){if(survival&&horde.intro)return;yaw-=dx*.0031;pitch=Math.max(-1.43,Math.min(1.43,pitch-dy*.0031))}
+function look(dx,dy){if(survival&&(horde.intro||horde.over))return;yaw-=dx*.0031;pitch=Math.max(-1.43,Math.min(1.43,pitch-dy*.0031))}
 function bind(){
  root.querySelector('#jump').onpointerdown=e=>{e.preventDefault();jump()}
  addEventListener('resize',resizeGame);
@@ -2975,6 +2975,7 @@ function bind(){
   keys.add(e.code);
   if(e.repeat)return;
   if(e.code==='Escape'||e.code==='KeyM')leave();
+  if(survival&&horde===rescue&&e.code==='KeyE')rescue.interact()
   if(!survival&&e.code==='KeyE'&&!togglePC()&&!exploring)callLift()
   if(e.code==='KeyF')lamp.click()
   if(e.code==='KeyL')mode.click()
@@ -3292,7 +3293,7 @@ function restart(){
 }
 function enter(explore=false,zombies=false,enemy='gonzalo'){
  if(game.active)return;
- if(zombies)prepareShotgun()
+ if(zombies&&enemy!=="rescue")prepareShotgun()
  root.hidden=false;
  if(!renderer){
   try{
@@ -3302,7 +3303,7 @@ function enter(explore=false,zombies=false,enemy='gonzalo'){
    beginFloor(0);architecture();reception();furnish();bake();
    beginFloor(1);upper();bake();
    beginFloor(-1);basement();bake();setLevel(0);makePost();makeOutside();buildCar();axe=makeAxe(T,root,screen,fx,floors)
-   horde=makeSurvival({loadCiego,loadChef,T,world,root,eye,floors,rise,fx,struck,lightActor,restart,leave,reduce,uniforms})
+   zombieMode=makeSurvival({loadCiego,loadChef,T,world,root,eye,floors,rise,fx,struck,lightActor,restart,leave,reduce,uniforms})
    bind();
   }catch(err){
    console.error(err);hint.textContent='No se pudo iniciar el entorno 3D. Comprueba que WebGL esté disponible.';return;
@@ -3310,6 +3311,10 @@ function enter(explore=false,zombies=false,enemy='gonzalo'){
  }
  scenery.reset()
  survival=zombies
+ if(survival&&enemy==='rescue'){
+  rescue??=makeRescue({T,world,root,eye,floors,rise,fx,struck,lightActor,restart,leave,reduce,uniforms})
+  horde=rescue
+ }else horde=zombieMode
  if(survival)horde.enemy=enemy
  combat=survival?horde:axe
  axe.ui.hidden=survival
@@ -3337,6 +3342,7 @@ function enter(explore=false,zombies=false,enemy='gonzalo'){
  if(!survival&&!exploring)hint.textContent='Explora durante un minuto. Cuando se vaya la luz definitivamente, te atacarán. · '+hint.textContent
  if(survival)hint.textContent=matchMedia('(pointer:coarse)').matches?'Arrastra para apuntar · 10 bajas = +1 vida':'Espacio · Saltar   /   Clic o X · Disparar    /    R · Recargar    /    10 bajas = +1 vida'
  const showTip=()=>{hint.style.opacity=1;tip=setTimeout(()=>hint.style.opacity=0,4300)}
+ if(survival&&horde===rescue)hint.textContent=matchMedia('(pointer:coarse)').matches?'Busca a María · Toca «Sígueme» y vuelve al vestíbulo':'Clic o X · Disparar    /    R · Recargar    /    E · Sígueme o espera    /    F · Linterna'
  if(survival&&horde.intro){hint.style.opacity=0;horde.ready=showTip}else showTip()
  lastTime=performance.now();storm=lastTime+6500;requestAnimationFrame(tick);
 }
@@ -3345,7 +3351,7 @@ function leave(){
  game.active=false;root.hidden=true;motor(false);clear();clearTimeout(tip);
  if(document.pointerLockElement)document.exitPointerLock();
  if(exploring&&survey.fromURL())history.replaceState(null,'',location.pathname+location.search)
- $('main').inert=false;items[exploring?3:survival?0:1].focus();
+ $('main').inert=false;items[exploring?4:survival?(horde===rescue?3:0):1].focus();
 }
 exit.onclick=leave
 function openView(){

@@ -1,0 +1,256 @@
+'use strict'
+window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,restart,leave,reduce,uniforms}){
+ const point=(x,z,l=0)=>({x,z,l}),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+ const sites=[
+  point(5.9,5.5,-1),point(28.5,5.1,-1),point(8.5,1.93),
+  point(4.1,6.1,1),point(28.1,15.87,1)
+ ]
+ const routes=[
+  [[23.3,4.9],[23.25,17.4],[32.5,10.9]],
+  [[10.5,14.4],[4.3,8.5],[12.9,5.7],[17.3,6.1]],
+  [[12.9,6.1,1],[4.1,14.5,1],[8.7,6.1,1]],
+  [[33,11.1,1],[19,15.9,1],[27,15.9,1]],
+  [[8.9,10.1,-1],[5,4,-1],[10.9,15.9,-1]],
+  [[26.7,8.7,-1],[29.5,14.3,-1],[19.1,16,-1]]
+ ].map(row=>row.map(q=>point(...q)))
+ const ui=document.createElement('div')
+ ui.id='rescue';ui.hidden=true;root.append(ui)
+ ui.innerHTML=`
+ <div class="feed"><span>● &nbsp; CÁMARA INTERIOR</span><button>Saltar</button><div class="caption"></div></div>
+ <div class="mission">
+  <div class="task"><span></span><div></div></div>
+  <div class="dot"></div><div class="info"></div>
+  <div class="status"></div><button class="ammo"></button>
+  <button class="shoot">Disparar</button><button class="talk" hidden></button>
+ </div>
+ <div class="finish" hidden><div></div><h2></h2><p></p><button>Otra misión</button><button>Menú</button></div>`
+ const get=s=>ui.querySelector(s),feed=get('.feed'),hud=get('.mission'),end=get('.finish')
+ const talk=get('.talk'),ammoLabel=get('.ammo'),status=get('.status'),task=get('.task div'),tag=get('.task span'),info=get('.info')
+ const live=[],nav={},captive={nav,escort:true,follow:false},captor={nav,route:[]}
+ const mode={live,reset,stop,tick,draw,interact,strike,reload,over:false,intro:false,flash:0}
+ const gun=makeSuppressedPistol(T)
+ const gate=new T.Group();world.add(gate);gate.visible=false
+ const marker=new T.MeshBasicMaterial({color:0x42ebbf,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide})
+ const ring=new T.Mesh(new T.RingGeometry(1.19,1.25,64),marker)
+ ring.rotation.x=-Math.PI/2;gate.add(ring)
+ for(let i=0;i<3;i++){
+  const stripe=new T.Mesh(new T.PlaneGeometry(.82,.065),marker)
+  stripe.position.z=(i-1)*.19;stripe.rotation.x=-Math.PI/2;gate.add(stripe)
+ }
+ const exit=point(17.42,21.04);gate.position.set(exit.x,.028,exit.z)
+ let ticket=0,built,active=false,site,last=-1,hostage,boss,awake=false
+ let elapsed,film,loaded,skip,canTalk,found,queued,cool,ammo,loading,lives,immune,notice,mark,kills
+ const ray=new T.Raycaster()
+ function say(text,seconds=1.6){info.textContent=text;notice=seconds}
+ function build(){
+  return Promise.all([loadDuo('maria'),loadDuo('victor')]).then(([woman,man])=>{
+   const create=(model,mission)=>{
+    const e=makeHunt(T,world,floors,rise,model,hurt,fx,lightActor,null,mission)
+    e.model=model;live.push(e);return e
+   }
+   const maria=woman()
+   maria.root.getObjectByName('Bolso').removeFromParent()
+   hostage=create(maria,captive)
+   boss=create(man(),captor)
+   for(const route of routes)create(man(),{nav,route})
+  }).catch(err=>{built=null;throw err})
+ }
+ function deploy(){
+  const m=point(site.x,site.z+.23,site.l),v=point(site.x-.55,site.z-.49,site.l)
+  captor.route.splice(0,captor.route.length,point(site.x+1.4,site.z,site.l),v)
+  hostage.place(m,point(m.x+1,m.z))
+  boss.place(v,m)
+  routes.forEach((route,i)=>live[i+2].place(route.at(-1),route[0]))
+  for(const e of live){e.sync();e.hp=100}
+ }
+ function stop(){
+  ticket++;active=false;mode.intro=false;mode.ready=null;mode.flash=0
+  ui.hidden=true;gate.visible=false
+  root.classList.remove('opening','rescuing')
+  eye.fov=72;eye.updateProjectionMatrix()
+  for(const e of live)e.reset()
+ }
+ function reset(retry=false){
+  stop();active=true;ui.hidden=false;feed.hidden=false;hud.hidden=end.hidden=talk.hidden=true
+  root.classList.add('opening','rescuing')
+  mode.over=false;mode.intro=true;loaded=false;skip=retry||reduce.checked
+  get('.caption').textContent='Conectando con seguridad…'
+  const choice=Math.floor(Math.random()*(sites.length-(last<0?0:1)))
+  last=last>=0&&choice>=last?choice+1:choice;site=sites[last]
+  elapsed=film=cool=loading=immune=notice=mark=kills=0;ammo=12;lives=4
+  found=canTalk=captive.follow=queued=awake=false
+  const n=ticket
+  ;(built??=build()).then(()=>{
+   if(n!==ticket)return
+   deploy();loaded=true
+  }).catch(err=>{
+   if(n===ticket){console.error(err);finish(false,'Error al cargar los personajes')}
+  })
+ }
+ function finish(win,reason){
+  mode.over=true;mode.intro=false;gate.visible=false;end.hidden=false;feed.hidden=hud.hidden=true
+  root.classList.remove('opening')
+  if(document.pointerLockElement)document.exitPointerLock()
+  get('.finish div').textContent=win?'EXTRACCIÓN COMPLETADA':'OPERACIÓN FALLIDA'
+  get('.finish h2').textContent=win?'María está a salvo':reason
+  get('.finish p').textContent=Math.floor(elapsed/60)+':'+String(Math.floor(elapsed%60)).padStart(2,'0')+'   ·   Guardias abatidos '+kills+' / 7'
+  if(win&&audio)for(const i of [0,1,2])layer(530+i*320,.3,audio.currentTime+.15*i,.4)
+ }
+ function hurt(){
+  if(immune>0||mode.over||mode.intro)return
+  struck();immune=1.5
+  if(!--lives)finish(false,'Te han abatido')
+  else say('¡Cúbrete!',.85)
+ }
+ function interact(){
+  if(!active||!canTalk||mode.intro||mode.over)return
+  captive.follow=!captive.follow;found=true
+  fx('shell',0);say(captive.follow?'María · Voy contigo':'María · Espero aquí')
+ }
+ function reload(){
+  if(mode.over||mode.intro||loading||ammo===12)return
+  queued=false;loading=1.35;fx('shell',0)
+ }
+ function strike(){
+  if(mode.intro){skip=true;return}
+  if(!mode.over&&!loading&&!cool&&ammo)queued=true
+ }
+ get('.feed button').onclick=()=>{skip=true}
+ get('.shoot').onpointerdown=e=>{e.preventDefault();strike()}
+ talk.onclick=interact;ammoLabel.onclick=reload
+ get('.finish button').onclick=restart;get('.finish button:last-child').onclick=leave
+ // The victim, the captor and the camera use the same hiding spot as the mission.
+ function opening(dt){
+  if(!loaded)return
+  film+=dt
+  if(skip||film>6.1){
+   mode.intro=false;feed.hidden=true;hud.hidden=false;root.classList.remove('opening')
+   eye.fov=72;eye.updateProjectionMatrix();mode.ready?.();mode.ready=null
+   for(const e of live)e.root.visible=e.shadow.visible=false
+   return
+  }
+  for(const l of [-1,0,1])floors[l].building.visible=l===site.l
+  const smooth=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)}
+  const catchUp=smooth((film-.5)/1.9),pull=smooth((film-2.25)/.72)
+  const y=site.l*rise,close=smooth((film-3.1)/2.6)
+  const set=(e,offset,yaw,walk,swing,look)=>{
+   const {x,z}=e.p;e.root.visible=e.shadow.visible=true
+   e.root.position.set(x+offset,y,z);e.root.rotation.set(0,yaw,0)
+   e.shadow.position.set(x+offset,y+.018,z)
+   e.model.pose(film,film*9,walk,0,swing,1.7,look)
+  }
+  set(hostage,.24*(1-pull),1.5+.32*pull,Math.sin(pull*Math.PI)*.65,0,-.52*pull)
+  set(boss,-.63*(1-catchUp),1.04+.33*close,Math.sin(catchUp*Math.PI),.41*smooth((film-1.6)/.78),.03*close)
+  hostage.root.rotation.x=.14*pull+.026*Math.sin(film*5)
+  for(const a of hostage.model.anatomy)if(a.type==='arm')a.node.parent.rotation.x=-.24-2.08*pull
+  if(!awake&&film>2.25){awake=true;fx('victor',0)}
+  const width=Math.max(1,1/eye.aspect)
+  eye.fov=54;eye.updateProjectionMatrix()
+  eye.position.set(site.x+(2.36-1.16*close)*Math.min(1.5,width),y+1.73-.21*close,site.z-.12-.55*close)
+  eye.lookAt(site.x-.19,y+1.25+.32*close,site.z-.12-.19*close)
+  get('.caption').textContent=film<2.3?'María · ¿Hay alguien ahí?':film<4.8?'Víctor · ¡Quietecita! De aquí no sales.':'Encuentra a María. Sácala de aquí.'
+ }
+ function fire(player){
+  queued=false;ammo--;cool=.265;mode.flash=.16
+  if(audio){
+   const t=audio.currentTime
+   layer(290,.95,t,.135);layer(1850,.35,t,.055);layer(5300,.14,t+.07,.05)
+  }
+  ray.set(eye.position,eye.getWorldDirection(new T.Vector3()));ray.far=32
+  let hit,target
+  for(const e of live){
+   if(e.health.dead||!e.root.visible)continue
+   const h=e.pick(ray,true)
+   if(h&&h.distance<ray.far){hit=h;target=e;ray.far=h.distance}
+  }
+  const cover=floors.cast(eye,32)(ray)
+  for(const guard of live.slice(1))if(guard.p.l===player.l&&dist(player,guard.p)<4.2)guard.alert(player)
+  if(cover){
+   if(cover.owner)floors.hit(cover)
+  }else if(target===hostage)say('¡Cuidado con María!')
+  else if(target){
+   const type=hit.region.type
+   target.hp-=type==='head'||type==='neck'?100:type==='torso'?52:35
+   const lethal=target.hp<=0
+   target.hit(hit,{effects:{},stun:.29},player)
+   if(lethal){target.health.dead=true;kills++}
+   mark=.18
+  }
+ }
+ function tick(dt,camera,unused,player,door,blocked,night,torch,walk){
+  if(mode.intro){opening(dt);return true}
+  if(!active||mode.over)return true
+  elapsed+=dt;immune-=dt;notice-=dt;mark-=dt;cool=Math.max(0,cool-dt);mode.flash=Math.max(0,mode.flash-dt*2)
+  if(loading&&(loading=Math.max(0,loading-dt))===0){ammo=12;fx('shell',0)}
+  for(const e of live)e.tick(dt,player,blocked,door)
+  if(mode.over)return true
+  if(queued)fire(player)
+  if(!ammo&&!loading&&!cool)reload()
+  canTalk=hostage.closeTo(player,door)&&!blocked
+  talk.hidden=!canTalk
+  talk.textContent=captive.follow?'E · Espera aquí':'E · Sígueme'
+  const here=player.l===0&&dist(player,exit)<1.32
+  const together=hostage.p.l===0&&dist(hostage.p,exit)<1.45
+  gate.visible=found&&player.l===0
+  if(here&&together&&found&&captive.follow){finish(true);return true}
+  tag.textContent=found?'02   /   Extracción':'01   /   Localización'
+  const floor=['Sótano','Planta baja','Primera planta'][hostage.p.l+1]
+  task.textContent=!found?(elapsed<40?'Encuentra a María':'Busca en '+floor.toLowerCase()):!captive.follow?'María espera · '+floor:here?'Espera a María':player.l!==0?'Vuelve por las escaleras':'Lleva a María al vestíbulo'
+  info.textContent=notice>0?info.textContent:found?'María · '+(hostage.p.l===player.l?Math.round(dist(hostage.p,player))+' m':floor):''
+  status.textContent='♥ '.repeat(lives)
+  ammoLabel.textContent=loading?'Recargando…':ammo+' / 12  ·  R'
+  get('.dot').classList.toggle('marked',mark>0)
+  gun.animate(eye.aspect,walk,cool,loading,reduce.checked)
+  return true
+ }
+ function draw(renderer){if(!mode.over&&!mode.intro)gun.draw(renderer)}
+ return mode
+}
+
+function makeSuppressedPistol(T){
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.01,2)
+ const hand=new T.Group(),slide=new T.Group()
+ scene.add(hand,new T.HemisphereLight(0xd0eaff,0x646476,1.4));hand.add(slide)
+ const key=new T.DirectionalLight(0xffe6c6,2.4);key.position.set(-2,3,1);scene.add(key)
+ const mat=(color,shine=15)=>new T.MeshPhongMaterial({color,shininess:shine})
+ const steel=mat(0x394551,64),frame=mat(0x191f27),rubber=mat(0x11151b,3),cloth=mat(0x343b3c,2),brass=mat(0x98734a)
+ const dot=new T.MeshBasicMaterial({color:0xbaffd0})
+ function add(parent,geo,m,x,y,z){
+  const part=new T.Mesh(geo,m);part.position.set(x,y,z);parent.add(part);return part
+ }
+ function box(m,x,y,z,w,h,d,parent=hand){return add(parent,new T.BoxGeometry(w,h,d),m,x,y,z)}
+ function pipe(m,r,d,z){add(hand,new T.CylinderGeometry(r,r,d,24),m,0,.002,z).rotation.x=Math.PI/2}
+ box(frame,0,-.038,-.426,.061,.042,.216)
+ box(steel,0,0,-.43,.058,.049,.245,slide)
+ box(steel,0,.024,-.43,.047,.009,.239,slide)
+ box(rubber,0,.002,-.306,.045,.037,.005,slide)
+ box(brass,.009,.029,-.437,.029,.002,.048,slide)
+ for(const s of [-1,1]){
+  for(let i=0;i<8;i++)box(frame,s*.029,0,-.325-i*.006,.003,.039,.003,slide).rotation.x=-.19
+  box(frame,s*.017,.035,-.322,.016,.016,.019,slide)
+  box(dot,s*.017,.036,-.311,.005,.005,.002,slide)
+ }
+ box(frame,0,.035,-.542,.009,.015,.013,slide)
+ box(dot,0,.036,-.534,.005,.005,.002,slide)
+ pipe(frame,.017,.05,-.57);pipe(steel,.029,.233,-.702)
+ for(const z of [-.59,-.60,-.61,-.79,-.801,-.813])pipe(frame,.03,.006,z)
+ box(rubber,0,-.101,-.36,.055,.16,.081).rotation.x=-.22
+ box(cloth,.037,-.167,-.208,.113,.121,.24).rotation.x=-.46
+ box(rubber,.017,-.108,-.318,.098,.126,.112).rotation.x=-.23
+ for(let i=0;i<4;i++)box(cloth,-.012,-.072-i*.027,-.394,.108,.026,.043).rotation.y=-.16
+ box(cloth,-.041,-.071,-.348,.038,.045,.114).rotation.x=.26
+ return {
+  animate(aspect,walk,cool,load,reduce){
+   camera.aspect=aspect;camera.updateProjectionMatrix()
+   const kick=reduce?0:(cool/.265)**3,dip=reduce?0:Math.sin(Math.PI*load/1.35)
+   const width=Math.min(1,aspect)
+   hand.position.set(.138*width,-.157-.136*dip+(reduce?0:.006*Math.sin(walk)),.027*kick-.06*(1-width))
+   hand.rotation.set(.103+.088*kick,.153*width,.51*dip)
+   slide.position.z=kick*.038
+  },
+  draw(renderer){
+   const clear=renderer.autoClear;renderer.autoClear=false
+   renderer.clearDepth();renderer.render(scene,camera);renderer.autoClear=clear
+  }
+ }
+}

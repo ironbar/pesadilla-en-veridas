@@ -237,7 +237,7 @@ function start(){
 intro.querySelector('button').onclick=finish;
 items.forEach((el,i)=>{
   el.onpointerenter=el.onfocus=()=>select(i);
-  el.onclick=()=>{select(i);if(i===0)panel(2);else if(i===1)start();else if(i===2)panel(2,true);else if(i===3)office.enter(true);else panel(i-4)};
+  el.onclick=()=>{select(i);if(i===0)panel(2);else if(i===1)start();else if(i===2)panel(2,true);else if(i===3)office.enter(false,true,"rescue");else if(i===4)office.enter(true);else panel(i-5)};
 });
 document.onkeydown=e=>{
   if(window.club?.active||window.office?.active)return;
