@@ -257,11 +257,11 @@ return {root,pose,rest,anatomy,blind:true}
 // Grip landmarks are millimetres in weapon space, not screen coordinates.
 window.equipCiego=function(images,scene,gun,pump=null,axe=false){
  const T=THREE,V=(...a)=>new T.Vector3(...a),arms=[]
- const nail=new T.MeshStandardMaterial({color:0xe1ad94,roughness:.48})
+ const nail=new T.MeshStandardMaterial({color:axe?0xd3a189:0xe1ad94,roughness:.48})
  const body=makeCiego(images,(hand,s,digit)=>{
   const support=s===1,front=support&&pump
   if(axe&&support)return
-  const base=axe?[41,56,7]:front?[-14,-92,-503]:pump?[44,-97,-65]:support?[-51,-113,-368]:[43,-99,-344]
+  const base=axe?[38,58,8]:front?[-14,-92,-503]:pump?[44,-97,-65]:support?[-51,-113,-368]:[43,-99,-344]
   hand.position.fromArray(base).multiplyScalar(.001)
   hand.rotation.x=Math.PI/2
   hand.scale.set(s*.001,.001,.001)
@@ -275,7 +275,7 @@ window.equipCiego=function(images,scene,gun,pump=null,axe=false){
   for(const o of hand.children)o.material=palm
   function bend(points,r,thumb=false){
    const local=points.map(p=>V(...p).multiplyScalar(.001).applyMatrix4(inv).toArray())
-   const radii=thumb&&!support?[2.32,2.52,2.3,1.93,1.52,1.17,.98,.89,.73,0]:thumb?[1.3,1.18,1,.87,.82,.65,0]:[1.13,1.06,.96,.98,.91,.87,.79,.64,0]
+   const radii=axe?(thumb?[0,1.87,1.5,1.13,1.07,1,.95,.8,0]:[0,1.12,1.05,1,1.05,.99,.97,1,.97,.92,.82,0]):thumb&&!support?[2.32,2.52,2.3,1.93,1.52,1.17,.98,.89,.73,0]:thumb?[1.3,1.18,1,.87,.82,.65,0]:[1.13,1.06,.96,.98,.91,.87,.79,.64,0]
    const mesh=digit(local,radii.map(v=>v*r))
    // Darken the folds between neighbouring fingers.
    const geo=mesh.geometry,colors=[]
@@ -287,11 +287,20 @@ window.equipCiego=function(images,scene,gun,pump=null,axe=false){
    mesh.material=palm.clone();mesh.material.vertexColors=true
   }
   if(axe){
-   for(let i=0;i<4;i++){
-    const y=87-i*21
-    bend([[42,y,0],[28,y,-20],[6,y,-30],[-19,y,-25],[-33,y,2],[-24,y,21],[-9,y,27],[2,y,25]],11.4-i*.44)
+   // Curl the pads around the oval grip, with a shorter ring and little finger.
+   function fingertip(x,y,z,w,angle){
+    const tip=new T.Mesh(new T.SphereGeometry(1,16,10),nail)
+    tip.position.copy(V(x,y,z).multiplyScalar(.001).applyMatrix4(inv))
+    tip.scale.set(w,1.4,w*.78);tip.rotation.z=angle;hand.add(tip)
    }
-   bend([[36,59,46],[20,68,37],[-2,77,32],[-22,84,21],[-34,79,6],[-35,66,-6]],11.6,true)
+   for(let i=0;i<4;i++){
+    const y=[89,68,48,30][i],end=[9,12,8,2][i],r=[11.5,11.4,10.6,9.5][i]
+    bend([[37,y-6,9],[32,y,-9],[24,y,-18],[6,y,-25],[-15,y-2,-22],[-27,y-4,-9],
+     [-28,y-5,8],[-18,y-6,21],[-6,y-6,25],[end,y-5,23]],r)
+    fingertip(end-7,y-5,24+r*.87,r*.51,.1)
+   }
+   bend([[39,55,14],[32,72,30],[24,78,40],[7,81,39],[-13,85,34],[-29,83,27],[-36,75,18],[-37,68,12]],12,true)
+   fingertip(-39,76,26,6.6,-.65)
   }else if(front){
    for(let i=0;i<4;i++){
     const z=-547+i*21,y=-24-i*5

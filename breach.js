@@ -4,23 +4,44 @@ window.makeBreach=function(T,world,root,floors,scenery,rise,reduce,flash){
  const device=new T.Group(),wreck=new T.Group()
  floors[1].building.add(device);world.add(wreck)
  device.position.set(.19,1.31,18.75);device.rotation.y=Math.PI/2
- const caseMat=new T.MeshStandardMaterial({color:0x273440,roughness:.48})
- const yellow=new T.MeshBasicMaterial({color:0xe6a638}),iron=new T.MeshStandardMaterial({color:0x666d71})
  const cube=new T.BoxGeometry()
  function block(parent,m,x,y,z,w,h,d){
   const piece=new T.Mesh(cube,m);piece.position.set(x,y,z);piece.scale.set(w,h,d);parent.add(piece);return piece
  }
- block(device,caseMat,0,0,0,.68,.44,.17)
- for(const s of [-1,1]){
-  block(device,iron,s*.32,0,.016,.045,.455,.175)
-  block(device,yellow,0,s*.175,.087,.58,.033,.01)
-  for(let i=-4;i<=4;i++)block(device,caseMat,i*.062,s*.175,.094,.023,.04,.004).rotation.z=-.42
+ const lacquer=new T.MeshStandardMaterial({color:0xf83e36,roughness:.32,emissive:0x74140e})
+ const wrap=new T.MeshStandardMaterial({color:0x28252b,roughness:.29,emissive:0x100e13})
+ const rim=new T.MeshStandardMaterial({color:0x777278,emissive:0x363335,metalness:.32,roughness:.34})
+ function shape(g,m,x,y,z){
+  const o=new T.Mesh(g,m);o.position.set(x,y,z);device.add(o);return o
  }
+ const stick=new T.CylinderGeometry(.062,.062,.77,36)
+ for(const y of [-.124,0,.124])for(const z of [-.03,.094]){
+  shape(stick,lacquer,0,y,z).rotation.z=Math.PI/2
+ }
+ // Rounded bands following the outside silhouette of the bundle.
+ const tape=new T.Shape()
+ tape.moveTo(-.124,-.064);tape.lineTo(.124,-.064)
+ tape.absarc(.124,0,.064,-Math.PI/2,0)
+ tape.lineTo(.188,.124);tape.absarc(.124,.124,.064,0,Math.PI/2)
+ tape.lineTo(-.124,.188);tape.absarc(-.124,.124,.064,Math.PI/2,Math.PI)
+ tape.lineTo(-.188,0);tape.absarc(-.124,0,.064,Math.PI,1.5*Math.PI)
+ const belt=new T.ExtrudeGeometry(tape,{depth:.054,bevelSize:.002,bevelThickness:.002,bevelSegments:3})
+ belt.rotateX(Math.PI/2);belt.rotateZ(Math.PI/2)
+ for(const x of [-.228,.228])shape(belt,wrap,x-.027,0,-.03)
+ for(const [i,color] of [0xe8a224,0x15141a,0xc5271c].entries()){
+  const curve=new T.CatmullRomCurve3([[-.17,.055,.18],[-.32,.07+.013*i,.16],[-.435,.092+.018*i,.129],[-.45,.017+.014*i,.07],[-.38,0,.05]].map(p=>new T.Vector3(...p)))
+  shape(new T.TubeGeometry(curve,24,.006,8),new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.28}),0,0,0)
+ }
+ block(device,wrap,0,.024,.178,.425,.205,.057)
+ block(device,rim,0,.024,.207,.421,.2,.008)
+ block(device,wrap,0,.024,.212,.409,.19,.008)
+ const screw=new T.SphereGeometry(.005,10,6)
+ for(const x of [-.195,.195])for(const y of [-.055,.103])shape(screw,rim,x,y,.216)
  const face=document.createElement('canvas');face.width=512;face.height=240
  const ctx=face.getContext('2d'),texture=new T.CanvasTexture(face)
  texture.colorSpace=T.SRGBColorSpace
- const panel=new T.Mesh(new T.PlaneGeometry(.55,.264),new T.MeshBasicMaterial({map:texture}))
- device.add(panel);panel.position.z=.09
+ const panel=new T.Mesh(new T.PlaneGeometry(.366,.168),new T.MeshBasicMaterial({map:texture}))
+ device.add(panel);panel.position.set(0,.024,.217)
  const ui=document.createElement('div')
  ui.innerHTML=`<style>
  #floor #armHR,#hrClock{position:absolute;left:50%;transform:translateX(-50%);background:#170e12ed;color:#ffe9cf;border:1px solid #ec7146;padding:10px 18px;font:22px Bebas;letter-spacing:.07em;white-space:nowrap}
@@ -65,10 +86,26 @@ window.makeBreach=function(T,world,root,floors,scenery,rise,reduce,flash){
   if(seconds===shown)return
   shown=seconds
   const label='00:'+String(seconds).padStart(2,'0')
-  ctx.fillStyle='#100c12';ctx.fillRect(0,0,512,240)
-  ctx.textAlign='center';ctx.fillStyle='#ffc45d';ctx.font='bold 33px monospace'
-  ctx.fillText('RR. HH.  /  '+(left?'ACTIVA':'BOMBA'),256,52)
-  ctx.fillStyle='#ff493f';ctx.font='bold 148px monospace';ctx.fillText(label,256,200);texture.needsUpdate=true
+  ctx.fillStyle='#100a0c';ctx.fillRect(0,0,512,240)
+  const masks=[63,6,91,79,102,109,125,7,127,111]
+  ctx.save();ctx.transform(1,0,-.09,1,11,0)
+  ctx.shadowColor='#ff2110'
+  for(const [i,x] of [[0,80],[1,185],[3,327],[4,432]]){
+   const bits=masks[Number(label[i])]
+   const segments=[[0,-82],[41,-41],[41,41],[0,82],[-41,41],[-41,-41],[0,0]]
+   segments.forEach(([dx,dy],j)=>{
+    const on=bits&(1<<j)
+    ctx.save();ctx.translate(x+dx,120+dy)
+    if(dx)ctx.rotate(Math.PI/2)
+    ctx.fillStyle=on?'#ff3326':'#321518';ctx.shadowBlur=on?13:0
+    ctx.beginPath()
+    for(const [u,v] of [[-39,0],[-29,-10],[29,-10],[39,0],[29,10],[-29,10]])ctx.lineTo(u,v)
+    ctx.fill();ctx.restore()
+   })
+  }
+  ctx.fillStyle='#ff3326';ctx.shadowBlur=12
+  for(const y of [83,149])ctx.fillRect(245,y,22,22)
+  ctx.restore();texture.needsUpdate=true
   clock.textContent='BOMBA   ·   '+label
   if(left&&audio?.state==='running')layer(3700,.85,audio.currentTime,.145)
  }
@@ -83,7 +120,7 @@ window.makeBreach=function(T,world,root,floors,scenery,rise,reduce,flash){
  button.onclick=arm
  function explode(){
   open=true;device.visible=false;wreck.visible=true;scenery.demolish()
-  clock.textContent='RR. HH.   ·   SALIDA A LA CALLE'
+  clock.textContent='SALIDA A LA CALLE'
   flash()
   if(audio?.state==='running'){
    const t=audio.currentTime

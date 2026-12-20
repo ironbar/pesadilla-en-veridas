@@ -323,8 +323,8 @@ window.makeAxe=function(T,hud,screen,fx,floors){
   return mesh(new T.ExtrudeGeometry(shape,{depth,bevelSize:.002,bevelThickness:.002,bevelSegments:3}),color,0,.327,-depth/2,metal)
  }
  const red=0xc22213,iron=0x292c30
- band(.13,.45,.021,red);band(.017,.248,.025,iron)
- for(let j=0;j<16;j++)band(-.097+j*.015,.005,.026,0x16191e)
+ band(.232,.244,.021,red);band(.017,.248,.019,iron)
+ for(let j=0;j<16;j++)band(-.097+j*.015,.005,.020,0x16191e)
  for(let j=0;j<3;j++)band(.15+j*.011,.006,.022,0xf3cb61)
  band(.285,.042,.024,iron)
  plate([[-.132,.05],[-.129,-.073],[-.063,-.035],[.022,-.028],[.061,-.011],[.061,.019],[.024,.036],[-.07,.038]],.031,red,.24)
@@ -398,8 +398,8 @@ window.makeAxe=function(T,hud,screen,fx,floors){
   camera.updateProjectionMatrix()
   const width=Math.min(1,aspect/.97)
   axe.scale.setScalar(Math.max(.47,width))
-  axe.position.set(.193*Math.min(1.7,aspect)+.055*pull-.32*Math.min(1.7,aspect)*follow,-.33*Math.max(.47,width)+.042*pull-.04*follow+.007*Math.sin(walk),-.66)
-  axe.rotation.set(-.32-.22*pull-.31*follow,-.19,.19-.62*pull+1.12*follow,'ZYX')
+  axe.position.set(.193*Math.min(1.7,aspect)+.055*pull-.32*Math.min(1.7,aspect)*follow,-.305*Math.max(.47,width)+.042*pull-.04*follow+.007*Math.sin(walk),-.60)
+  axe.rotation.set(-.32-.22*pull-.31*follow,-.53,.27-.62*pull+1.12*follow,'ZYX')
   rig?.solve()
   ambient.intensity=night?.37:1.7;sun.intensity=night?(torch?1.15:.32):2.2
   const dirty=elapsed<.85||before<.85||enabled!==last
