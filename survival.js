@@ -480,27 +480,7 @@ function shotgun(T){
    tube(r,h,-.044,y,z,mat).rotation.x=0
  }
  oval(.038,.054,.13,0,-.052,-.066,walnut)
- // Both grips live on the gun. The left wrist follows the sliding fore-end,
- // while the shoulder stays fixed and the elbow bends to absorb its travel.
- const skin=material(0xd59371,.02,.68),nail=material(0xe4ac91,.03,.48)
  const V=(...v)=>new T.Vector3(...v)
- function finger(parent,points,r){
-  const path=new T.CatmullRomCurve3(points.map(p=>V(...p)))
-  mesh(new T.TubeGeometry(path,15,r,10,false),skin,0,0,0,parent)
-  const tip=points.at(-1)
-  oval(r,r,r,...tip,skin,parent)
-  return tip
- }
- const left=V(-.047,-.098,-.442),right=V(.044,-.092,-.008)
- oval(.042,.023,.059,-.014,-.085,-.503,skin,pump).rotation.z=-.29
- oval(.024,.031,.048,-.035,-.086,-.469,skin,pump)
- for(let i=0;i<4;i++){
-  const z=-.548+i*.021,h=-.032-i*.004
-  const tip=finger(pump,[[-.017,-.09,z],[.016,-.086,z],[.037,-.067,z],[.044,-.047,z],[.037,h,z]],.0105-i*.0005)
-  oval(.003,.007,.006,tip[0]+.009,h-.003,z,nail,pump)
- }
- finger(pump,[[-.039,-.085,-.467],[-.05,-.067,-.478],[-.047,-.039,-.504],[-.042,-.028,-.531]],.014)
- oval(.003,.008,.01,-.055,-.029,-.529,nail,pump)
  // Pistol grip, trigger guard and cheek rest.
  oval(.029,.074,.035,0,-.089,-.088,walnut).rotation.x=-.44
  oval(.038,.063,.125,0,-.049,.011,walnut)
@@ -508,45 +488,10 @@ function shotgun(T){
  const loop=new T.CatmullRomCurve3([V(0,-.05,-.17),V(0,-.084,-.164),V(0,-.084,-.115),V(0,-.049,-.103)])
  mesh(new T.TubeGeometry(loop,20,.004,10),iron,0,0,0)
  oval(.006,.016,.006,0,-.061,-.137,iron)
- oval(.022,.048,.052,.035,-.096,-.055,skin)
- for(let i=0;i<3;i++){
-  const y=-.095-i*.018
-  finger(gun,[[.039,y,-.066],[.027,y,-.104],[.004,y,-.116],[-.024,y,-.107],[-.029,y,-.087]],.01)
- }
- finger(gun,[[.042,-.073,-.077],[.035,-.068,-.129],[.016,-.067,-.149],[-.006,-.066,-.147]],.01)
- finger(gun,[[.038,-.079,-.04],[.006,-.087,-.038],[-.035,-.067,-.056],[-.038,-.068,-.092]],.014)
- const arms=[]
- let body
+ let rig,body
  function dress(images){
-  if(body)return
-  body=makeCiego(images).root
-  body.position.set(0,-1.61,.09);body.rotation.y=Math.PI
-  scene.add(body)
-  for(const s of [-1,1]){
-   const sleeve=body.getObjectByName('Brazo '+s),fore=sleeve.getObjectByName('Antebrazo')
-   fore.getObjectByName('Mano').removeFromParent()
-   const upper=sleeve.children[0]
-   upper.geometry.translate(-s*169,-1380,0)
-   scene.add(upper,fore);sleeve.removeFromParent()
-   upper.position.set(-s*.18,-.229,.09-s*.058)
-   const source=V(s*64,-249,0)
-   const roll=new T.Quaternion().setFromAxisAngle(V(0,1,0),Math.PI)
-   const elbowSkin=oval(.043,.043,.043,0,0,0,skin,scene)
-   arms.push(()=>{
-    const wrist=(s===1?pump:gun).localToWorld((s===1?left:right).clone())
-    const delta=wrist.clone().sub(upper.position),d=delta.length()
-    delta.normalize()
-    const out=V(-s*.62,-1,.38).projectOnPlane(delta).normalize()
-    const along=(d*d+.272**2-.252**2)/(2*d)
-    const elbow=upper.position.clone().addScaledVector(delta,along).addScaledVector(out,Math.sqrt(Math.max(.002,.272**2-along**2)))
-    const a=elbow.clone().sub(upper.position),b=wrist.sub(elbow)
-    upper.scale.setScalar(a.length()/source.length())
-    upper.quaternion.setFromUnitVectors(source.clone().applyQuaternion(roll).normalize(),a.normalize()).multiply(roll)
-    fore.position.copy(elbow);elbowSkin.position.copy(elbow)
-    fore.scale.set(.001,b.length()/237,.001)
-    fore.quaternion.setFromUnitVectors(V(0,-1,0),b.normalize()).multiply(roll)
-   })
-  }
+  rig??=equipCiego(images,scene,gun,pump)
+  body=rig.body
  }
  function orbit(t,eye){
   const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
@@ -561,7 +506,7 @@ function shotgun(T){
    gun.rotation.x-=.4*low
    gun.rotation.y+=.21*low
    gun.position.y-=.056*low
-   for(const solve of arms)solve()
+   rig?.solve()
    body.getObjectByName('Cabeza').rotation.y=.14*(1-u)
   }
   // Match the office camera to the view-model camera through the whole orbit.
@@ -581,10 +526,10 @@ function shotgun(T){
    camera.aspect=aspect;camera.updateProjectionMatrix()
    const kick=reduced?0:Math.pow(cool/.82,7),slide=Math.max(0,1-Math.abs(cool-.4)*6)
    const sway=reduced?0:.004*Math.sin(walk),w=Math.min(1,aspect/.95)
-   gun.position.set(.158*w+sway,-.157+kick*.016-.029*!!load,.0+kick*.072)
+   gun.position.set(.158*w+sway,-.135+kick*.016-.029*!!load,-.085+kick*.072)
    gun.rotation.set(.059+kick*.12-.095*!!load,.107*w,-.042-(load&&!reduced?.54:0))
    pump.position.z=.087*slide
-   for(const solve of arms)solve()
+   rig?.solve()
    flame.visible=f>.19;flash.intensity=f*.85
   },
   draw(renderer){

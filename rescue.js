@@ -43,7 +43,8 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
  const ray=new T.Raycaster()
  function say(text,seconds=1.6){info.textContent=text;notice=seconds}
  function build(){
-  return Promise.all([loadDuo('maria'),loadDuo('victor')]).then(([woman,man])=>{
+  return Promise.all([loadDuo('maria'),loadDuo('victor'),office.loadCiego()]).then(([woman,man,images])=>{
+   gun.dress(images)
    const create=(model,mission)=>{
     const e=makeHunt(T,world,floors,rise,model,hurt,fx,lightActor,null,mission)
     e.model=model;live.push(e);return e
@@ -213,7 +214,7 @@ function makeSuppressedPistol(T){
  scene.add(hand,new T.HemisphereLight(0xd0eaff,0x646476,1.4));hand.add(slide)
  const key=new T.DirectionalLight(0xffe6c6,2.4);key.position.set(-2,3,1);scene.add(key)
  const mat=(color,shine=15)=>new T.MeshPhongMaterial({color,shininess:shine})
- const steel=mat(0x394551,64),frame=mat(0x191f27),rubber=mat(0x11151b,3),cloth=mat(0x343b3c,2),brass=mat(0x98734a)
+ const steel=mat(0x394551,64),frame=mat(0x191f27),rubber=mat(0x11151b,3),brass=mat(0x98734a)
  const dot=new T.MeshBasicMaterial({color:0xbaffd0})
  function add(parent,geo,m,x,y,z){
   const part=new T.Mesh(geo,m);part.position.set(x,y,z);parent.add(part);return part
@@ -235,18 +236,19 @@ function makeSuppressedPistol(T){
  pipe(frame,.017,.05,-.57);pipe(steel,.029,.233,-.702)
  for(const z of [-.59,-.60,-.61,-.79,-.801,-.813])pipe(frame,.03,.006,z)
  box(rubber,0,-.101,-.36,.055,.16,.081).rotation.x=-.22
- box(cloth,.037,-.167,-.208,.113,.121,.24).rotation.x=-.46
- box(rubber,.017,-.108,-.318,.098,.126,.112).rotation.x=-.23
- for(let i=0;i<4;i++)box(cloth,-.012,-.072-i*.027,-.394,.108,.026,.043).rotation.y=-.16
- box(cloth,-.041,-.071,-.348,.038,.045,.114).rotation.x=.26
+ box(frame,0,-.077,-.464,.013,.047,.01)
+ box(frame,0,-.098,-.433,.013,.009,.064)
+ box(steel,0,-.069,-.422,.009,.03,.008).rotation.x=.32
+ let rig
  return {
+  dress(images){rig??=equipCiego(images,scene,hand)},
   animate(aspect,walk,cool,load,reduce){
    camera.aspect=aspect;camera.updateProjectionMatrix()
    const kick=reduce?0:(cool/.265)**3,dip=reduce?0:Math.sin(Math.PI*load/1.35)
    const width=Math.min(1,aspect)
-   hand.position.set(.138*width,-.157-.136*dip+(reduce?0:.006*Math.sin(walk)),.027*kick-.06*(1-width))
-   hand.rotation.set(.103+.088*kick,.153*width,.51*dip)
-   slide.position.z=kick*.038
+   hand.position.set(.138*width,-.121-.048*dip+(reduce?0:.006*Math.sin(walk)),-.153+.027*kick-.06*(1-width))
+   hand.rotation.set(.072+.088*kick,.153*width,.51*dip)
+   slide.position.z=kick*.038;rig?.solve()
   },
   draw(renderer){
    const clear=renderer.autoClear;renderer.autoClear=false

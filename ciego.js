@@ -1,5 +1,5 @@
 'use strict'
-window.makeCiego=function(images){
+window.makeCiego=function(images,grip){
 let cursor=0
 function tex(){
  const t=new THREE.Texture(images[cursor++]);t.flipY=false;t.anisotropy=4;t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return t
@@ -155,13 +155,14 @@ for(let s of [-1,1]){
 function digit(points,radii){
  let path=new T.CatmullRomCurve3(points.map(a=>V(...a)))
  let frames=path.computeFrenetFrames(16,false)
- grid(hand,flesh,12,16,(u,v)=>{
+ return grid(hand,flesh,12,16,(u,v)=>{
  let i=Math.round(16*v),r=sample(radii.map(x=>[x]),v*(radii.length-1))[0],a=pi*2*u
  return path.getPointAt(v).addScaledVector(frames.normals[i],r*cos(a)).addScaledVector(frames.binormals[i],r*sin(a)).toArray()
  })
 }
  rod(hand,flesh,[0,54,0],[0,0,0],27,25)
  ball(hand,flesh,0,0,0,26,49,39)
+ if(grip){grip(hand,s,digit);continue}
  if(!hold){
  for(let i=0;i<4;i++){let z=27-i*18,y=-82+abs(i-1)*9;digit([[3,-24,z],[0,-51,z],[-6,y,z],[-16,y-17,z-2],[-22,y-21,z-3]],[11,10,9,8,0])}
  digit([[-3,8,23],[-10,-10,41],[-23,-29,51],[-32,-42,52],[-38,-44,52]],[17,16,12,10,0])
@@ -180,7 +181,7 @@ function digit(points,radii){
  }
 }
 const cane=root.getObjectByName('Bastón blanco')
-cane.traverse(o=>o.userData.decoration=true)
+cane?.traverse(o=>o.userData.decoration=true)
 const anatomy=[{node:head,type:'head',label:'Cabeza'},{node:neck,surface:neck,distal:head,upper:true,type:'neck',label:'Cuello'}]
 const limbs=[]
 for(const node of [...root.children]){
@@ -226,4 +227,103 @@ function rest(u){
  for(const {node,arm} of limbs)node.rotation.x+=(arm?.21:.052)*u
 }
 return {root,pose,rest,anatomy,blind:true}
+}
+
+// Use El Ciego's actual palms, digit lofts, watch, forearms and sleeves.
+// Grip landmarks are millimetres in weapon space, not screen coordinates.
+window.equipCiego=function(images,scene,gun,pump=null){
+ const T=THREE,V=(...a)=>new T.Vector3(...a),arms=[]
+ const nail=new T.MeshStandardMaterial({color:0xe1ad94,roughness:.48})
+ const body=makeCiego(images,(hand,s,digit)=>{
+  const support=s===1,front=support&&pump
+  const base=front?[-14,-92,-503]:pump?[44,-97,-65]:support?[-51,-113,-368]:[43,-99,-344]
+  hand.position.fromArray(base).multiplyScalar(.001)
+  hand.rotation.x=Math.PI/2
+  hand.scale.set(s*.001,.001,.001)
+  if(front)hand.rotation.set(Math.PI/2,Math.PI/2,0)
+  hand.updateMatrix()
+  const inv=hand.matrix.clone().invert()
+  // Sample the wrist end of the forearm texture for continuous skin tone.
+  const palm=hand.parent.children[0].material.clone()
+  palm.map=palm.map.clone();palm.map.repeat.set(.56,.14);palm.map.offset.set(.2,.015)
+  palm.map.needsUpdate=true
+  for(const o of hand.children)o.material=palm
+  function bend(points,r,thumb=false){
+   const local=points.map(p=>V(...p).multiplyScalar(.001).applyMatrix4(inv).toArray())
+   const radii=thumb&&!support?[2.32,2.52,2.3,1.93,1.52,1.17,.98,.89,.73,0]:thumb?[1.3,1.18,1,.87,.82,.65,0]:[1.13,1.06,.96,.98,.89,.83,.68,0]
+   const mesh=digit(local,radii.map(v=>v*r))
+   // Darken the folds between neighbouring fingers.
+   const geo=mesh.geometry,colors=[]
+   for(let j=0;j<=16;j++)for(let k=0;k<=12;k++){
+    const v=(j===6||j===11)?.83:j<4?.76:1
+    colors.push(v,v,v)
+   }
+   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+   mesh.material=palm.clone();mesh.material.vertexColors=true
+  }
+  if(front){
+   for(let i=0;i<4;i++){
+    const z=-547+i*21,y=-24-i*5
+    bend([[-13,-89,z+10],[10,-83,z],[33,-67,z],[43,-46,z],[38,y,z]],10.7-i*.5)
+   }
+   bend([[-32,-84,-477],[-43,-67,-478],[-45,-44,-499],[-39,-27,-529]],13,true)
+   const tip=new T.Mesh(new T.SphereGeometry(1,16,10),nail)
+   tip.position.copy(V(-49,-32,-520).multiplyScalar(.001).applyMatrix4(inv))
+   tip.scale.set(7,9,2);hand.add(tip)
+  }else if(support){
+   for(let i=0;i<4;i++){
+    const y=-86-19*i
+    bend([[-48,y,-385],[-38,y,-413],[-14,y,-422],[16,y,-420],[36,y,-404]],10.4-.45*i)
+   }
+   bend([[-51,-98,-344],[-55,-79,-371],[-49,-62,-406],[-40,-55,-449]],13,true)
+  }else{
+   const z=pump?-90:-370
+   for(let i=0;i<3;i++){
+    const y=-94-i*20,k=z+i*5
+    bend([[44,y,k+10],[34,y,k-19],[10,y,k-32],[-16,y,k-31],[-34,y,k-11]],10.8-.5*i)
+   }
+   bend([[44,-74,z],[39,-70,z-26],[29,-69,z-58],[9,-68,z-69],[-6,-68,z-61]],10)
+   bend([[43,-94,z+56],[24,-90,z+55],[1,-81,z+54],[-21,-71,z+47],[-36,-64,z+24],[-37,-63,z-10]],12,true)
+  }
+ }).root
+ body.position.set(0,-1.61,.09);body.rotation.y=Math.PI
+ if(pump)scene.add(body)
+ for(const s of [-1,1]){
+  const sleeve=body.getObjectByName('Brazo '+s),fore=sleeve.getObjectByName('Antebrazo')
+  const hand=fore.getObjectByName('Mano'),upper=sleeve.children[0]
+  ;(s===1&&pump||gun).add(hand)
+  if(s===1){
+   // Keep the original strap and dial. Add hour indices and two hands.
+   const paint=new T.MeshBasicMaterial({color:0xeee7d9})
+   const stroke=(angle,len,r,x)=>{
+    const line=new T.Mesh(new T.BoxGeometry(.8,1.3,len),paint)
+    line.position.set(x,-230+Math.sin(angle)*r,Math.cos(angle)*r)
+    line.rotation.x=-angle;fore.add(line)
+   }
+   for(let i=0;i<12;i++)stroke(i*Math.PI/6,3,15,39.3)
+   stroke(.8,13,6,39.6);stroke(2.9,10,5,39.9)
+  }
+  upper.geometry.translate(-s*169,-1380,0)
+  scene.add(upper,fore);sleeve.removeFromParent()
+  upper.position.set(-s*.18,-.229,.09-s*.058)
+  const roll=new T.Quaternion().setFromAxisAngle(V(0,1,0),s===1?Math.PI*.46:Math.PI)
+  const source=V(s*64,-249,0),axis=source.clone().applyQuaternion(roll).normalize()
+  const joint=new T.Mesh(new T.SphereGeometry(.042,16,12),hand.children[0].material)
+  scene.add(joint)
+  const wrist=V(),delta=V(),elbow=joint.position,out=V(),a=V(),b=V(),down=V(0,-1,0)
+  arms.push(()=>{
+   hand.localToWorld(wrist.set(0,45,0))
+   delta.subVectors(wrist,upper.position)
+   const d=delta.length();delta.normalize()
+   out.set(-s*.62,-1,.38).projectOnPlane(delta).normalize()
+   const along=(d*d+.272**2-.252**2)/(2*d)
+   elbow.copy(upper.position).addScaledVector(delta,along).addScaledVector(out,Math.sqrt(Math.max(.002,.272**2-along**2)))
+   a.subVectors(elbow,upper.position);b.subVectors(wrist,elbow)
+   upper.scale.setScalar(a.length()/source.length())
+   upper.quaternion.setFromUnitVectors(axis,a.normalize()).multiply(roll)
+   fore.position.copy(elbow);fore.scale.set(.001,b.length()/237,.001)
+   fore.quaternion.setFromUnitVectors(down,b.normalize()).multiply(roll)
+  })
+ }
+ return {body,solve(){for(const solve of arms)solve()}}
 }
