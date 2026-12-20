@@ -219,8 +219,8 @@ function architecture(){
  function carpet(x,z,r,b,c=0x585960){box((x+r)/2,.002,(z+b)/2,r-x,.004,b-z,c,3)}
  carpet(0,16,5.95,19,0x64615f);carpet(0,19,3,22.5,0x64615f);carpet(3,19,8.8,22.5,0x4b4d50);
  carpet(6,13,14,corridorWall,0x76716c);carpet(14,12,22,22.5,0x675f5a);carpet(30.8,0,35,22.5);
- X(0,0,35,[],'window');Z(0,0,22.5,[],'window');Z(35,0,22.5,[],'window');
- X(22.5,0,14,[],'window');X(22.5,22,35,[],'window');
+ X(0,0,35,[],'window');Z(0,0,16.43,[],'window');Z(0,16.43,22.5,[],'window');Z(35,0,22.5,[],'window');
+ X(22.5,0,6.07,[],'window');X(22.5,6.07,14,[],'window');X(22.5,22,35,[],'window');
  // The street doors stay locked. The inner automatic pair is parked open.
  block(18,22.5,8,.2)
  box(18,2.875,22.5,8,.45,.17,0x373738)
@@ -1181,8 +1181,8 @@ function softRoom(cx,z){
 function upper(){
  slab(-.08,.16,0xe5e1db,1);
  box(17.5,H+.05,11.25,35,.1,22.5,0xd8d8d3,2);
- X(0,0,35,[],'window');X(22.5,0,35,[],'window');
- Z(0,0,22.5,[],'window');Z(35,0,22.5,[],'window');
+ X(0,0,35,[],'window');X(22.5,0,6.07,[],'window');X(22.5,6.07,35,[],'window');
+ Z(0,0,16.43,[],'window');Z(0,16.43,22.5,[],'window');Z(35,0,22.5,[],'window');
  core();lights();
  function rug(l,t,r,b){box((l+r)/2,.002,(t+b)/2,r-l,.004,b-t,0x575a61,3)}
  rug(0,17.15,14.7,22.5);rug(17.45,0,22,4.62);rug(22,6.63,30,14.85);
@@ -1351,6 +1351,7 @@ function showStorey(i){
  return i>=0&&level>=0&&z>=12&&z<=22.5&&x>13&&x<22
 }
 function elevation(){
+ if(level===0&&street(x,z))return x<0?-.175:z>26.7?-.13:-.019
  if(!onStairs())return level*rise;
  return floors.stairHeight(x,z,level);
 }
@@ -2654,7 +2655,17 @@ function bake(){
 let x,z,yaw,pitch,moving=0,joyX=0,joyY=0,drag,joyId,storm=0;
 const keys=new Set();
 function clear(){strideDistance=0;vertical=0;keys.clear();drag=null;joyId=null;joyX=joyY=0;stick.firstChild.style.transform=''}
+function street(u,v){return u<0||v>22.5}
+function exteriorPassable(u,v){
+ if(!breach.open||level!==0||u< -5.6||u>34.5||v<7||v>35.94)return false
+ if(u<0&&v<22.5&&u>-.28&&v<16.66||v>22.5&&u>5.85&&v<22.78)return false
+ for(const [x0,x1,z0,z1] of exterior.userData.cars)if(u>x0&&u<x1&&v>z0&&v<z1)return false
+ for(const tree of [2.7,14.1,30.9,34.1])if(Math.hypot(u-tree,v-25.8)<.4)return false
+ for(let post=10.2;post<35;post+=4.6)if(Math.hypot(u-post,v-25.1)<.3)return false
+ return true
+}
 function free(u,v){
+ if(street(u,v)&&!exteriorPassable(u,v))return false
  if(survival&&horde.live.some(e=>!e.health.dead&&e.p.l===level&&Math.hypot(e.p.x-u,e.p.z-v)<.57&&Math.hypot(e.p.x-u,e.p.z-v)<Math.hypot(e.p.x-x,e.p.z-z)))return false
  if(!survival){
  if(chef&&level===-1&&!chef.health.dead&&Math.hypot(chef.p.x-u,chef.p.z-v)<.65&&Math.hypot(chef.p.x-u,chef.p.z-v)<Math.hypot(chef.p.x-x,chef.p.z-z))return false;
@@ -2945,6 +2956,7 @@ function tick(t){
  const dt=Math.min(.05,dtLift);lastTime=t;
  if(document.hidden||editor.open||survival&&horde.over)return
  if(!survival&&!exploring&&adventureMs<63000)advanceAdventure(dtLift*1000)
+ const weather=breach.update(dtLift,x,z,level,!exploring&&!(survival&&horde.intro))
  swing(dt);
  advanceLift(Math.min(.25,dtLift));
  const key=c=>+keys.has(c);
@@ -2968,7 +2980,7 @@ function tick(t){
  eye.position.set(x,exploring?flyY:(passenger?carY:elevation()+feet)+1.61+(reduce.checked?0:.017*Math.sin(moving)),z);
  eye.rotation.set(pitch,yaw,0,'YXZ');
  const name=rooms.find(([,l,a,r,b])=>x>=l&&x<=r&&z>=a&&z<=b)?.[0];
- const place=passenger?'Ascensor · '+floorCode(Math.round(carY/rise)):inCar()?floorCode(level)+' · Ascensor':floorCode(level)+' · '+(onStairs()?'Escalera':name||'Distribuidor');
+ const place=level===0&&street(x,z)&&!exploring?'Exterior · Calle M':passenger?'Ascensor · '+floorCode(Math.round(carY/rise)):inCar()?floorCode(level)+' · Ascensor':floorCode(level)+' · '+(onStairs()?'Escalera':name||'Distribuidor');
  if(!exploring&&!survival)showLift();
  if(root.querySelector('b').textContent!==place)root.querySelector('b').textContent=place;
  if(t>storm){
@@ -2992,7 +3004,7 @@ function tick(t){
  scenery.tick(dt);
  const view=[scenery.revision,floors.changeLog.length,feet,flyY,manitas?.root.visible,jeque?.root.visible,eduardo?.root.visible,esteban?.root.visible,victor?.root.visible,maria?.root.visible,strongman?.root.visible,wanderer?.root.visible,chef?.root.visible,hunter?.root.visible,state,destination,carY,doorGap,openAngle,serverGap,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
  const swinging=!exploring&&combat.tick(dt,eye,[hunter,chef,wanderer,strongman,victor,maria,eduardo,esteban,jeque,manitas].filter(Boolean),{x,z,l:level,feet,grounded},openAngle,passenger||inCar()||inThreshold(),night,torch,moving)
- if(view===lastView&&!manitas?.root.visible&&!jeque?.root.visible&&!eduardo?.root.visible&&!esteban?.root.visible&&!victor?.root.visible&&!maria?.root.visible&&!strongman?.root.visible&&!wanderer?.root.visible&&!chef?.root.visible&&!hunter?.root.visible&&!swinging)return;
+ if(!weather&&view===lastView&&!manitas?.root.visible&&!jeque?.root.visible&&!eduardo?.root.visible&&!esteban?.root.visible&&!victor?.root.visible&&!maria?.root.visible&&!strongman?.root.visible&&!wanderer?.root.visible&&!chef?.root.visible&&!hunter?.root.visible&&!swinging)return;
  if(!survival&&lastView!==view)inspectPC();
  lastView=view;
  if(post&&dt>.04)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);
@@ -3021,6 +3033,7 @@ function bind(){
   keys.add(e.code);
   if(e.repeat)return;
   if(e.code==='Escape'||e.code==='KeyM')leave();
+  if(e.code==='KeyE'&&breach.arm())return
   if(survival&&horde===rescue&&e.code==='KeyE')rescue.interact()
   if(!survival&&e.code==='KeyE'&&!togglePC()&&!exploring)callLift()
   if(e.code==='KeyF')lamp.click()
@@ -3069,7 +3082,7 @@ function bind(){
 }
 // Local axes: the entrance and Calle M are at +Z. The south car park is at +X.
 // Geometry is deliberately coarse beyond the surrounding industrial estate.
-let exterior,sky;
+let exterior,sky,breach;
 const fleet=makeFleet(T,uniforms,torchGLSL)
 // Exterior luminance is independent of switches inside the building.
 const exteriorLighting={...uniforms,dim:{value:1},seed:{value:0}}
@@ -3149,8 +3162,15 @@ function makeOutside(){
  for(const x of [-22,6,37,59])car(x,48.3)
  for(const x of [-35,-3,24,66])car(x,61.8,pi)
  // Canopy, columns, street corner and motorcycle spaces.
- rect(17.5,3.1,23.89,35,.17,2.8,0xaaa8a0)
+ rect(20.535,3.1,23.89,28.93,.17,2.8,0xaaa8a0)
+ const awning=new T.Group();exterior.add(awning);exterior.userData.awning=awning
+ const lip=new T.Mesh(new T.BoxGeometry(6.07,.17,2.8),new T.MeshStandardMaterial({color:0xaaa8a0}))
+ lip.position.set(3.035,3.1,23.89);awning.add(lip)
  for(let i=1;i<35;i+=4.6){
+  if(i<6.07){
+   const column=new T.Mesh(new T.CylinderGeometry(.075,.075,3.1,12),new T.MeshStandardMaterial({color:steel}))
+   column.position.set(i,1.51,25.1);awning.add(column);continue
+  }
   put('trunk',i,1.51,25.1,.143,3.09,.143,steel)
   lit(i,2.99,23.92,.2,.07,.2,0xfff3cf)
  }
@@ -3252,6 +3272,13 @@ function makeOutside(){
   const a=j*6.283/36;
   put('ball',17+Math.cos(a)*113,-4,12+Math.sin(a)*113,47,23+12*rnd(),42,0x65726a);
  }
+ exterior.userData.cars=[]
+ for(const [type,x,,z,angle] of parked){
+  if(x< -9||x>38||z<5||z>39)continue
+  const length=type==='van'?2.74:2.52
+  const [dx,dz]=angle===pi/2?[1.21,length]:[length,1.21]
+  exterior.userData.cars.push([x-dx,x+dx,z-dz,z+dz])
+ }
  makeFleet(T,exteriorLighting,torchGLSL)(exterior,parked)
  for(const [kind,list] of parts){
   const geom=kind==='trunk'?new T.CylinderGeometry(.41,.5,1,9):kind==='ball'||kind==='foliage'?new T.SphereGeometry(.5,9,7):kind==='round'?padding():new T.BoxGeometry();
@@ -3327,13 +3354,14 @@ function makeOutside(){
  sky.renderOrder=5;exterior.add(sky);
 }
 function updateOutside(t){
+ exterior.userData.awning.visible=!breach.open
  exterior.visible=!passenger&&level>=0;
  sky.position.copy(eye.position);
  exteriorLighting.seed.value=(storm%999)*.041;
 }
 
 function restart(){
- scenery.reset();shuffleWallpapers()
+ breach.reset();scenery.reset();shuffleWallpapers()
  clear();setLevel(0);x=17.28;z=21.51;yaw=-.135;pitch=-.046;moving=0
  torch=true;label();resetLift();horde.reset(true);lastTime=performance.now()
 }
@@ -3349,13 +3377,16 @@ function enter(explore=false,zombies=false,enemy='gonzalo'){
    beginFloor(0);architecture();reception();furnish();bake();
    beginFloor(1);upper();bake();
    beginFloor(-1);basement();bake();setLevel(0);makePost();makeOutside();buildCar();axe=makeAxe(T,root,screen,fx,floors)
+   breach=makeBreach(T,world,root,floors,scenery,rise,reduce,()=>{
+    if(light.checked&&!reduce.checked)uniforms.pulse.value=3
+   })
    zombieMode=makeSurvival({loadCiego,loadChef,T,world,root,eye,floors,rise,fx,struck,lightActor,restart,leave,reduce,uniforms})
    bind();
   }catch(err){
    console.error(err);hint.textContent='No se pudo iniciar el entorno 3D. Comprueba que WebGL esté disponible.';return;
   }
  }
- scenery.reset()
+ breach.reset();scenery.reset()
  survival=zombies
  if(survival&&enemy==='rescue'){
   rescue??=makeRescue({T,world,root,eye,floors,rise,fx,struck,lightActor,restart,leave,reduce,uniforms})

@@ -63,6 +63,8 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   return i+d
  }
  function nearest(p){
+  // Do not wrap outdoor targets into a different row or storey.
+  if(p.l===0&&(p.x<0||p.z>22.5))p={x:2.9,z:21.7,l:0}
   const j=id(p.x,p.z,p.l)
   if(grid[j])return j
   let best=-1,d=Infinity

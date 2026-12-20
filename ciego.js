@@ -143,10 +143,31 @@ for(let s of [-1,1]){
  let fore=part('Antebrazo',arm,s*233,H(555),0)
  fore.rotation.x=hold?-1.07:-.21;fore.rotation.z=hold?.24:-.05
  let foreRows=[[757,26,31,0],[716,28,32,1],[669,36,40,3],[614,45,47,3],[582,41,44,1],[565,36,39,0],[554,0,0,0]]
- mapped(fore,52,52,512,512,(u,v,col)=>{
+ const tint=[]
+ const forearm=mapped(fore,52,52,512,512,(u,v,col)=>{
  let [y,w,d,x]=sample(foreRows,v*6),a=pi*(2*u-1)
+ if(grip){
+  // Axial distance from the wrist. Model the radius, ulna and extensor tendons.
+  const t=(757-y)/202,bone=g(t-.062,.061),muscle=g(t-.62,.22)
+  const crest=cos(a*2-.45*s)
+  const vein=g(sin(a+.28*sin(t*9)+s*.53),.102)*g(t-.43,.32)
+  const tendon=g(sin(3*a+.6*t),.31)*g(t-.15,.19)
+  const fold=g(t-.092,.012)
+  const relief=bone*(1.9-1.6*crest)+muscle*(1.6+2*sin(a*s+t*2))+.87*tendon+.56*vein-.65*fold
+  w+=relief-2*g(t-.17,.13);d+=relief
+  x+=s*(2.5*muscle-1.5*bone)
+  // Round the end into the heel of the hand even at full recoil.
+  const end=pow(cl(1-v/.115),2)
+  w-=end*9;d-=end*10;y+=end*10
+  const shade=1-.09*fold+.022*tendon
+  tint.push(shade-.105*vein,shade-.022*vein,shade)
+ }
  return [x+w*sin(a),(555-y)*1.21,d*cos(a)]
  })
+ if(grip){
+  forearm.geometry.setAttribute('color',new T.Float32BufferAttribute(tint,3))
+  forearm.material.vertexColors=true;forearm.material.roughness=.69
+ }
  if(!hold){
  rod(fore,steel,[0,-240,0],[0,-219,0],33);rod(fore,steel,[29,-230,0],[38,-230,0],21);rod(fore,black,[38,-230,0],[39,-230,0],18)
  }
@@ -160,9 +181,12 @@ function digit(points,radii){
  return path.getPointAt(v).addScaledVector(frames.normals[i],r*cos(a)).addScaledVector(frames.binormals[i],r*sin(a)).toArray()
  })
 }
+ if(grip){
+  suit(hand,flesh,[[65,0,0],[58,19,21],[46,24,27],[34,25,31],[21,26,36],[4,26,39],[-17,24,36],[-34,15,27],[-42,0,0]])
+  grip(hand,s,digit);continue
+ }
  rod(hand,flesh,[0,54,0],[0,0,0],27,25)
  ball(hand,flesh,0,0,0,26,49,39)
- if(grip){grip(hand,s,digit);continue}
  if(!hold){
  for(let i=0;i<4;i++){let z=27-i*18,y=-82+abs(i-1)*9;digit([[3,-24,z],[0,-51,z],[-6,y,z],[-16,y-17,z-2],[-22,y-21,z-3]],[11,10,9,8,0])}
  digit([[-3,8,23],[-10,-10,41],[-23,-29,51],[-32,-42,52],[-38,-44,52]],[17,16,12,10,0])
@@ -246,12 +270,12 @@ window.equipCiego=function(images,scene,gun,pump=null,axe=false){
   const inv=hand.matrix.clone().invert()
   // Sample the wrist end of the forearm texture for continuous skin tone.
   const palm=hand.parent.children[0].material.clone()
-  palm.map=palm.map.clone();palm.map.repeat.set(.56,.14);palm.map.offset.set(.2,.015)
+  palm.vertexColors=false;palm.map=palm.map.clone();palm.map.repeat.set(.56,.14);palm.map.offset.set(.2,.015)
   palm.map.needsUpdate=true
   for(const o of hand.children)o.material=palm
   function bend(points,r,thumb=false){
    const local=points.map(p=>V(...p).multiplyScalar(.001).applyMatrix4(inv).toArray())
-   const radii=thumb&&!support?[2.32,2.52,2.3,1.93,1.52,1.17,.98,.89,.73,0]:thumb?[1.3,1.18,1,.87,.82,.65,0]:[1.13,1.06,.96,.98,.89,.83,.68,0]
+   const radii=thumb&&!support?[2.32,2.52,2.3,1.93,1.52,1.17,.98,.89,.73,0]:thumb?[1.3,1.18,1,.87,.82,.65,0]:[1.13,1.06,.96,.98,.91,.87,.79,.64,0]
    const mesh=digit(local,radii.map(v=>v*r))
    // Darken the folds between neighbouring fingers.
    const geo=mesh.geometry,colors=[]
@@ -265,7 +289,7 @@ window.equipCiego=function(images,scene,gun,pump=null,axe=false){
   if(axe){
    for(let i=0;i<4;i++){
     const y=87-i*21
-    bend([[42,y,0],[28,y,-20],[6,y,-30],[-19,y,-25],[-33,y,2],[-21,y,24],[-6,y,26]],10.7-i*.49)
+    bend([[42,y,0],[28,y,-20],[6,y,-30],[-19,y,-25],[-33,y,2],[-24,y,21],[-9,y,27],[2,y,25]],11.4-i*.44)
    }
    bend([[36,59,46],[20,68,37],[-2,77,32],[-22,84,21],[-34,79,6],[-35,66,-6]],11.6,true)
   }else if(front){
@@ -302,14 +326,18 @@ window.equipCiego=function(images,scene,gun,pump=null,axe=false){
   ;(s===1&&pump||gun).add(hand)
   if(s===1){
    // Keep the original strap and dial. Add hour indices and two hands.
+   const bezel=new T.Mesh(new T.TorusGeometry(19,1.55,8,40),new T.MeshStandardMaterial({color:0xb8babe,metalness:.68,roughness:.27}))
+   bezel.rotation.y=Math.PI/2;bezel.position.set(39,-230,0);fore.add(bezel)
    const paint=new T.MeshBasicMaterial({color:0xeee7d9})
    const stroke=(angle,len,r,x)=>{
     const line=new T.Mesh(new T.BoxGeometry(.8,1.3,len),paint)
     line.position.set(x,-230+Math.sin(angle)*r,Math.cos(angle)*r)
-    line.rotation.x=-angle;fore.add(line)
+    line.rotation.x=-angle;fore.add(line);return line
    }
    for(let i=0;i<12;i++)stroke(i*Math.PI/6,3,15,39.3)
    stroke(.8,13,6,39.6);stroke(2.9,10,5,39.9)
+   const second=stroke(-1.3,17,6,40.5)
+   second.material=new T.MeshBasicMaterial({color:0xce4633});second.scale.y=.54
   }
   upper.geometry.translate(-s*169,-1380,0)
   scene.add(upper,fore);sleeve.removeFromParent()
@@ -319,8 +347,29 @@ window.equipCiego=function(images,scene,gun,pump=null,axe=false){
   const joint=new T.Mesh(new T.SphereGeometry(.042,16,12),hand.children[0].material)
   scene.add(joint)
   const wrist=V(),delta=V(),elbow=joint.position,out=V(),a=V(),b=V(),down=V(0,-1,0)
+  // Blend the distal rings towards the palm axis instead of pivoting two rigid
+  // meshes at the wrist. Reuse buffers through swings, pumping and recoil.
+  const skin=fore.children[0].geometry,pos=skin.attributes.position,norm=skin.attributes.normal
+  const rest=pos.array.slice(),restN=norm.array.slice(),axisHand=V(),point=V()
+  const bendQ=new T.Quaternion(),mixQ=new T.Quaternion()
+  function flex(){
+   axisHand.set(0,-1,0).transformDirection(hand.matrixWorld).applyQuaternion(mixQ.copy(fore.quaternion).invert())
+   bendQ.setFromUnitVectors(down,axisHand)
+   const limit=Math.min(1,.95/Math.max(.001,2*Math.acos(Math.min(1,bendQ.w))))
+   for(let j=0;j<11;j++){
+    const t=1-j/11
+    mixQ.identity().slerp(bendQ,limit*t*t*(3-2*t))
+    for(let i=j*53;i<(j+1)*53;i++){
+     point.fromArray(rest,3*i);point.y+=237;point.applyQuaternion(mixQ)
+     pos.setXYZ(i,point.x,point.y-237,point.z)
+     point.fromArray(restN,3*i).applyQuaternion(mixQ)
+     norm.setXYZ(i,point.x,point.y,point.z)
+    }
+   }
+   pos.needsUpdate=norm.needsUpdate=true
+  }
   arms.push(()=>{
-   hand.localToWorld(wrist.set(0,45,0))
+   hand.localToWorld(wrist.set(0,38,0))
    delta.subVectors(wrist,upper.position)
    const d=delta.length();delta.normalize()
    out.set(-s*.62,-1,.38).projectOnPlane(delta).normalize()
@@ -331,6 +380,7 @@ window.equipCiego=function(images,scene,gun,pump=null,axe=false){
    upper.quaternion.setFromUnitVectors(axis,a.normalize()).multiply(roll)
    fore.position.copy(elbow);fore.scale.set(.001,b.length()/237,.001)
    fore.quaternion.setFromUnitVectors(down,b.normalize()).multiply(roll)
+   flex()
   })
  }
  return {body,solve(){for(const solve of arms)solve()}}

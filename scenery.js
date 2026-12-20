@@ -33,27 +33,27 @@ window.makeScenery=function(T,floors,rise,lightActor){
   mesh.setMatrixAt(i,hidden);mesh.instanceMatrix.needsUpdate=true
   ;(mesh.removed??=new Set()).add(i)
  }
- function remove(obj,l,point){
+ function remove(obj,l,point,bulk=false){
   if(obj.broken)return
   obj.broken=true;changed.add(obj)
   if(obj.vehicle){
    hide(...obj.vehicle.shadow)
    wreck(obj.vehicle,l,point)
-  }else fracture(obj,l,point)
+  }else if(!bulk)fracture(obj,l,point)
   for(const [mesh,i] of obj.pieces)hide(mesh,i)
   for(const mesh of obj.extras)mesh.visible=false
   for(const lamp of obj.lamps){const j=floors[l].lamps.indexOf(lamp);if(j>=0)floors[l].lamps.splice(j,1)}
   if(obj.pc?.mesh)obj.pc.mesh.visible=false
-  for(const child of obj.children)remove(child,l,point)
+  for(const child of obj.children)remove(child,l,point,bulk)
   const f=floors[l]
   for(const w of obj.colliders){
    for(const list of [f.walls,f.supports,f.opaque]){
     const i=list.indexOf(w)
     if(i>=0)list.splice(i,1)
    }
-   if(Array.isArray(w))invalidate(l,w)
+   if(!bulk&&Array.isArray(w))invalidate(l,w)
   }
-  wake(l)
+  if(!bulk)wake(l)
  }
  function holeAt(l,x,z,r=0){
   return holes.some(h=>h.l===l&&Math.abs(h.x-x)<h.r+r&&Math.abs(h.z-z)<h.r+r)
@@ -366,7 +366,55 @@ window.makeScenery=function(T,floors,rise,lightActor){
    return 'Boquete'
   }
  }
+ // The corner has independent facade sections. Keep the ground slab as
+ // a walkable apron, cut through both overhead slabs and their finishes.
+ const restoreCorner=[]
+ function demolish(){
+  const hole={x:3.035,z:19.465,r:3.035,l:1}
+  holes.push(hole)
+  for(const tile of cuts){
+   if(tile.plane===1||tile.plane===2||tile.l===0&&tile.y>0)
+    slice(tile,{x:2.9,z:19.6,r:3.17,l:tile.plane})
+  }
+  const inside=(x,z)=>x<6.065&&z>16.42
+  const m=new T.Matrix4(),center=new T.Vector3(1.6,rise,18.6)
+  for(const l of [0,1]){
+   const f=floors[l],owners=new Set()
+   for(const mesh of f.building.children){
+    if(mesh.rubble||!mesh.visible)continue
+    if(!mesh.isInstancedMesh){
+     if(inside(mesh.position.x,mesh.position.z)){
+      if(mesh.breakable)owners.add(mesh.breakable)
+      else{mesh.visible=false;restoreCorner.push(()=>mesh.visible=true)}
+     }
+     continue
+    }
+    for(let i=0;i<mesh.count;i++){
+     if(mesh.tiles?.[i]||mesh.removed?.has(i))continue
+     mesh.getMatrixAt(i,m)
+     if(!inside(m.elements[12],m.elements[14]))continue
+     const owner=mesh.owners?.[i]
+     if(owner)owners.add(owner)
+     else hide(mesh,i)
+    }
+   }
+   for(const obj of owners)remove(obj,l,center,true)
+   for(const list of [f.walls,f.supports,f.opaque,f.lintels]){
+    for(let i=list.length-1;i>=0;i--){
+     const w=list[i],mid=(w.lo+w.hi)/2
+     if(Array.isArray(w)?inside((w[0]+w[1])/2,(w[2]+w[3])/2):inside(w.vertical?w.fixed:mid,w.vertical?mid:w.fixed)){
+      list.splice(i,1);restoreCorner.push(()=>list.splice(i,0,w))
+     }
+    }
+   }
+   invalidate(l,[0,6.4,16,22.5]);wake(l)
+  }
+  for(const [x,z] of [[1,18],[3,20],[5,21],[1,22],[5,17]])scatter(1,new T.Vector3(x,rise+.6,z),'Suelo')
+  revision++
+ }
  function reset(){
+  while(restoreCorner.length)restoreCorner.pop()()
+
   for(const [mesh,i,m] of undo){
    mesh.setMatrixAt(i,m);mesh.instanceMatrix.needsUpdate=true;mesh.removed.delete(i)
   }
@@ -401,5 +449,5 @@ window.makeScenery=function(T,floors,rise,lightActor){
   if(contact?.owner)hit(contact,power)
  }
  Object.assign(floors,{holeAt,holes,changeLog,epoch:0,cast,hit,miss})
- return {part,bind,reset,tick,get revision(){return revision},get count(){return total},get active(){return moving.size+effects.length},get owner(){return current}}
+ return {part,bind,demolish,reset,tick,get revision(){return revision},get count(){return total},get active(){return moving.size+effects.length},get owner(){return current}}
 }
