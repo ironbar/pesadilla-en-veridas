@@ -171,7 +171,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
  g.addColorStop(0,'#000b');g.addColorStop(1,'#0000');ctx.fillStyle=g;ctx.fillRect(0,0,64,64)
  const shadow=new T.Mesh(new T.PlaneGeometry(1.22,.83),new T.MeshBasicMaterial({transparent:true,map:new T.CanvasTexture(canvas),depthWrite:false}))
  shadow.rotation.x=-Math.PI/2;world.add(shadow)
- const patrol=(actor.id==='jeque'?[[17,16,-1],[17,14,0],[18.4,14,1],[9,6.1,1],[17,14,0],[29.5,13.8,-1]]:junior?[[23.25,10,0],[17,14,0],[18.4,14,1],[9,6.1,1],[17,15,0]]:
+ const patrol=(actor.id==='manitas'?[[23.25,10,0],[17,14,0],[17,16,-1],[29.5,13.8,-1],[17,16,-1],[17,14,0],[23.25,4.9,0]]:actor.id==='jeque'?[[17,16,-1],[17,14,0],[18.4,14,1],[9,6.1,1],[17,14,0],[29.5,13.8,-1]]:junior?[[23.25,10,0],[17,14,0],[18.4,14,1],[9,6.1,1],[17,15,0]]:
   senior?[[18.4,14,1],[17,14,0],[17,16,-1],[29.5,13.8,-1],[17,15,0]]:
   whip?[[9,6.1,1],[18.4,14,1],[17,14,0],[23.25,4.9,0],[17,16,-1],[17,15,0]]:
   bag?[[17,14,0],[23.25,10,0],[18.4,14,1],[25,18,1],[17,15,0]]:
@@ -286,7 +286,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   damage.reset();fall=0;root.rotation.set(0,0,0,'YXZ')
   shadow.scale.setScalar(1);shadow.rotation.y=0
   for(const s of spread)s.pivot.rotation.z=0
-  Object.assign(p,actor.id==='jeque'?{x:29.5,z:13.8,l:-1}:junior?{x:23.18,z:17.73,l:0}:senior?{x:9,z:6.1,l:1}:whip?{x:18.4,z:14,l:1}:bag?{x:17,z:16,l:-1}:strong?{x:23.3,z:10.4,l:0}:blind?{x:17,z:18,l:1}:chef?{x:21.7,z:19.66,l:-1}:{x:11.7,z:14.5,l:0})
+  Object.assign(p,actor.id==='manitas'?{x:23.25,z:4.9,l:0}:actor.id==='jeque'?{x:29.5,z:13.8,l:-1}:junior?{x:23.18,z:17.73,l:0}:senior?{x:9,z:6.1,l:1}:whip?{x:18.4,z:14,l:1}:bag?{x:17,z:16,l:-1}:strong?{x:23.3,z:10.4,l:0}:blind?{x:17,z:18,l:1}:chef?{x:21.7,z:19.66,l:-1}:{x:11.7,z:14.5,l:0})
   time=phase=index=refresh=attack=cool=speed=run=0
   angle=strong?0:Math.PI/2;seen=null;goal=null;route=[]
   root.visible=shadow.visible=false

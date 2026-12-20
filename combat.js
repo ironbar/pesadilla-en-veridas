@@ -55,7 +55,19 @@ window.makeDamage=function(T,world,actor){
    for(let p=o;p;p=p.parent)if(!p.visible)return false
    return true
   })
-  const h=volley?pickVolley(ray,visible):ray.intersectObjects(visible,false)[0]
+  const hits=volley?null:ray.intersectObjects(visible,false)
+  const h=volley?pickVolley(ray,visible):hits[0]
+  // An axe blade can catch the neck through a collar or hanging hair.
+  // Keep the outside contact distance for cover tests and the neck UV for cutting.
+  if(hits&&h&&['head','torso'].includes(regions.get(h.object).type)){
+   for(const hit of hits){
+    if(hit.distance-h.distance>.16)break
+    const region=regions.get(hit.object)
+    if(region.type==='arm')break
+    if(region.type==='neck'&&hit.uv.y>=.36&&hit.uv.y<=.78)
+     return {...hit,distance:h.distance,region}
+   }
+  }
   if(h)return {...h,region:regions.get(h.object)}
  }
  // A frozen copy keeps the current pose, including bent joints.
@@ -358,7 +370,7 @@ window.makeAxe=function(T,hud,screen,fx,floors){
     if(label){message=label;fx('hit',0);hold=.56}
    }else if(pending){
     const {enemy,region}=pending
-    const fresh=enemy.aim(ray,player,door)
+    const fresh=target?.enemy===enemy?target:null
     if(fresh&&fresh.region===region){
      const result=enemy.hit(fresh,weapon,player)
      message=result==='fatal'?'Abatido':result==='cut'&&region.weapon?'Desarmado':region.label

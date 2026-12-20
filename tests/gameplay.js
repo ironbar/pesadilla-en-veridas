@@ -3,8 +3,9 @@
  const lengths=()=>[-1,0,1].map(l=>[floors[l].walls.length,floors[l].supports.length,
   floors[l].opaque.length,floors[l].building.children.filter(m=>m.visible).length]).join()
  const initial=lengths()
- function chop(x,z,yaw,pitch,l=0,h=0){
+ function chop(x,z,yaw,pitch,l=0,h=0,onImpact){
   stand(x,z,l,h,yaw,pitch);step();swing32();step(5)
+  if(onImpact)onImpact()
   const text=document.querySelector('#aim output').textContent
   step(12)
   return text
@@ -64,10 +65,10 @@
  hunter.reset()
  stand(16.8,5.08,0,0,0,-.415);step()
  check(togglePC(),'power on')
- check(chop(16.8,5.08,0,-.415).includes('Ordenador'),'monitor')
+ let monitor
+ check(chop(16.8,5.08,0,-.415,0,0,()=>{monitor=debris33()}).includes('Ordenador'),'monitor')
  check(!togglePC(),'dead monitor')
- const monitor=debris33()
- check(monitor.count>=5&&monitor.active>0,'monitor did not fragment')
+ check(monitor.count>=5&&monitor.active>0,'monitor did not fragment '+JSON.stringify(monitor))
  step(72)
  check(debris33().count===monitor.count&&debris33().active===0,'monitor debris disappeared or never settled')
  check(chop(16.8,5.08,0,-1.11).includes('Silla'),'chair');check(debris33().count>monitor.count,'chair debris')

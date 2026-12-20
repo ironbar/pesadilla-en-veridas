@@ -1,10 +1,6 @@
 'use strict'
-window.loadSheikh=(()=>{
- let loading
+window.makePortraitHead=function({head,grid,mat,skin,ball,sample},map){
  const {PI,sin,cos,abs,max,min,exp}=Math
- function build({root,head,part,mat,ball,rod,grid,suit,sample,skin,rnd},map){
-  root.scale.setScalar(.00104)
-  skin.color.setHex(0xca896d)
   const rows=[[0,0,42,42],[.045,36,77,8],[.16,66,82,-55],[.34,79,84,-95],[.56,81,81,-107],[.75,76,80,-105],[.91,61,57,-79],[.98,33,23,-47],[1,0,-12,-12]]
   const face=grid(head,mat(0xffffff,.84,0,map),88,72,(u,v)=>{
    const a=PI*(2*u-1),c=cos(a),[f,w,front,back]=sample(rows,v*8),x=w*sin(a),y=f*245
@@ -17,6 +13,14 @@ window.loadSheikh=(()=>{
   const uv=face.geometry.attributes.uv
   for(let j=0;j<=72;j++)for(let i=0;i<=88;i++)uv.setY(j*89+i,sample(rows,j/9)[0])
   for(const s of [-1,1])ball(head,skin,s*75,102,-7,14,30,17,.14*s)
+}
+window.loadSheikh=(()=>{
+ let loading
+ const {PI,sin,cos,abs,max,min,exp}=Math
+ function build({root,head,part,mat,ball,rod,grid,suit,sample,skin,rnd},map){
+  root.scale.setScalar(.00104)
+  skin.color.setHex(0xca896d)
+  makePortraitHead({head,grid,mat,skin,ball,sample},map)
   const ivory=mat(0xfffcf4),silk=mat(0xe5e8ed),black=mat(0x17171e),gold=mat(0xf4bc53,.38,.38)
   // Ghutra, with a folded forehead edge and two cords around the crown.
   suit(head,ivory,[[181,94,110,0,-12],[216,99,118,0,-12],[233,97,116,0,-12],[252,72,88,0,-12],[265,0,0,0,-12]],2)

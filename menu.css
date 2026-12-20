@@ -56,7 +56,7 @@ nav{margin-top:0}nav button{font-size:29px}
 
 dialog:has(#roster:not([hidden])){width:min(96vw,1150px);padding:clamp(12px,3vw,30px);background:linear-gradient(145deg,#15212af7,#05090dfc)}
 dialog:has(#roster:not([hidden])) h2{font-size:clamp(28px,5dvh,46px);margin-bottom:14px}
-#roster:not([hidden]){display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:10px}
+#roster:not([hidden]){display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:10px}
 #roster button{display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#41515c,#10171d 78%);padding:6px 0 14px;font-size:clamp(14px,1.8vw,22px);color:#ede8df;border-bottom:3px solid #53616a}
 #roster [data-enemy=all]{grid-column:1/-1;flex-direction:row;gap:16px;background:#ffffff0d;padding:10px}
 #roster span{font:14px system-ui;text-transform:none;letter-spacing:0}
@@ -70,21 +70,22 @@ dialog:has(#roster:not([hidden])) h2{font-size:clamp(28px,5dvh,46px);margin-bott
 #roster button[data-enemy=victor]:before{background-image:url(victor-menu.webp);background-size:100% 100%}
 #roster button[data-enemy=eduardo]:before{background-image:url(eduardo-menu.webp);background-size:100% 100%}
 #roster button[data-enemy=esteban]:before{background-image:url(esteban-menu.webp);background-size:100% 100%}
+#roster button[data-enemy=manitas]:before{background-image:url(manitas-menu.webp);background-size:100% 100%}
 #roster button[data-enemy=jeque]:before{background-image:url(jeque-menu.webp);background-size:100% 100%}
 @media(max-width:850px) and (min-height:501px){
- #roster:not([hidden]){grid-template-columns:repeat(3,1fr)}
- #roster button:not([data-enemy=all]):before{height:min(17dvh,30vw)}
+ #roster:not([hidden]){grid-template-columns:repeat(5,minmax(0,1fr))}
+ #roster button:not([data-enemy=all]):before{height:min(24dvh,24vw)}
 }
 @media(max-width:540px) and (orientation:portrait){
- #roster:not([hidden]){grid-template-columns:repeat(3,1fr)}
- #roster button:not([data-enemy=all]):before{height:min(16dvh,29vw);margin-bottom:3px}
- #roster button{padding:3px 0 6px}
+ #roster:not([hidden]){grid-template-columns:repeat(5,minmax(0,1fr))}
+ #roster button:not([data-enemy=all]):before{height:min(19dvh,24vw);margin-bottom:3px}
+ #roster button{padding:3px 0 6px;font-size:clamp(10px,3vw,14px)}
  #roster [data-enemy=all]{padding:7px}
  #roster:not([hidden])+#back{margin-top:0}
 }
 @media(max-height:500px){
  dialog:has(#roster:not([hidden])){padding:10px}
- #roster button:not([data-enemy=all]):before{height:min(38dvh,13vw);margin-bottom:3px}
+ #roster button:not([data-enemy=all]):before{height:min(38dvh,12vw);margin-bottom:3px}
  #roster button{padding:4px;font-size:clamp(12px,2vw,18px)}
  #roster:not([hidden])+#back{margin-top:0}
 }
