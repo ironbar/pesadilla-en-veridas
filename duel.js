@@ -1,7 +1,7 @@
 'use strict'
 // Distances in metres, times in seconds. The referee runs at a fixed 60 Hz.
 window.duelRules=(()=>{
- const order=['eduardo','manitas','blind','esteban','jeque','maria','victor','chef','gonzalo','strong']
+ const order=['eduardo','manitas','blind','esteban','paco','jeque','maria','victor','chef','gonzalo','strong']
  const clamp=(n,max=1)=>Math.min(max,Math.max(0,n))
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
  function fighter(id,x){
@@ -10,9 +10,9 @@ window.duelRules=(()=>{
  }
  function match(id,round,notify,random=Math.random){
   const rival=order.filter(v=>v!==id)[round]
-  const p=fighter(id,-1.05),b=fighter(rival,1.05),level=round/8
+  const p=fighter(id,-1.05),b=fighter(rival,1.05),level=round/(order.length-2)
   // Same traits whether controlled by the player or the AI.
-  const powerBias={strong:1.18,chef:1.13,jeque:1.08,eduardo:.93,maria:.94,blind:1,esteban:1.04,victor:1,manitas:1,gonzalo:1}
+  const powerBias={paco:1.02,strong:1.18,chef:1.13,jeque:1.08,eduardo:.93,maria:.94,blind:1,esteban:1.04,victor:1,manitas:1,gonzalo:1}
   let reacted=false,wait=.6,defend=0,strafe=1,beat=0,clock=0,finished=false
   function punch(f,hand){
    if(f.attack||f.stun>0||f.blocking||finished)return false

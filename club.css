@@ -1,5 +1,5 @@
 dialog.choose-fighter #roster [data-enemy=all]{display:none}
-dialog.choose-fighter h2:after{content:"9 duelos   /   Sin armas";display:block;color:#db9b69;font-size:18px;margin-top:8px}
+dialog.choose-fighter h2:after{content:"10 duelos   /   Sin armas";display:block;color:#db9b69;font-size:18px;margin-top:8px}
 @media(max-height:500px){nav{margin-top:2vh}nav button{height:10.7dvh;min-height:0;font-size:5.2dvh}h1{font-size:11dvh}}
 #club{position:fixed;inset:0;z-index:60;overflow:hidden;background:#101419;color:#fff4db;touch-action:none;user-select:none;-webkit-user-select:none;font:20px/1 Bebas,sans-serif;letter-spacing:.07em}
 #club [hidden],#club[hidden]{display:none!important}

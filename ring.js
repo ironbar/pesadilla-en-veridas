@@ -9,6 +9,7 @@ window.makeRing=async function(canvas){
    case 'strong':return loadForzudo()
    case 'jeque':return (await loadSheikh())()
    case 'manitas':return (await loadHandyman())()
+   case 'paco':return (await loadPaco())()
    case 'eduardo':case 'esteban':return (await loadWind(id))()
    default:return (await loadDuo(id))()
   }
@@ -84,7 +85,7 @@ window.makeRing=async function(canvas){
   const grad=g.createRadialGradient(64,64,1,64,64,64)
   grad.addColorStop(0,'#000e');grad.addColorStop(1,'#0000');g.fillStyle=grad;g.fillRect(0,0,128,128)
  })
- const sleeve=[0x2353ad,0x1d1e23,0x535160,0x52603c,0x272324,0xf1dfd5,0x342923,0x262326,0x44332b,0xd7d7e9]
+ const sleeve=[0x2353ad,0x1d1e23,0x535160,0x52603c,0x581d34,0x272324,0xf1dfd5,0x342923,0x262326,0x44332b,0xd7d7e9]
  const leather=[mat(0x008fa8),mat(0xe83e21),mat(0xac7150)],wrap=mat(0xeee4ce)
  // Solve elbows from shoulder and fist positions so both hands can strike independently.
  function arm(root,s,m,wide){
@@ -138,7 +139,7 @@ window.makeRing=async function(canvas){
   const shadeMesh=add(scene,new T.PlaneGeometry(1.45,.89),new T.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false}))
   shadeMesh.rotation.x=-PI/2
   const body=new T.Group();body.add(root);scene.add(body)
-  const fabric=mat(sleeve[i]),arms=[-1,1].map(s=>arm(root,s,fabric,[7,9].includes(i)))
+  const fabric=mat(sleeve[i]),arms=[-1,1].map(s=>arm(root,s,fabric,["chef","strong"].includes(order[i])))
   return {id:order[i],body,root,pose,shadeMesh,arms,legs}
  })
  function place(o,x,z,yaw){
@@ -154,7 +155,7 @@ window.makeRing=async function(canvas){
   }
   crowd.forEach((o,i)=>{
    o.legs.forEach(l=>l.rotation.set(0,0,0))
-   const a=PI*(i+.48)/4
+   const a=2*PI*(i+.48)/crowd.length
    place(o,3*sin(a),3*cos(a),a+PI)
   })
  }

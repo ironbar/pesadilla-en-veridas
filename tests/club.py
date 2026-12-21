@@ -88,10 +88,10 @@ with sync_playwright() as pw:
         if not hp:
             assert rival not in defeated
             defeated.append(rival)
-        if len(defeated)==9:
+        if len(defeated)==10:
             break
         page.locator('#club .go').click()
-    assert len(defeated)==9 and 'strong' not in defeated
+    assert len(defeated)==10 and 'strong' not in defeated and 'paco' in defeated
     assert 'ganado' in page.locator('#club .result h2').inner_text().lower()
     page.locator('#club .go').click()
     assert page.evaluate('testClub.game().b.id')==defeated[0]
@@ -100,5 +100,5 @@ with sync_playwright() as pw:
     page.locator('nav button').first.click()
     assert page.locator('[data-enemy=all]').is_visible()
     assert not errors,errors
-    print("OK touch, guard, punches, defeat, retry, nine opponents, championship, restart, exit")
+    print("OK touch, guard, punches, defeat, retry, ten opponents, championship, restart, exit")
     browser.close()

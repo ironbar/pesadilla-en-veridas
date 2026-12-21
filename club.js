@@ -14,7 +14,7 @@ window.club=(()=>{
  const find=s=>view.querySelector(s),pad=find('.pad'),stick=find('.stick'),scores=view.querySelectorAll('section')
  const names=Object.fromEntries(choices.map(o=>[o.dataset.enemy,o.textContent]))
  const api={active:false,enter},keys=new Set(),pointers=new Map()
- const {match,clamp}=duelRules
+ const {match,clamp}=duelRules,rounds=duelRules.order.length-1
  let ring,loading,game,chosen,phase='',round=0,time=0,stamp,frac,frameId,ticket=0,notice='',hold=0,shake=0,cheer=0
  let forward=0,side=0,stickId=null,buffer=null
  function tone(from,to,duration,volume,type='sine',delay=0){
@@ -75,9 +75,9 @@ window.club=(()=>{
   clear();game=match(chosen,round,event);ring.arrange(game)
   phase='intro';time=frac=hold=shake=cheer=0;stamp=0
   find('.intro').hidden=false;find('.result').hidden=true
-  find('.intro .tag').textContent='Asalto '+(round+1)+' de 9   /   Rival' 
+  find('.intro .tag').textContent='Asalto '+(round+1)+' de '+rounds+'   /   Rival' 
   find('.intro h2').textContent=names[game.b.id]
-  find('.round span').textContent=(round+1)+' / 9'
+  find('.round span').textContent=(round+1)+' / '+rounds
   scores[0].querySelector('span').textContent=names[chosen];scores[1].querySelector('span').textContent=names[game.b.id]
   scores[0].querySelector('em').textContent='Tú';scores[1].querySelector('em').textContent='Rival'
   find('.score').hidden=pad.hidden=find('.guide').hidden=find('.call').hidden=true
@@ -85,9 +85,9 @@ window.club=(()=>{
  }
  function result(){
   phase='result'
-  const win=!game.b.hp,champion=win&&round===8
+  const win=!game.b.hp,champion=win&&round===rounds-1
   find('.result').hidden=false
-  find('.result .tag').textContent=champion?'9 victorias · '+names[chosen]:'Asalto '+(round+1)+'   /   '+names[game.b.id]
+  find('.result .tag').textContent=champion?rounds+' victorias · '+names[chosen]:'Asalto '+(round+1)+'   /   '+names[game.b.id]
   find('.result h2').textContent=champion?'¡Has ganado el club!':win?'Victoria':'Derrota'
   const go=find('.go')
   go.textContent=champion?'Nuevo circuito':win?'Siguiente rival':'Repetir asalto'

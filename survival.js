@@ -121,7 +121,7 @@ window.makeSurvival=function({loadCiego,loadChef,T,world,root,eye,floors,rise,fx
   maria:()=>loadDuo('maria'),
   eduardo:()=>loadWind('eduardo'),
   esteban:()=>loadWind('esteban'),
-  jeque:loadSheikh,manitas:loadHandyman,
+  jeque:loadSheikh,manitas:loadHandyman,paco:loadPaco,
   chef:async()=>{const data=await loadChef();return ()=>makeChef(data)},
   blind:async()=>{const data=await loadCiego();return ()=>makeCiego(data)}
  }
