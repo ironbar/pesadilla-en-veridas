@@ -2654,7 +2654,8 @@ function bake(){
 }
 let x,z,yaw,pitch,moving=0,joyX=0,joyY=0,drag,joyId,storm=0;
 const keys=new Set();
-function clear(){strideDistance=0;vertical=0;keys.clear();drag=null;joyId=null;joyX=joyY=0;stick.firstChild.style.transform=''}
+let crouch=0
+function clear(){crouch=0;strideDistance=0;vertical=0;keys.clear();drag=null;joyId=null;joyX=joyY=0;stick.firstChild.style.transform=''}
 function street(u,v){return u<0||v>22.5}
 function exteriorPassable(u,v){
  if(!breach.open||level!==0||u< -5.6||u>34.5||v<7||v>35.94)return false
@@ -2964,7 +2965,10 @@ function tick(t){
  if(!(survival&&horde.intro))yaw+=dt*1.84*(key('ArrowLeft')-key('ArrowRight'));
  const f=key('KeyW')+key('ArrowUp')-key('KeyS')-key('ArrowDown')-joyY;
  const s=key('KeyD')-key('KeyA')+joyX;
- const speed=(keys.has('ShiftLeft')||keys.has('ShiftRight')||Math.hypot(joyX,joyY)>.94?4.1:2.24)*dt/Math.max(1,Math.hypot(f,s));
+ const low=!exploring&&!(survival&&horde.intro)&&(key('ShiftLeft')||key('ShiftRight'))
+ crouch=T.MathUtils.clamp(crouch+(low?1:-1)*dt*6,0,1)
+ const sprint=key('KeyC')||Math.hypot(joyX,joyY)>.94
+ const speed=(low?1.12:sprint?4.1:2.24)*dt/Math.max(1,Math.hypot(f,s));
  const dx=(s*Math.cos(yaw)-f*Math.sin(yaw))*speed,dz=(-f*Math.cos(yaw)-s*Math.sin(yaw))*speed;
  if(exploring)fly(dt,f,s,key);else if(!passenger&&!(survival&&horde.intro)){
   const oldX=x,oldZ=z
@@ -2975,10 +2979,10 @@ function tick(t){
    if(strideDistance>=1.05){strideDistance-=1.05;sampleEffect('step',.46)}
   }else strideDistance=0
  }
- if(!exploring&&!(survival&&horde.intro))moving+=(f||s)?dt*9:0;
+ if(!exploring&&!(survival&&horde.intro))moving+=(f||s)?dt*(low?4.5:9):0;
  for(const i of [-1,0,1])floors[i].building.visible=showStorey(i);
  car.visible=passenger||docked();
- eye.position.set(x,exploring?flyY:(passenger?carY:elevation()+feet)+1.61+(reduce.checked?0:.017*Math.sin(moving)),z);
+ eye.position.set(x,exploring?flyY:(passenger?carY:elevation()+feet)+1.61-.64*crouch+(reduce.checked?0:(.017-.011*crouch)*Math.sin(moving)),z);
  eye.rotation.set(pitch,yaw,0,'YXZ');
  const name=rooms.find(([,l,a,r,b])=>x>=l&&x<=r&&z>=a&&z<=b)?.[0];
  const place=level===0&&street(x,z)&&!exploring?'Exterior · Calle M':passenger?'Ascensor · '+floorCode(Math.round(carY/rise)):inCar()?floorCode(level)+' · Ascensor':floorCode(level)+' · '+(onStairs()?'Escalera':name||'Distribuidor');
@@ -2995,7 +2999,7 @@ function tick(t){
  key.intensity=night?.08:1.42
  rim.intensity=(night?.34:1.1)+flash*2
  if(!exploring&&!survival){
- const player={x,z,l:level,feet,grounded},safe=passenger||inCar()||inThreshold()
+ const player={x,z,l:level,feet,grounded,crouch},safe=passenger||inCar()||inThreshold()
  for(const npc of floors.actors()){
   npc.tick(dt,player,npc===chef?passenger:safe,openAngle,adventureMs<60000,true)
   if(passenger)npc.root.visible=false
@@ -3003,8 +3007,8 @@ function tick(t){
  }
  // A still viewpoint doesn't need to redraw the full scene between lightning strikes.
  scenery.tick(dt);
- const view=[scenery.revision,floors.changeLog.length,feet,flyY,paco?.root.visible,manitas?.root.visible,jeque?.root.visible,eduardo?.root.visible,esteban?.root.visible,victor?.root.visible,maria?.root.visible,strongman?.root.visible,wanderer?.root.visible,chef?.root.visible,hunter?.root.visible,state,destination,carY,doorGap,openAngle,serverGap,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
- const swinging=!exploring&&combat.tick(dt,eye,[hunter,chef,wanderer,strongman,victor,maria,eduardo,esteban,jeque,manitas,paco].filter(Boolean),{x,z,l:level,feet,grounded},openAngle,passenger||inCar()||inThreshold(),night,torch,moving)
+ const view=[scenery.revision,floors.changeLog.length,feet,flyY,crouch,paco?.root.visible,manitas?.root.visible,jeque?.root.visible,eduardo?.root.visible,esteban?.root.visible,victor?.root.visible,maria?.root.visible,strongman?.root.visible,wanderer?.root.visible,chef?.root.visible,hunter?.root.visible,state,destination,carY,doorGap,openAngle,serverGap,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
+ const swinging=!exploring&&combat.tick(dt,eye,[hunter,chef,wanderer,strongman,victor,maria,eduardo,esteban,jeque,manitas,paco].filter(Boolean),{x,z,l:level,feet,grounded,crouch},openAngle,passenger||inCar()||inThreshold(),night,torch,moving)
  if(!weather&&view===lastView&&!paco?.root.visible&&!manitas?.root.visible&&!jeque?.root.visible&&!eduardo?.root.visible&&!esteban?.root.visible&&!victor?.root.visible&&!maria?.root.visible&&!strongman?.root.visible&&!wanderer?.root.visible&&!chef?.root.visible&&!hunter?.root.visible&&!swinging)return;
  if(!survival&&lastView!==view)inspectPC();
  lastView=view;
@@ -3416,11 +3420,12 @@ function enter(explore=false,zombies=false,enemy='gonzalo'){
   const saved=survey.fromURL()
   if(saved)flyTo(saved)
  }else{advanceAdventure(0);spawn()}
- hint.textContent=matchMedia('(pointer:coarse)').matches?'Lleva el círculo al borde para correr · Arrastra para mirar':'WASD · Moverse   /   Shift · Correr   /   Espacio · Saltar   /   Clic o X · Hacha   /   M · Menú';
+ hint.textContent=matchMedia('(pointer:coarse)').matches?'Lleva el círculo al borde para correr · Arrastra para mirar':'WASD · Moverse   /   Espacio · Saltar   /   Clic o X · Hacha   /   M · Menú';
  if(!survival&&!exploring)hint.textContent='Explora durante un minuto. Cuando se vaya la luz definitivamente, te atacarán. · '+hint.textContent
  if(survival)hint.textContent=matchMedia('(pointer:coarse)').matches?'Arrastra para apuntar · 10 bajas = +1 vida':'Espacio · Saltar   /   Clic o X · Disparar    /    R · Recargar    /    10 bajas = +1 vida'
  const showTip=()=>{hint.style.opacity=1;tip=setTimeout(()=>hint.style.opacity=0,4300)}
  if(survival&&horde===rescue)hint.textContent=matchMedia('(pointer:coarse)').matches?'Busca a María · Toca «Sígueme» y vuelve al vestíbulo':'Clic o X · Disparar    /    R · Recargar    /    E · Sígueme o espera    /    F · Linterna'
+ if(!exploring&&!matchMedia('(pointer:coarse)').matches)hint.textContent+='   /   Shift · Agacharse   /   C · Correr'
  if(survival&&horde.intro){hint.style.opacity=0;horde.ready=showTip}else showTip()
  lastTime=performance.now();storm=lastTime+6500;requestAnimationFrame(tick);
 }

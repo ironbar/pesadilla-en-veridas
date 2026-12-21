@@ -188,20 +188,20 @@ window.makeDamage=function(T,world,actor){
   item.visible=false;state.disarmed=true
  }
  // Project a stylized tear onto the hit triangles. The patch follows animation.
- function scar(hit,pellet){
+ function scar(hit,projectile){
   const o=hit.object,geo=o.geometry,pos=geo.attributes.position,indices=geo.index
   const center=o.worldToLocal(hit.point.clone()),scale=o.getWorldScale(point()).x
   const normal=hit.face.normal.clone(),axis=point().set(1,.52,.21).projectOnPlane(normal).normalize()
   const up=point().crossVectors(normal,axis),verts=[],uv=[],q=point()
   for(let k=0;k<indices.count;k+=3){
-   const radius2=(pellet?.084:.135)**2/(scale*scale)
+   const radius2=(projectile?.084:.135)**2/(scale*scale)
    if(q.fromBufferAttribute(pos,indices.getX(k)).distanceToSquared(center)>radius2&&
       q.fromBufferAttribute(pos,indices.getX(k+1)).distanceToSquared(center)>radius2&&
       q.fromBufferAttribute(pos,indices.getX(k+2)).distanceToSquared(center)>radius2)continue
    const ids=[indices.getX(k),indices.getX(k+1),indices.getX(k+2)]
    for(const i of ids){
     q.fromBufferAttribute(pos,i).sub(center).multiplyScalar(scale)
-    uv.push(q.dot(axis)/(pellet?.074:.176)+.5,q.dot(up)/(pellet?.066:.044)+.5,q.dot(normal))
+    uv.push(q.dot(axis)/(projectile?.074:.176)+.5,q.dot(up)/(projectile?.066:.044)+.5,q.dot(normal))
     verts.push(i)
    }
   }
@@ -215,7 +215,7 @@ window.makeDamage=function(T,world,actor){
     float width=.41*(1.-abs(x));if(d>width||abs(v.z)>.023)discard;
     gl_FragColor=vec4(d<width*.6?vec3(.15,.025,.03):vec3(.57,.08,.061),1.);
    }`})
-  if(pellet)material.fragmentShader=`varying vec3 v;void main(){
+  if(projectile)material.fragmentShader=`varying vec3 v;void main(){
     vec2 p=v.xy-.5;float a=atan(p.y,p.x);
     float d=length(p)+.036*sin(9.*a)+.022*cos(17.*a);
     if(d>.48||abs(v.z)>.021)discard;
@@ -261,7 +261,7 @@ window.makeDamage=function(T,world,actor){
     for(const a of anatomy)if(a.weapon)drop(a.weapon)
    }
   }else{
-   scar(h)
+   scar(h,weapon.projectile)
    if(action==='limp')state.limp=true
   }
   return action

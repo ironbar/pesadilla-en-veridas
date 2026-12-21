@@ -1,4 +1,4 @@
-"""Run from the repository with python tests/gameplay.py after installing
+"""Run from the repository with python tests/rescue.py after installing
 Playwright and Chromium. Set CHROMIUM to override the executable.
 The route serves local files and exposes the real game loop only in this test.
 """
@@ -17,7 +17,7 @@ Object.assign(window, {
     setLevel(l);x=u;z=v;feet=h;vy=0;grounded=true;yaw=a;pitch=b
   },
   debris33:()=>({count:scenery.count,active:scenery.active}),
-  state32:()=>({x,z,level,feet,grounded}),
+  state32:()=>({x,z,level,feet,grounded,view:eye.position.y,crouch}),
   swing32:()=>combat.strike(), axe46:()=>combat,mission:()=>horde,fx,sounds,
   step:(n=1)=>{while(n-->0)tick(lastTime+50)},
 })
@@ -70,14 +70,14 @@ with sync_playwright() as pw:
     page.on("pageerror",lambda e: print(e.stack))
     page.on("console",lambda e:print(e.text[:160]) if e.type=="error" else None)
     page.locator("nav button").nth(3).click()
-    page.wait_for_function("window.mission && mission().live.length===21",timeout=60000)
+    page.wait_for_function("window.mission && mission().live.length===41",timeout=60000)
     page.wait_for_function("audio?.state==='running'")
     print(page.evaluate("""()=>{
       window.samples=[]
       const m=mission()
       m.strike();step(2)
       const guards=m.live.slice(1)
-      if(guards.length!==20)throw Error('guard count')
+      if(guards.length!==40)throw Error('guard count')
       for(const e of guards){
         const route=e.patrol
         route.forEach((v,i)=>{
@@ -87,7 +87,7 @@ with sync_playwright() as pw:
       const start=guards.map(g=>({...g.p}))
       step(45)
       const moved=guards.filter((g,i)=>Math.hypot(g.p.x-start[i].x,g.p.z-start[i].z)>.2)
-      if(moved.length<19)throw Error('moving '+moved.length)
+      if(moved.length<39)throw Error('moving '+moved.length)
       samples.length=0
       fx('step',10,{x:10,z:21})
       if(samples.length)throw Error('distant guard audible')
@@ -97,7 +97,11 @@ with sync_playwright() as pw:
       samples.length=0
       stand(23.25,14);keys.add('KeyW');step(14)
       if(samples.length)throw Error('noisy walk')
-      keys.add('ShiftLeft');step(12);keys.clear()
+      const before=state32()
+      keys.add('ShiftLeft');step(10)
+      if(before.view-state32().view<.59||Math.abs(before.z-state32().z-.56)>.01||samples.length)throw Error('crouch')
+      keys.delete('ShiftLeft');keys.add('KeyC');step(10);keys.clear()
+      if(state32().crouch||state32().view<1.55)throw Error('stand')
       if(!samples.length)throw Error('silent run')
       m.strike();step(1)
       if(!sounds.has('suppressed'))throw Error('silent shot')
@@ -128,6 +132,9 @@ with sync_playwright() as pw:
       stand(23.25,14,0,0,0,-.12)
       g.place({x:23.25,z:10.5,l:0},{x:23.25,z:14})
       for(let i=0;i<3;i++){m.strike();step(6)}
+      const marks=[]
+      g.root.traverse(o=>{if(o.geometry?.attributes.mark)marks.push(o.material.fragmentShader)})
+      if(!marks.length||marks.some(src=>!src.includes('length(p)')))throw Error('pistol wound')
       const ammo=document.querySelector('#rescue .ammo')
       const first=ammo.textContent
       m.reload();step(30)

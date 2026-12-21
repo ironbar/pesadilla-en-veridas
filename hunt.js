@@ -315,7 +315,8 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   const airborne=vertical(dt,player,safe||escort,door)
   const range=dist(p,player),aim=Math.atan2(player.x-p.x,player.z-p.z)
   if(chef&&!inside(player)){seen=null;attack=0}
-  const sight=(!chef||inside(player))&&!safe&&range<12&&Math.abs(height(p)-height(player))<.87&&line(p,player,.025,door<1.28,lift>0||player.feet>.1)
+  const vision=player.crouch>.8&&!seen&&!horde?7:12
+  const sight=(!chef||inside(player))&&!safe&&range<vision&&Math.abs(height(p)-height(player))<.87&&line(p,player,.025,door<1.28,lift>0||player.feet>.1)
   const clear=sight&&!airborne&&Math.abs((player.feet||0)-lift)<.39
   if(!escort&&!blind&&(chef||time>3.9)&&sight&&(seen||range<3||Math.abs(angleDiff(aim-angle))<1.29)){
    seen={...player,until:time+6}
