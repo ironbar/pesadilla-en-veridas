@@ -334,7 +334,7 @@ window.makeSurvival=function({loadCiego,loadChef,T,world,root,eye,floors,rise,fx
   queued=wantsReload=false;load=0;ammo--;cool=.82;mode.flash=1
   fx('blast',0)
   if(!reduce.checked)uniforms.pulse.value=.75
-  const trace=floors.cast(eye,26),contacts=new Map()
+  const trace=floors.shotTrace(eye,26),contacts=new Map()
   const impacts=new Map(),rotation=Math.random()*Math.PI*2
   // Cast from the actual camera. The central pellet follows the dot exactly.
   for(let i=0;i<9;i++){

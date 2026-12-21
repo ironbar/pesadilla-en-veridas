@@ -183,6 +183,17 @@ with sync_playwright() as pw:
         assert page.evaluate("mode.enemy") == enemy
         if enemy in ("victor", "maria", "eduardo", "esteban", "jeque", "manitas", "paco"):
             page.evaluate("duoTest()")
+        if enemy == "victor":
+            page.evaluate("""()=>{
+              const player={x:15.85,z:21.45,l:0,feet:0,grounded:true}
+              stand(player.x,player.z,0,0,0,.01)
+              const g=addZombie({...player,z:18.55},player)
+              const panes=()=>floors[0].walls.filter(w=>w.owner?.kind==='Cristal').length
+              const before=panes()
+              step();swing32();step(2)
+              if(panes()>=before||!g.health.dead)throw Error('shotgun through glass')
+              restart();step(2)
+            }""")
         if enemy != "all":
             page.evaluate("""() => {
               const player={x:17.28,z:21.51,l:0,feet:0,grounded:true}

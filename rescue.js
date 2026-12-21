@@ -195,7 +195,7 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
    const h=e.pick(ray,true)
    if(h&&h.distance<ray.far){hit=h;target=e;ray.far=h.distance}
   }
-  const cover=floors.cast(eye,32)(ray)
+  const cover=floors.shotTrace(eye,32)(ray)
   for(const guard of live.slice(1))if(guard.p.l===player.l&&dist(player,guard.p)<4.2)guard.alert(player)
   if(cover){
    if(cover.owner)floors.hit(cover)

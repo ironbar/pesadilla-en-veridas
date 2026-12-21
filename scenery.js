@@ -28,6 +28,7 @@ window.makeScenery=function(T,floors,rise,lightActor){
   }
  }
  function hide(mesh,i){
+  if(!mesh.tiles?.[i])clearMarks(m=>m.source===mesh&&m.index===i)
   const saved=new T.Matrix4()
   mesh.getMatrixAt(i,saved);undo.push([mesh,i,saved])
   mesh.setMatrixAt(i,hidden);mesh.instanceMatrix.needsUpdate=true
@@ -63,6 +64,7 @@ window.makeScenery=function(T,floors,rise,lightActor){
  function slice(tile,hole){
   const {mesh,i,l,x,y,z,w,h,d}=tile
   if(tile.plane!==hole.l||Math.abs(x-hole.x)>=w/2+hole.r||Math.abs(z-hole.z)>=d/2+hole.r)return
+  clearMarks(m=>m.tile===tile&&Math.abs(m.point.x-hole.x)<hole.r&&Math.abs(m.point.z-hole.z)<hole.r)
   if(!tile.strips){hide(mesh,i);tile.strips=[[x-w/2,x+w/2,z-d/2,z+d/2]]}
   const out=[]
   for(const [a,b,c,e] of tile.strips){
@@ -299,6 +301,75 @@ window.makeScenery=function(T,floors,rise,lightActor){
  // Broad phase once per swing or volley. The precise closest intersection
  // decides both obstruction and damage, so pellets cannot pass through a desk.
  const probe=new T.Mesh(),center=new T.Vector3(),matrix=new T.Matrix4()
+ // Keep one bounded draw call per storey. The chips belong to the surface
+ // that was hit so removing a wall or opening a hole cannot leave floating decals.
+ const decals=new Map(),limit=256
+ const plane=new T.PlaneGeometry(1,1),stamp=new T.Object3D()
+ let ink
+ function impactMaterial(){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=128
+  const c=canvas.getContext('2d')
+  c.translate(64,64)
+  const dust=c.createRadialGradient(0,0,9,0,0,61)
+  dust.addColorStop(0,'#1b100ae0');dust.addColorStop(.6,'#261e1755');dust.addColorStop(1,'#291c1200')
+  c.fillStyle=dust;c.fillRect(-64,-64,128,128)
+  for(let i=0;i<8;i++){
+   c.rotate(2.38);c.strokeStyle='#211811b0';c.lineWidth=1.6
+   c.beginPath();c.moveTo(10,0);c.lineTo(30,4);c.lineTo(35,-1);c.lineTo(41+Math.random()*20,4);c.stroke()
+  }
+  for(const [size,color] of [[29,'#c4b8a5'],[23,'#493f37'],[17,'#100d0b']]){
+   c.fillStyle=color;c.beginPath()
+   for(let j=0;j<24;j++){
+    const a=j*Math.PI/12,r=size*(.78+.38*Math.random())
+    c.lineTo(r*Math.cos(a),r*Math.sin(a))
+   }
+   c.fill()
+  }
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
+  return new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
+ }
+ function clearMarks(test){
+  for(const b of decals.values()){
+   for(let i=0;i<b.mesh.count;i++){
+    if(!b.refs[i]||!test(b.refs[i]))continue
+    b.refs[i]=null;b.mesh.setMatrixAt(i,hidden);b.mesh.instanceMatrix.needsUpdate=true
+   }
+  }
+ }
+ function markImpact(h){
+  const {source,index,l,owner,tile,point,normal}=h
+  if(!source||owner&&!['Tabique','Revestimiento','Puerta','Pizarra'].includes(owner.kind))return
+  let b=decals.get(l)
+  if(!b){
+   const mesh=new T.InstancedMesh(plane,ink??=impactMaterial(),limit)
+   mesh.count=0;mesh.frustumCulled=false;mesh.rubble=true;mesh.name='Impactos'
+   floors[l].building.add(mesh)
+   b={mesh,next:0,refs:[]};decals.set(l,b)
+  }
+  stamp.position.copy(point).addScaledVector(normal,.002)
+  stamp.position.y-=l*rise
+  stamp.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),normal)
+  stamp.rotateZ(Math.random()*Math.PI*2);stamp.scale.setScalar(.125+Math.random()*.04)
+  stamp.updateMatrix()
+  const i=b.next++%limit
+  b.refs[i]={source,index,tile,point}
+  b.mesh.setMatrixAt(i,stamp.matrix);b.mesh.instanceMatrix.needsUpdate=true
+  b.mesh.count=Math.min(b.next,limit)
+ }
+ // ray.far is already limited by the nearest character. Reuse the broad
+ // phase across panes and pellets, discarding broken instances immediately.
+ function shotTrace(eye,range){
+  const trace=cast(eye,range)
+  return ray=>{
+   let h=trace(ray)
+   while(h?.owner?.kind==='Cristal'&&h.glass&&!h.owner.broken){
+    hit(h)
+    h=trace(ray)
+   }
+   if(h)markImpact(h)
+   return h
+  }
+ }
  function cast(eye,range){
   const axis=eye.getWorldDirection(new T.Vector3()),candidates=[],moving=[]
   for(const l of [-1,0,1]){
@@ -333,14 +404,19 @@ window.makeScenery=function(T,floors,rise,lightActor){
   return ray=>{
    const hits=ray.intersectObjects(moving,true).filter(h=>h.object.visible)
    let best=hits[0]
-   if(best)best.owner=best.object.breakable
+   if(best){best.owner=best.object.breakable;best.glass=best.object.material.transparent}
    for(const [o,i,l] of candidates){
+    if(o.removed?.has(i))continue
     hits.length=0
     o.getMatrixAt(i,probe.matrixWorld);probe.matrixWorld.premultiply(o.matrixWorld)
     probe.geometry=o.geometry;probe.material=o.material
     probe.raycast(ray,hits)
     for(const h of hits)if(!best||h.distance<best.distance){
      best=h;best.owner=o.owners?.[i];best.tile=o.tiles?.[i];best.l=l
+     best.source=o;best.index=i
+     const k=o.material.defines?.K
+     best.glass=k===6||k===7
+     best.normal=h.face.normal.clone().applyNormalMatrix(new T.Matrix3().getNormalMatrix(probe.matrixWorld))
     }
    }
    return best
@@ -413,6 +489,7 @@ window.makeScenery=function(T,floors,rise,lightActor){
   revision++
  }
  function reset(){
+  for(const b of decals.values()){b.next=b.mesh.count=b.refs.length=0}
   while(restoreCorner.length)restoreCorner.pop()()
 
   for(const [mesh,i,m] of undo){
@@ -448,6 +525,6 @@ window.makeScenery=function(T,floors,rise,lightActor){
   const contact=cast({position:swing.ray.origin,getWorldDirection:v=>v.copy(direction)},swing.far)(swing)
   if(contact?.owner)hit(contact,power)
  }
- Object.assign(floors,{holeAt,holes,changeLog,epoch:0,cast,hit,miss})
+ Object.assign(floors,{holeAt,holes,changeLog,epoch:0,cast,shotTrace,hit,miss})
  return {part,bind,demolish,reset,tick,get revision(){return revision},get count(){return total},get active(){return moving.size+effects.length},get owner(){return current}}
 }

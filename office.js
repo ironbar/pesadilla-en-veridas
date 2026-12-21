@@ -225,9 +225,11 @@ function architecture(){
  block(18,22.5,8,.2)
  box(18,2.875,22.5,8,.45,.17,0x373738)
  for(const [x,w] of [[15.11,2.22],[16.91,1.38],[18.29,1.38],[20.49,3.02]]){
-  box(x,1.32,22.5,w,2.64,.041,0x314654,7)
+  part('Cristal',()=>{
+   box(x,1.32,22.5,w,2.64,.041,0x314654,7)
+   for(const y of [1.01,1.43])box(x,y,22.46,w,.027,.009,0xbcccd2,6)
+  })
   for(const y of [.084,2.605])box(x,y,22.5,w,.098,.125,black)
-  for(const y of [1.01,1.43])box(x,y,22.46,w,.027,.009,0xbcccd2,6)
  }
  for(const x of [14.06,16.22,17.6,18.98,21.94])box(x,1.33,22.5,.073,2.66,.135,black)
  box(17.6,.017,21.2,3.43,.026,2.184,0x28282a)
@@ -386,13 +388,13 @@ function core(){
   }
   box(16.445,.261,9.84,.07,.522,1.52,0x514f4c,12)
   block(19.513,10.54,.07,2.92)
-  box(16.45,.987,9.86,.02,1.12,1.65,0xaabdc2,6)
+  part('Cristal',()=>box(16.45,.987,9.86,.02,1.12,1.65,0xaabdc2,6))
   box(19.513,1.55,10.54,.05,3.1,2.91,charcoal)
   for(let i=0;i<7;i++){
    const h=.17*(5+i),u=upperStart+(i+.5)*upperDepth
-   box(u,h+.457,9.077,upperDepth-.003,.927,.018,0xa5bdc1,6)
+   part('Cristal',()=>box(u,h+.457,9.077,upperDepth-.003,.927,.018,0xa5bdc1,6))
   }
-  box(17.45,1.14,9.077,1.94,.92,.018,0xa5bdc1,6)
+  part('Cristal',()=>box(17.45,1.14,9.077,1.94,.92,.018,0xa5bdc1,6))
   beam([16.4,1.66,9.034],[upperStart,1.66,9.034],.034,steel)
   beam([upperStart,1.66,9.034],[20.4,2.85,9.034],.034,steel)
   for(const x of [16.48,17.45,upperStart,19.41,20.4]){
@@ -1817,7 +1819,7 @@ function officeGlass(){
  for(const [z,w] of [[16.09,1.42],[20.58,3.84]]){
   part('Cristal',()=>{block(22,z,.1,w);panel(z,w,H/2,H)})
  }
- panel(17.73,2.02,2.713,.77)
+ part('Cristal',()=>panel(17.73,2.02,2.713,.77))
  for(const z of [15.39,16.78,18.68,20.65,22.42])box(22,H/2,z,.097,H,.049,white)
  box(22,2.32,17.73,.09,.068,1.92,white)
  // The side of the tripod leaves an open walking lane next to it.

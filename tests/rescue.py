@@ -73,6 +73,30 @@ with sync_playwright() as pw:
     page.wait_for_function("window.mission && mission().live.length===41",timeout=60000)
     page.wait_for_function("audio?.state==='running'")
     print(page.evaluate("""()=>{
+      const m=mission()
+      window.samples=[]
+      m.strike();step(2)
+      const g=m.live[2]
+      for(const e of m.live.slice(3))e.health.dead=true
+      const glass=()=>floors[0].walls.filter(w=>w.owner?.kind==='Cristal').length
+      const count=glass()
+      stand(15.85,21.45,0,0,0,.016)
+      g.place({x:15.85,z:18.55,l:0},{x:15.85,z:21.45})
+      step();m.strike();step()
+      if(glass()!==count-1||!g.health.dead)throw Error('glass '+[count,glass(),g.hp,g.p.x,g.p.z])
+      step(6)
+      const marks=()=>floors[0].building.getObjectByName('Impactos')?.count||0
+      stand(7,6.6,0,0,Math.PI,0)
+      g.place({x:7,z:8.55,l:0},{x:7,z:6.6});g.hp=100
+      step();m.strike();step()
+      if(g.hp!==100||marks()!==1)throw Error('solid wall '+[g.hp,marks()])
+      stand(17,15,0,0,0,-1.34);step(6);m.strike();step()
+      if(marks()!==2)throw Error('floor '+marks())
+      restart()
+      if(marks()||glass()!==count)throw Error('reset')
+      return 'OK glass, solid cover, decals and reset'
+    }"""))
+    print(page.evaluate("""()=>{
       window.samples=[]
       const m=mission()
       m.strike();step(2)
