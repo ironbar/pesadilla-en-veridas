@@ -64,8 +64,9 @@ with sync_playwright() as pw:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.route(url + "**", serve)
     page.goto(url)
-    page.locator("nav button").nth(1).click()
-    page.locator("#intro button").click()
+    page.get_by_role("button", name="Aventura", exact=True).click()
+    page.wait_for_function("office.active", timeout=60000)
+    assert page.evaluate("document.pointerLockElement===document.querySelector('#floor canvas')")
     page.wait_for_function("actors().every(Boolean)", timeout=60000)
     page.evaluate("""() => {
       const axe=axe46(),camera=new THREE.PerspectiveCamera(60,1,.01,10)
@@ -167,7 +168,7 @@ with sync_playwright() as pw:
     page.evaluate("survivalTest()")
     for enemy in ["chef", "blind", "strong", "gonzalo", "victor", "maria", "eduardo", "esteban", "jeque", "manitas", "paco", "all"]:
         page.evaluate("leave()")
-        page.locator("nav button").nth(0).click()
+        page.get_by_role("button", name="Supervivencia", exact=True).click()
         page.locator(f'#roster button[data-enemy="{enemy}"]').click()
         page.evaluate("mode.strike()")
         page.wait_for_function("!mode.intro||(step(1),false)", timeout=60000)

@@ -10,7 +10,7 @@ root = Path(__file__).resolve().parents[1]
 url = "http://127.0.0.1:8011/"
 bridge = """
 Object.assign(window, {
-  clock43:()=>[adventureMs,night,countdown.hidden], skip43:ms=>tick(lastTime+ms), floors, jump, movePlayer, keys, restart, leave, enter, workstations, togglePC,
+  aim58:()=>yaw, clock43:()=>[adventureMs,night,countdown.hidden], skip43:ms=>tick(lastTime+ms), floors, jump, movePlayer, keys, restart, leave, enter, workstations, togglePC,
   actors:()=>[hunter,strongman,wanderer,chef,victor,maria,eduardo,esteban,jeque,manitas],
   resetScene:()=>{scenery.reset();for(const e of actors())e.reset()},
   stand:(u,v,l=0,h=0,a=0,b=0)=>{
@@ -69,9 +69,23 @@ with sync_playwright() as pw:
     page.goto(url)
     page.on("pageerror",lambda e: print(e.stack))
     page.on("console",lambda e:print(e.text[:160]) if e.type=="error" else None)
-    page.locator("nav button").nth(3).click()
+    assert page.locator("nav button.active").inner_text().lower()=="rescate de rehenes"
+    page.locator("nav button").first.click()
     page.wait_for_function("window.mission && mission().live.length===41",timeout=60000)
     page.wait_for_function("audio?.state==='running'")
+    page.wait_for_function("document.pointerLockElement===document.querySelector('#floor canvas')",timeout=5000)
+    page.evaluate("window.samples=[];step(145)")
+    # Headless Chromium recentres the mouse after a move, so sample each event.
+    page.evaluate("""()=>{
+      const initial=aim58()
+      window.turned=false
+      document.addEventListener('mousemove',()=>{if(aim58()!==initial)window.turned=true})
+    }""")
+    page.mouse.move(350,175)
+    page.mouse.move(395,180)
+    assert page.evaluate("turned")
+    page.evaluate("document.exitPointerLock();restart()")
+    page.wait_for_function("mission().live.length===41")
     print(page.evaluate("""()=>{
       const m=mission()
       window.samples=[]
@@ -180,6 +194,9 @@ with sync_playwright() as pw:
     page.evaluate("step(2);stand(9.4,2.1);step(1)")
     page.keyboard.press('e')
     page.evaluate("step(1)")
+    # Release desktop aim to exercise the clickable escort control as well.
+    page.evaluate('document.exitPointerLock()')
+    page.wait_for_function('!document.pointerLockElement')
     page.locator('#rescue .talk').click()
     page.evaluate("step(1)")
     assert "espera" in page.locator("#rescue .task").text_content().lower()

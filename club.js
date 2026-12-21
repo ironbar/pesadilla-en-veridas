@@ -56,7 +56,7 @@ window.club=(()=>{
  }
  function leave(){
   api.active=false;ticket++;cancelAnimationFrame(frameId);view.hidden=true;clear()
-  $('main').inert=false;items[2].focus()
+  $('main').inert=false;items[selected].focus()
  }
  find('.exit').onclick=find('.quit').onclick=leave
  async function enter(id){

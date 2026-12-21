@@ -224,6 +224,7 @@ function finish(){
   office.enter();
 }
 function start(){
+  office.captureMouse();
   intro.hidden=false;$('main').inert=true;
   document.body.classList.add('play');
   intro.querySelector('button').focus();
@@ -237,7 +238,7 @@ function start(){
 intro.querySelector('button').onclick=finish;
 items.forEach((el,i)=>{
   el.onpointerenter=el.onfocus=()=>select(i);
-  el.onclick=()=>{select(i);if(i===0)panel(2);else if(i===1)start();else if(i===2)panel(2,true);else if(i===3)office.enter(false,true,"rescue");else if(i===4)office.enter(true);else panel(i-5)};
+  el.onclick=()=>{select(i);if(i===0)office.enter(false,true,"rescue");else if(i===1)panel(2);else if(i===2)start();else if(i===3)panel(2,true);else if(i===4)office.enter(true);else panel(i-5)};
 });
 document.onkeydown=e=>{
   if(window.club?.active||window.office?.active)return;

@@ -1,6 +1,6 @@
 'use strict';
 window.office=(()=>{
-const T=window.THREE,game={active:false,enter,loadCiego,loadChef},root=document.createElement('div');
+const T=window.THREE,game={active:false,enter,captureMouse,loadCiego,loadChef},root=document.createElement('div');
 root.id='floor';root.hidden=true;document.body.append(root);
 root.innerHTML=`<style>
 #floor{position:fixed;inset:0;background:#080b0e;touch-action:none;user-select:none;color:white;font:16px system-ui;text-shadow:0 2px 5px black}
@@ -17,7 +17,23 @@ root.innerHTML=`<style>
 @media(pointer:coarse){#floor:not(.exploring):not(.opening) #jump{display:block}}
 </style><header><b>00 · Recepción</b><button>Luz</button><button>Linterna</button><button>Menú</button></header><button id="jump">Saltar</button><aside><i></i></aside><footer><small></small></footer>`;
 const [mode,lamp,exit]=root.querySelectorAll('button'),hint=root.querySelector('small'),stick=root.querySelector('aside');
-let renderer,world,eye,screen,lastTime,night=false,torch=false,seed=78,tip;
+// Request lock during the menu gesture, before the Adventure cinematic expires.
+const screen=document.createElement('canvas');
+root.prepend(screen);
+let freeAim=false;
+function captureMouse(){
+ if(document.pointerLockElement||!matchMedia('(pointer:fine)').matches)return;
+ freeAim=true; // Follow the cursor inside the canvas if lock is unavailable.
+ try{screen.requestPointerLock?.()?.catch(()=>{})}catch{}
+}
+screen.addEventListener('click',e=>{
+ if(!intro.hidden){e.stopImmediatePropagation();finish()}
+});
+document.addEventListener('pointerlockchange',()=>{
+ freeAim=false;
+ if(!document.pointerLockElement&&game.active)clear();
+});
+let renderer,world,eye,lastTime,night=false,torch=false,seed=78,tip;
 const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
 const H=3.1, rise=3.4, floors=[];
 const scenery=makeScenery(T,floors,rise,lightActor)
@@ -3061,13 +3077,13 @@ function bind(){
  });
  addEventListener('keyup',e=>keys.delete(e.code));
  document.addEventListener('mousemove',e=>{if(game.active&&document.pointerLockElement===screen)look(e.movementX,e.movementY)});
- document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)clear()});
  screen.onpointerdown=e=>{
   if(document.pointerLockElement)return;
   screen.setPointerCapture(e.pointerId);
   drag={x:e.clientX,y:e.clientY,id:e.pointerId};
  };
  screen.onpointermove=e=>{
+  if(freeAim&&game.active&&!document.pointerLockElement&&e.pointerType==='mouse')return look(e.movementX,e.movementY);
   if(drag?.id!==e.pointerId||document.pointerLockElement)return;
   look(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;
  };
@@ -3075,9 +3091,7 @@ function bind(){
  screen.onclick=e=>{
   if(exploring||survival&&horde.over||!survival&&aimLift(e))return;
   if(e.pointerType!=='touch'&&e.button===0)combat.strike();
-  if(e.pointerType==='mouse'&&screen.requestPointerLock&&!document.pointerLockElement){
-    try{screen.requestPointerLock()?.catch(()=>{})}catch{}
-  }
+  if(e.pointerType==='mouse')captureMouse();
  };
  stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);joyId=e.pointerId;stick.onpointermove(e)};
  stick.onpointermove=e=>{
@@ -3368,18 +3382,20 @@ function updateOutside(t){
 }
 
 function restart(){
+ captureMouse();
  breach.reset();scenery.reset();shuffleWallpapers()
  clear();setLevel(0);x=17.28;z=21.51;yaw=-.135;pitch=-.046;moving=0
  torch=true;label();resetLift();horde.reset(true);lastTime=performance.now()
 }
 function enter(explore=false,zombies=false,enemy='gonzalo'){
  if(game.active)return;
+ if(!explore)captureMouse();else freeAim=false;
  if(zombies&&enemy!=="rescue")prepareShotgun()
  root.hidden=false;
  if(!renderer){
   try{
-   renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-   screen=renderer.domElement;root.prepend(screen);world=new T.Scene();world.add(fill,key,rim);
+   renderer=new T.WebGLRenderer({canvas:screen,antialias:true,powerPreference:'high-performance'});
+   world=new T.Scene();world.add(fill,key,rim);
    eye=new T.PerspectiveCamera(72,1,.035,185);
    beginFloor(0);architecture();reception();furnish();bake();
    beginFloor(1);upper();bake();
@@ -3436,7 +3452,7 @@ function leave(){
  game.active=false;root.hidden=true;motor(false);clear();clearTimeout(tip);
  if(document.pointerLockElement)document.exitPointerLock();
  if(exploring&&survey.fromURL())history.replaceState(null,'',location.pathname+location.search)
- $('main').inert=false;items[exploring?4:survival?(horde===rescue?3:0):1].focus();
+ $('main').inert=false;items[selected].focus();
 }
 exit.onclick=leave
 function openView(){

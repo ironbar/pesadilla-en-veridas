@@ -49,7 +49,7 @@ with sync_playwright() as pw:
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.route(url+"**",serve)
     page.goto(url)
-    page.locator('nav button').nth(2).click()
+    page.get_by_role("button", name="El club de la lucha", exact=True).click()
     assert not page.locator('[data-enemy=all]').is_visible()
     page.locator('[data-enemy=strong]').click()
     page.wait_for_function("window.testClub && testClub.phase()==='intro'",timeout=60000)
@@ -97,7 +97,7 @@ with sync_playwright() as pw:
     assert page.evaluate('testClub.game().b.id')==defeated[0]
     page.keyboard.press('Escape')
     assert not page.locator('#club').is_visible()
-    page.locator('nav button').first.click()
+    page.get_by_role("button", name="Supervivencia", exact=True).click()
     assert page.locator('[data-enemy=all]').is_visible()
     assert not errors,errors
     print("OK touch, guard, punches, defeat, retry, ten opponents, championship, restart, exit")
