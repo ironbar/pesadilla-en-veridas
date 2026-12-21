@@ -71,7 +71,7 @@ dialog:has(#roster:not([hidden])) h2{font-size:clamp(28px,5dvh,46px);margin-bott
 #roster button[data-enemy=eduardo]:before{background-image:url(eduardo-menu.webp);background-size:100% 100%}
 #roster button[data-enemy=esteban]:before{background-image:url(esteban-menu.webp);background-size:100% 100%}
 #roster button[data-enemy=manitas]:before{background-image:url(manitas-menu.webp);background-size:100% 100%}
-#roster button[data-enemy=paco]:before{background-image:url(paco-menu.webp);background-size:100% 100%}
+#roster button[data-enemy=paco]:before{background-image:url(paco-menu.webp?v=55);background-size:100% 100%}
 #roster button[data-enemy=jeque]:before{background-image:url(jeque-menu.webp);background-size:100% 100%}
 @media(max-width:850px) and (min-height:501px){
  #roster:not([hidden]){grid-template-columns:repeat(6,minmax(0,1fr))}

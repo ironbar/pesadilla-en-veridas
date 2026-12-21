@@ -59,21 +59,25 @@ window.loadPaco=(()=>{
   scarf.vertexColors=true
   return {neck,body,shirt,threads:[]}
  }
- function weapon({T,part,mat,mesh,rod},hand){
-  const bat=part('Pala de pádel',hand),dark=mat(0x16212b),lime=mat(0xd6ed35)
-  rod(bat,dark,[0,-83,0],[0,103,0],18)
-  for(const y of [-80,88])rod(bat,lime,[0,y,0],[0,y+9,0],20)
-  const face=new T.Shape()
-  face.moveTo(0,92);face.bezierCurveTo(-176,205,-145,386,0,386)
-  face.bezierCurveTo(145,386,176,205,0,92)
-  for(let j=-3;j<=3;j++)for(let k=-3;k<=3;k++){
-   if(j*j+k*k>11)continue
-   const hole=new T.Path();hole.absarc(k*28,264+j*28,6,0,2*PI);face.holes.push(hole)
-  }
-  const geo=new T.ExtrudeGeometry(face,{depth:30,bevelSize:2,bevelThickness:2,bevelSegments:1,curveSegments:8})
-  geo.translate(0,0,-15)
-  mesh(bat,geo,dark)
-  for(const z of [-18,18])for(const s of [-1,1])rod(bat,lime,[0,132,z],[s*57,183,z],6)
+ function weapon({T,part,mat,grid,sample,rod},hand){
+  const fruit=part('Plátano',hand),peel=mat(0xffffff,.53),tip=mat(0x482519)
+  // Centreline and peel radius in the grip's local frame.
+  const rows=[[0,-81,0],[0,-78,14],[1,-65,11],[0,-30,14],[0,20,19],
+   [-11,58,31],[-40,113,41],[-54,182,45],[-49,242,43],[-24,300,37],
+   [9,345,27],[45,375,14],[55,381,0]]
+  const colors=[]
+  grid(fruit,peel,32,72,(u,v)=>{
+   const t=v*(rows.length-1),[x,y,r]=sample(rows,t)
+   const [ax,ay]=sample(rows,max(0,t-.01)),[bx,by]=sample(rows,min(rows.length-1,t+.01))
+   const angle=Math.atan2(bx-ax,by-ay),a=u*2*PI
+   const rib=cos(5*a+.8*v),width=r*(1+.043*rib)
+   const shade=.91+.085*rib+.04*sin(a*3+v*12)
+   const color=new T.Color(t<1?0x573015:t<4?0x9cae32:t>11.4?0x60331b:0xffdf14)
+   colors.push(color.r*shade,color.g*shade,color.b*shade)
+   return [x+width*cos(a)*cos(angle),y-width*cos(a)*sin(angle),width*sin(a)]
+  }).geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  peel.vertexColors=true
+  rod(fruit,tip,[49,377,0],[60,386,0],10,7)
  }
  return async()=>{
   if(!loading){
@@ -84,13 +88,13 @@ window.loadPaco=(()=>{
    }).catch(err=>{loading=null;throw err})
   }
   const map=await loading
-  return ()=>makeOfficeRig(null,null,{name:'Paco',id:'paco',weaponName:'Pala de pádel',weapon,
+  return ()=>makeOfficeRig(null,null,{name:'Paco',id:'paco',weaponName:'Plátano',weapon,
    build:api=>build(api,map),
    swing(side,item,spine,ready,follow,stride){
     const a=.39*stride-1.42*ready-1.12*follow,b=-.24-.67*ready
     side.arm(a,b)
     side.hand.rotation.x=.25-.98*ready+1.6*follow-a-b-spine.rotation.x
-    item.rotation.set(0,.35+.98*follow,.53+.54*ready-.93*follow)
+    item.rotation.set(0,.12+.68*follow,.31+.64*ready-.82*follow)
    }})
  }
 })()

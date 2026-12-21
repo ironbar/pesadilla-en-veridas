@@ -120,7 +120,7 @@ with sync_playwright() as pw:
       const check=(test,msg)=>{if(!test)throw Error(msg)}
       const [hunter,,,,,,eduardo,esteban]=actors()
       const paco=actors()[10]
-      check(paco.root.getObjectByName("Gafas")&&paco.root.getObjectByName("Pala de pádel")&&paco.canSpawn(Math.floor(paco.p.x*5),Math.floor(paco.p.z*5),1),"paco spawn")
+      check(paco.root.getObjectByName("Gafas")&&paco.root.getObjectByName("Plátano")&&paco.canSpawn(Math.floor(paco.p.x*5),Math.floor(paco.p.z*5),1),"paco spawn")
       const handyman=actors()[9]
       check(handyman.root.getObjectByName('Termofusible')&&handyman.canSpawn(Math.floor(handyman.p.x*5),Math.floor(handyman.p.z*5),0),'handyman spawn')
       const sheikh=actors()[8]
