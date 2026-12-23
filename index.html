@@ -3,18 +3,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Pesadilla en Veridas</title>
-<link rel="stylesheet" href="menu.css?v=55">
+<link rel="stylesheet" href="menu.css?v=59">
 <div id="view" aria-hidden="true"><div id="scene"><i></i></div><canvas></canvas></div>
 <main>
 <h1>Pesadilla<br>en Veridas</h1>
-<nav aria-label="Menú principal">
-<button class="active">Rescate de rehenes</button>
-<button>Supervivencia</button>
-<button>Aventura</button>
-<button>El club de la lucha</button>
-<button>Explorador</button>
-<button>Opciones</button>
-<button>Créditos</button>
+<nav id="primary" aria-label="Menú principal">
+<button data-action="rescue" class="active">Rescate de rehenes</button>
+<button data-action="survival">Supervivencia</button>
+<button data-action="fight">El club de la lucha</button>
+<button data-action="developer" aria-controls="developer">Desarrollador</button>
+</nav>
+<nav id="developer" aria-label="Desarrollador" hidden>
+<button data-action="adventure">Aventura</button>
+<button data-action="explore">Explorador</button>
+<button data-action="options">Opciones</button>
+<button data-action="credits">Créditos</button>
+<button data-action="back">Volver al menú</button>
 </nav>
 <button id="sound"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="wave" d="M16 9l6 6m0-6-6 6"/></svg><span>Activar sonido</span></button>
 </main>
@@ -49,7 +53,7 @@
 <button id="back">Volver al menú</button>
 </dialog>
 <div id="intro" hidden><p aria-live="polite"></p><button>Saltar</button></div>
-<script src="menu.js?v=58"></script>
+<script src="menu.js?v=59"></script>
 <script src="three.min.js"></script><script src="scenery.js?v=57"></script><script src="combat.js?v=56"></script><script src="gonzalo.js?v=54"></script><script src="duo.js?v=42"></script><script src="forzudo.js?v=2"></script><script src="chef.js?v=3"></script><script src="ciego.js?v=53"></script><script src="jeque.js?v=46"></script><script src="paco.js?v=55"></script><script src="manitas.js?v=46"></script><script src="wind.js?v=44"></script><script src="hunt.js?v=56"></script><script src="vehicles.js?v=40"></script><link rel="stylesheet" href="explorer.css?v=1"><script src="explorer.js?v=6"></script><script src="survival.js?v=57"></script><link rel="stylesheet" href="rescue.css?v=49"><script src="rescue.js?v=57"></script><script src="breach.js?v=53"></script><script src="office.js?v=58"></script>
 <link rel="stylesheet" href="club.css?v=54"><script src="duel.js?v=54"></script><script src="ring.js?v=54"></script><script src="club.js?v=58"></script>
 </html>

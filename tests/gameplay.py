@@ -64,6 +64,7 @@ with sync_playwright() as pw:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.route(url + "**", serve)
     page.goto(url)
+    page.get_by_role("button", name="Desarrollador", exact=True).click()
     page.get_by_role("button", name="Aventura", exact=True).click()
     page.wait_for_function("office.active", timeout=60000)
     assert page.evaluate("document.pointerLockElement===document.querySelector('#floor canvas')")

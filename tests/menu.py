@@ -1,0 +1,52 @@
+"""Run with Playwright and Chromium from the repository root."""
+import os
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+url = "http://127.0.0.1:8082/"
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"),
+                                 args=["--enable-unsafe-swiftshader"])
+    for width,height,touch in [(1280,720,False),(360,740,True),(740,360,True)]:
+        page = browser.new_page(viewport=dict(width=width,height=height),has_touch=touch)
+        errors = []
+        page.on("pageerror",lambda e: errors.append(str(e)))
+        page.route(url+"**",lambda r:r.fulfill(path=root/(r.request.url[len(url):].split("?")[0] or "index.html")))
+        page.goto(url)
+        def choose(action):
+            button=page.locator('[data-action="'+action+'"]')
+            button.tap() if touch else button.click()
+        def check(actions):
+            assert page.locator('nav button:visible').evaluate_all(
+                'bs=>bs.map(b=>b.dataset.action)')==actions.split()
+            assert page.locator('nav button:visible').evaluate_all(
+                'bs=>bs.every(b=>b.getBoundingClientRect().bottom<=innerHeight)')
+        check('rescue survival fight developer')
+        choose('developer')
+        check('adventure explore options credits back')
+        for action,title in [('options','Opciones'),('credits','Créditos')]:
+            choose(action)
+            assert page.locator('dialog[open] h2').text_content()==title
+            if touch:
+                page.locator('#back').tap()
+            else:
+                page.keyboard.press('Escape')
+            page.wait_for_selector('dialog',state='hidden')
+            check('adventure explore options credits back')
+        choose('back')
+        check('rescue survival fight developer')
+        if not touch:
+            for key in ['Enter','ArrowUp','Escape','ArrowDown']:
+                page.keyboard.press(key)
+            assert page.locator('nav button:focus').get_attribute('data-action')=='rescue'
+            choose('developer')
+            choose('explore')
+            page.wait_for_function('office.active')
+            page.keyboard.press('m')
+            check('adventure explore options credits back')
+            assert page.locator('nav button:focus').get_attribute('data-action')=='explore'
+        assert not errors,errors
+        print("OK",width,height)
+        page.close()
+    browser.close()

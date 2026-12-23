@@ -2,7 +2,8 @@
 const $ = selector => document.querySelector(selector);
 const scene=$('#scene'), canvas=$('canvas'), ctx=canvas.getContext('2d');
 const dialog=$('dialog'), intro=$('#intro'), sound=$('#sound');
-const items=[...document.querySelectorAll('nav button')];
+const primary=$('#primary'),developer=$('#developer');
+let items=[...primary.querySelectorAll('button')];
 const light=$('#light'), reduce=$('#reduce'), volume=$('#volume');
 const random=Math.random;
 let selected=0, audio, master, noise, muted=false, timers=[];
@@ -236,14 +237,34 @@ function start(){
   cue(7050,finish);
 }
 intro.querySelector('button').onclick=finish;
-items.forEach((el,i)=>{
-  el.onpointerenter=el.onfocus=()=>select(i);
-  el.onclick=()=>{select(i);if(i===0)office.enter(false,true,"rescue");else if(i===1)panel(2);else if(i===2)start();else if(i===3)panel(2,true);else if(i===4)office.enter(true);else panel(i-5)};
-});
+function showMenu(dev){
+  items[selected].classList.remove('active');
+  primary.hidden=dev;
+  developer.hidden=!dev;
+  items=[...(dev?developer:primary).querySelectorAll('button')];
+  select(dev?0:items.findIndex(b=>b.dataset.action==='developer'));
+  items[selected].focus();
+}
+const actions={
+  rescue:()=>office.enter(false,true,'rescue'),
+  survival:()=>panel(2),
+  fight:()=>panel(2,true),
+  developer:()=>showMenu(true),
+  adventure:start,
+  explore:()=>office.enter(true),
+  options:()=>panel(0),
+  credits:()=>panel(1),
+  back:()=>showMenu(false)
+};
+for(const el of document.querySelectorAll('nav button')){
+  el.onpointerenter=el.onfocus=()=>select(items.indexOf(el));
+  el.onclick=()=>{select(items.indexOf(el));actions[el.dataset.action]()};
+}
 document.onkeydown=e=>{
   if(window.club?.active||window.office?.active)return;
   if(dialog.open)return;
   if(!intro.hidden){if(e.key==='Escape')finish();return}
+  if(e.key==='Escape'&&!developer.hidden){showMenu(false);return}
   if(['ArrowUp','ArrowDown'].includes(e.key)){
     e.preventDefault();enable();select(selected+(e.key==='ArrowUp'?-1:1));items[selected].focus();
   }
