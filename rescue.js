@@ -74,7 +74,7 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
  const exit=point(17.42,21.04);gate.position.set(exit.x,.028,exit.z)
  let ticket=0,built,active=false,site,last=-1,hostage,boss,awake=false
  let elapsed,film,loaded,skip,canTalk,found,queued,cool,ammo,loading,lives,immune,notice,mark,kills
- const ray=new T.Raycaster()
+ const ray=new T.Raycaster(),casualties=[]
  function say(text,seconds=1.6){info.textContent=text;notice=seconds}
  function build(){
   return Promise.all([loadDuo('maria'),loadDuo('victor'),office.loadCiego()]).then(([woman,man,images])=>{
@@ -96,14 +96,18 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
   hostage.place(m,point(m.x+1,m.z))
   boss.place(v,m)
   routes.forEach((route,i)=>live[i+2].place(route.at(-1),route[0]))
-  for(const e of live){e.sync();e.hp=100}
+  for(const [i,e] of live.entries()){
+   e.sync();e.hp=100
+   e.known=new Set();e.nextCheck=i*.0075;e.warnUntil=0
+  }
  }
  function stop(){
   ticket++;active=false;mode.intro=false;mode.ready=null;mode.flash=0
   ui.hidden=true;gate.visible=false
   root.classList.remove('opening','rescuing')
   eye.fov=72;eye.updateProjectionMatrix()
-  for(const e of live)e.reset()
+  casualties.length=0
+  for(const e of live){e.reset();e.known?.clear();if(e.warning)e.warning.visible=false}
  }
  function reset(retry=false){
   stop();active=true;ui.hidden=false;feed.hidden=false;hud.hidden=end.hidden=talk.hidden=true
@@ -185,6 +189,58 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
   eye.lookAt(site.x-.19,y+1.25+.32*close,site.z-.12-.19*close)
   get('.caption').textContent=film<2.3?'María · ¿Hay alguien ahí?':film<4.8?'Víctor · ¡Quietecita! De aquí no sales.':'Encuentra a María. Sácala de aquí.'
  }
+ // Pool one short-lived visual cue per guard. Depth testing hides it behind walls.
+ const icon=document.createElement('canvas');icon.width=64;icon.height=128
+ const ctx=icon.getContext('2d')
+ ctx.fillStyle='#ffbf47';ctx.strokeStyle='#301000';ctx.lineWidth=7
+ ctx.font='bold 118px sans-serif';ctx.textAlign='center'
+ ctx.strokeText('!',32,108);ctx.fillText('!',32,108)
+ const texture=new T.CanvasTexture(icon);texture.colorSpace=T.SRGBColorSpace
+ const warning=new T.SpriteMaterial({map:texture,depthWrite:false})
+ function noticeGuard(g,q,kind){
+  const wasAlert=g.alertState
+  g.alert(q,kind)
+  if(!wasAlert&&g.alertState){
+   g.warnUntil=elapsed+1.6
+   if(!g.warning){
+    g.warning=new T.Sprite(warning);g.warning.visible=false
+    g.warning.scale.set(.16,.32,1);world.add(g.warning)
+   }
+  }
+ }
+ function hearShot(player,end){
+  const start=eye.position,segment=new T.Line3(start,end),near=new T.Vector3(),ear=new T.Vector3()
+  for(let i=1;i<live.length;i++){
+   const g=live[i],p=g.p
+   if(g.health.dead)continue
+   if(p.l===player.l&&dist(player,p)<9){
+    noticeGuard(g,player,'shot')
+    continue
+   }
+   ear.set(p.x,g.body().y+(g.health.legs===3?.35:1.2),p.z)
+   segment.closestPointToPoint(ear,true,near)
+   if(Math.abs(ear.y-end.y)<1.9&&dist(p,end)<5){
+    noticeGuard(g,point(end.x,end.z,p.l),'impact')
+   }else if(near.distanceTo(ear)<2.3){
+    noticeGuard(g,point(near.x,near.z,p.l),'pass')
+   }
+  }
+ }
+ function watch(g,door){
+  // Spread the visibility checks over several frames, even with 40 guards.
+  if(!g.health.dead&&elapsed>=g.nextCheck){
+   g.nextCheck=elapsed+.31
+   for(const body of casualties){
+    if(g.known.has(body)||!g.seesBody(body.p,door))continue
+    g.known.add(body)
+    noticeGuard(g,body.p,'body')
+   }
+  }
+  if(g.warning){
+   g.warning.visible=g.root.visible&&!g.health.dead&&elapsed<g.warnUntil
+   if(g.warning.visible)g.warning.position.set(g.p.x,g.body().y+(g.health.legs===3?.78:2.08),g.p.z)
+  }
+ }
  function fire(player){
   queued=false;ammo--;cool=.265;mode.flash=.16
   fx('suppressed',0)
@@ -196,7 +252,7 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
    if(h&&h.distance<ray.far){hit=h;target=e;ray.far=h.distance}
   }
   const cover=floors.shotTrace(eye,32)(ray)
-  for(const guard of live.slice(1))if(guard.p.l===player.l&&dist(player,guard.p)<4.2)guard.alert(player)
+  hearShot(player,cover?.point||hit?.point||ray.ray.at(32,new T.Vector3()))
   if(cover){
    if(cover.owner)floors.hit(cover)
   }else if(target===hostage)say('¡Cuidado con María!')
@@ -205,7 +261,7 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
    target.hp-=type==='head'||type==='neck'?100:type==='torso'?52:35
    const lethal=target.hp<=0
    target.hit(hit,{effects:{},projectile:true,stun:.29},player)
-   if(lethal){target.kill();kills++}
+   if(lethal){target.kill();casualties.push(target);kills++;if(target.warning)target.warning.visible=false}
    mark=.18
   }
  }
@@ -214,7 +270,10 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
   if(!active||mode.over)return true
   elapsed+=dt;immune-=dt;notice-=dt;mark-=dt;cool=Math.max(0,cool-dt);mode.flash=Math.max(0,mode.flash-dt*2)
   if(loading&&(loading=Math.max(0,loading-dt))===0){ammo=12;fx('shell',0)}
-  for(const e of live)e.tick(dt,player,blocked,door)
+  for(const e of live){
+   e.tick(dt,player,blocked,door)
+   if(e!==hostage)watch(e,door)
+  }
   if(mode.over)return true
   if(queued)fire(player)
   if(!ammo&&!loading&&!cool)reload()

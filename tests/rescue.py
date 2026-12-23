@@ -103,11 +103,35 @@ with sync_playwright() as pw:
       g.hp=100
       const glass=()=>floors[0].walls.filter(w=>w.owner?.kind==='Cristal').length
       const count=glass()
+      const [listener,other,far]=m.live.slice(3,6)
+      const place=(e,x,z,l=0,face=z-2)=>e.place({x,z,l},{x,z:face,l})
+      place(listener,21,17)
+      place(other,15.85,19,1)
+      place(far,23.25,5)
       stand(15.85,21.45,0,0,0,.016)
       g.place({x:15.85,z:18.55,l:0},{x:15.85,z:21.45})
       step();m.strike();step()
       if(glass()!==count-1||!g.health.dead)throw Error('glass '+[count,glass(),g.hp,g.p.x,g.p.z])
-      step(6)
+      if(listener.alertState!=='shot'||other.alertState||far.alertState)throw Error('hearing '+[listener.alertState,other.alertState,far.alertState])
+      step()
+      if(!listener.warning?.visible)throw Error('alert cue')
+      stand(12,2,1)
+      for(const e of [listener,other,far])e.health.dead=true
+      const witness=m.live[6]
+      place(witness,15.85,16,0,14)
+      witness.nextCheck=0;step()
+      if(witness.alertState)throw Error('noticed body behind')
+      place(witness,15.85,16,0,19)
+      witness.nextCheck=0;step()
+      if(witness.alertState!=='body')throw Error('ignored body')
+      const startZ=witness.p.z
+      step(10)
+      if(witness.p.z<=startZ+.2)throw Error('not investigating')
+      step(205)
+      if(witness.alertState||!witness.known.has(g))throw Error('repeat alert')
+      place(witness,7,6.6,0,9)
+      if(witness.seesBody({x:7,z:8.55,l:0},2))throw Error('saw through wall')
+      witness.health.dead=true
       const marks=()=>floors[0].building.getObjectByName('Impactos')?.count||0
       stand(7,6.6,0,0,Math.PI,0)
       g.place({x:7,z:8.55,l:0},{x:7,z:6.6});g.hp=100
@@ -115,9 +139,22 @@ with sync_playwright() as pw:
       if(g.hp!==100||marks()!==1)throw Error('solid wall '+[g.hp,marks()])
       stand(17,15,0,0,0,-1.34);step(6);m.strike();step()
       if(marks()!==2)throw Error('floor '+marks())
+      // The central aisle allows a shot past one guard towards another.
+      place(listener,24.3,7.5)
+      place(far,24,2.1)
+      stand(23.25,18,0,0,0,-.10)
+      step(7);m.strike();step()
+      if(listener.alertState!=='pass'||far.alertState!=='impact')throw Error('bullet path '+[listener.alertState,far.alertState])
+      place(listener,23.25,10,0,8)
+      stand(23.25,16,0,0,0,-1.34)
+      step(7);m.strike();step()
+      if(listener.alertState!=='shot')throw Error('missed shot behind')
+      step(16)
+      if(listener.alertState!=='pursuit'||listener.p.z<=10)throw Error('failed pursuit '+[listener.alertState,listener.p.z])
       restart()
+      if(witness.known.size||witness.alertState||listener.warning.visible)throw Error('alert reset')
       if(marks()||glass()!==count)throw Error('reset')
-      return 'OK glass, solid cover, decals and reset'
+      return 'OK hearing, bullet path, body sight, pursuit, glass, cover, decals and reset'
     }"""))
     print(page.evaluate("""()=>{
       window.samples=[]

@@ -247,6 +247,20 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   strong?[[23.3,17.4,0],[23.25,4.9,0],[17,14,0],[18.4,14,1],[9,6.1,1],[18.4,14,1],[17,16,-1],[29.5,13.8,-1],[17,16,-1],[23.25,10,0]]:blind?[[18.4,15,1],[4.1,8,1],[25,18,1],[17,15,0],[23.18,17.73,0],[17,16,-1],[5,16,-1],[17,15,0],[9,14,0]]:chef?[[16,19.67,-1],[22.86,19.68,-1],[26.83,19.72,-1],[16.98,17.84,-1],[20,19.68,-1]]:[[17.2,14.4,0],[17.1,18,0],[23.18,17.73,0],[18.4,14,1],[8.3,6.1,1],[28,17,1],[17,16,-1],[23,19.77,-1],[29.55,19.81,-1],[5,16,-1],[9,14,0]]).map(([x,z,l])=>({x,z,l}))
  const p={x:0,z:0,l:0}
  let swingTurn=0,originAngle=0
+ // A sound or body is a fixed lead, never a live reference to the player.
+ let lead=null
+ const guard=mission&&!escort
+ function alert(q,kind){
+  if(!guard||health.dead||q.l!==p.l)return
+  if(kind==='body'&&(seen||lead))return
+  lead={x:q.x,z:q.z,l:q.l,kind,until:time+10,scan:null}
+  if(!seen){goal=null;clearPassing()}
+ }
+ function seesBody(q,door){
+  if(p.l!==q.l||Math.abs(height(p)-height(q))>.85||dist(p,q)>10)return false
+  const bearing=Math.atan2(q.x-p.x,q.z-p.z)
+  return Math.abs(angleDiff(bearing-angle))<1.17&&line(p,q,.015,door<1.28)
+ }
  let time,phase,angle,goal,route,index,seen,refresh,attack,cool,speed,run
  let lift=0,flight=null,returnTo=null,ready=0,velocity=0,activeBody=false
  const radius=actor.kitchen?.39:strong?.34:.29
@@ -352,6 +366,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
  function reset(){
   clearPassing()
   lift=ready=velocity=0;flight=returnTo=null;activeBody=false
+  lead=null
   damage.reset();fall=crawl=trail=0;root.rotation.set(0,0,0,'YXZ')
   shadow.scale.setScalar(1);shadow.rotation.y=0
   for(const s of spread)s.pivot.rotation.set(0,0,0)
@@ -377,11 +392,13 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   const airborne=vertical(dt,player,safe||escort,door)
   const range=dist(p,player),aim=Math.atan2(player.x-p.x,player.z-p.z)
   if(chef&&!inside(player)){seen=null;attack=0}
-  const vision=player.crouch>.8&&!seen&&!horde?7:12
+  if(lead&&(time>=lead.until||lead.l!==p.l)){lead=null;goal=null}
+  const vision=lead?15:player.crouch>.8&&!seen&&!horde?7:12
   const sight=(!chef||inside(player))&&!safe&&range<vision&&Math.abs(height(p)-height(player))<.87&&line(p,player,.025,door<1.28,lift>0||player.feet>.1)
   const clear=sight&&!airborne&&Math.abs((player.feet||0)-lift)<.39
-  if(!escort&&!blind&&(chef||time>3.9)&&sight&&(seen||range<3||Math.abs(angleDiff(aim-angle))<1.29)){
+  if(!escort&&!blind&&(chef||lead||time>3.9)&&sight&&(seen||range<3||Math.abs(angleDiff(aim-angle))<(lead?1.63:1.29))){
    seen={...player,until:time+6}
+   if(lead){lead.x=player.x;lead.z=player.z;lead.scan=null;lead.until=time+10}
   }
   // In Adventure the blackout alerts pursuers across floors. Keep the
   // blind wanderer's random swings and the chef's kitchen boundary.
@@ -414,7 +431,8 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   if(passing&&(dist(p,passing)<.09||time>passing.until||!line(p,passing,R,door<1.28))){
    passing=null;goal=null;anchor=null;blockedFor=0
   }
-  const target=seen||patrol[index]
+  const investigating=!seen&&lead
+  const target=seen||lead||patrol[index]
   if(!(escort&&!mission.follow)&&(!goal||target.l!==goal.l||dist(target,goal)>.45&&refresh<=0)){
    route=path(p,target);goal=target;refresh=.25
   }
@@ -425,19 +443,27 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   let next=escort&&!mission.follow?null:passing||route[0]
   if(seen&&clear&&line(p,player,.23))next=player
   if(!next&&seen&&clear&&p.l===player.l&&range<1.28)next=player
-  if(!next&&!(escort&&!mission.follow)&&!attack&&!airborne&&!lift&&!(seen&&sight&&player.grounded&&player.feet>.1)){
+  if(investigating&&(lead.scan!==null||!next||dist(p,lead)<1.05)){
+   if(lead.scan===null){
+    lead.scan=time;lead.bearing=angle;lead.until=Math.min(lead.until,time+4)
+    clearPassing()
+   }
+   next=null
+  }
+  if(!investigating&&!next&&!(escort&&!mission.follow)&&!attack&&!airborne&&!lift&&!(seen&&sight&&player.grounded&&player.feet>.1)){
    if(seen)seen=null
    else {clearPassing();index=(index+1)%patrol.length}
    goal=null
   }
   if(lift&&seen)next=player
-  const toward=attack||health.pickup?angle:next?Math.atan2(next.x-p.x,next.z-p.z):angle
+  const scanning=investigating&&lead.scan!==null
+  const toward=attack||health.pickup?angle:scanning?lead.bearing+(time-lead.scan)*1.75:next?Math.atan2(next.x-p.x,next.z-p.z):angle
   const delta=angleDiff(toward-angle)
-  angle+=Math.sign(delta)*Math.min(Math.abs(delta),dt*(seen?7:4))
+  angle+=Math.sign(delta)*Math.min(Math.abs(delta),dt*(seen||lead?7:4))
   const nearDoor=p.l===0&&p.z>12&&p.z<13.35&&Math.abs(p.x-floors.stairDoorX)<.39
   const waiting=p.l===1&&!floors.serverIsOpen&&p.z>11.85&&p.z<12.97&&Math.abs(p.x-17.555)<.34
   const halt=health.pickup||escort&&!mission.follow||airborne||lift>0||waiting||blind&&clear&&range<.79&&Math.abs(delta)<1.35||health.stun||(!attack&&seen&&clear&&range<1.28&&Math.abs(delta)>.54)||!next||attack||nearDoor&&door<1.28||seen&&clear&&range<(crawling||lunge?.72:1.06)
-  const sprint=!chef&&seen&&!stairs(p)&&(!clear||range>1.65)
+  const sprint=!chef&&!stairs(p)&&(investigating||seen&&(!clear||range>1.65))
   const pace=halt?0:(crawling?.24:health.legs?.52:1)*(blind?1.03:chef?.78:sprint?(escort?3.05:horde?horde.speed:strong?2.73:3.37):stairs(p)?1.04:1.32)*Math.max(0,Math.cos(delta))
   speed+=Math.max(-dt*11,Math.min(dt*6,pace-speed))
   let step=halt?0:Math.min(dt*speed,dist(p,next))
@@ -506,7 +532,8 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   return damage.apply(h,weapon)
  }
  return {tick,reset,sync,p,root,aim,hit,health,path,shadow,body,parts:damage.parts,pick:damage.pick,kill:damage.kill,
-  alert(q){if(!escort&&!health.dead){seen={...q,until:time+5};goal=null}},
+  alert,seesBody,
+  get alertState(){return health.dead?null:seen?'pursuit':lead?.kind||null},
   closeTo(q,door){return p.l===q.l&&dist(p,q)<1.95&&line(p,q,.02,door<1.28,true)},
   canSpawn:(x,z,l)=>!!grid[(l+1)*N+z*W+x]&&!floors.holeAt(l,(x+.5)/5,(z+.5)/5,R),
   settled:()=>fall===1&&damage.parts.every(o=>o.settled),
