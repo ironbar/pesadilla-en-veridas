@@ -3,7 +3,33 @@
 // has indexed rings with longitudinal UV.v, plus its distal attachments.
 window.makeDamage=function(T,world,actor){
  const {root,anatomy}=actor
- const state={dead:false,disarmed:false,stun:0,limp:false}
+ const fresh=()=>({dead:false,disarmed:false,stun:0,legs:0,arms:0,pickup:0,left:false})
+ const state=fresh()
+ const arms=anatomy.filter(r=>r.type==='arm')
+ const item=arms.find(r=>r.weapon)?.weapon,home=item?.parent
+ const spare=arms.filter(r=>r.side>0).at(-1)?.distal
+ const robe=anatomy.find(a=>a.label==='Túnica')
+ let dropped
+ const bit=r=>r.side<0?1:2
+ function equip(left){
+  if(!item)return
+  if(state.left!==left){
+   item.position.x*=-1
+   ;(left?spare:home).add(item)
+  }
+  state.left=left
+  for(const a of arms)a.weapon=(a.side>0)===left?item:null
+  item.visible=true;state.disarmed=false
+ }
+ function disable(r){
+  if(r.type==='leg'){
+   state.legs|=bit(r)
+   if(robe)robe.node.visible=false
+  }else if(r.type==='arm'){
+   state.arms|=bit(r)
+   if(state.arms===3)state.pickup=0
+  }
+ }
  const regions=new Map(),parts=[],marks=[],cuts=new Map()
  const capMat=new T.MeshBasicMaterial({color:0x36171c,side:T.DoubleSide})
  const point=()=>new T.Vector3()
@@ -68,7 +94,15 @@ window.makeDamage=function(T,world,actor){
      return {...hit,distance:h.distance,region}
    }
   }
-  if(h)return {...h,region:regions.get(h.object)}
+  if(h){
+   let region=regions.get(h.object)
+   if(region===robe&&root.worldToLocal(h.point.clone()).y<810){
+    // Trace through the long robe to the actual trouser leg.
+    const leg=(hits||ray.intersectObjects(visible,false)).find(o=>regions.get(o.object).type==='leg')
+    if(leg)return {...leg,region:regions.get(leg.object)}
+   }
+   return {...h,region}
+  }
  }
  // A frozen copy keeps the current pose, including bent joints.
  function lowest(group,torso=false){
@@ -122,6 +156,7 @@ window.makeDamage=function(T,world,actor){
   update();return {lid,update}
  }
  function sever(r,v,blast=false){
+  disable(r)
   const {surface:m,distal,upper,side=1}=r,old=cuts.get(m)
   const {columns:n,rows}=m.userData.rings,step=n*6
   const at=Math.max(.001,Math.min(rows-.001,v*rows))
@@ -174,18 +209,22 @@ window.makeDamage=function(T,world,actor){
   root.updateMatrixWorld(true)
   const center=m.localToWorld(point().fromBufferAttribute(cap.lid.geometry.attributes.position,0))
   if(!old){
-   if(r.weapon)drop(r.weapon)
+   if(r.weapon)drop(r.weapon,true)
    if(blast){distal.visible=false;return}
    const copy=distal.clone(true);copy.matrix.copy(distal.matrixWorld);copy.matrix.decompose(copy.position,copy.quaternion,copy.scale)
    world.add(copy);piece.attach(copy);distal.visible=false
   }
   if(piece)release(piece,center,root.position.y,side)
  }
- function drop(item){
+ function drop(item,recover=false){
   if(!item.visible)return
   const copy=item.clone(true);item.matrixWorld.decompose(copy.position,copy.quaternion,copy.scale)
   world.add(copy);release(copy,copy.position.clone(),root.position.y,-1,true)
   item.visible=false;state.disarmed=true
+  if(recover&&state.arms===1&&spare&&!state.dead){
+   dropped=parts.at(-1);dropped.recover=true
+   state.pickup=1.65
+  }
  }
  // Project a stylized tear onto the hit triangles. The patch follows animation.
  function scar(hit,projectile){
@@ -237,7 +276,7 @@ window.makeDamage=function(T,world,actor){
     if(region.type==='head'||region.type==='neck'){
      const neck=anatomy.find(a=>a.type==='neck')
      if(!wounds.has(neck))wounds.set(neck,{hit,v:.48})
-    }else if(region.type==='arm'){
+    }else if(region.type==='arm'||region.type==='leg'){
      // UV.v rises from the cuff to the shoulder. Keep the highest strike per arm.
      const v=hit.object===region.surface?Math.min(.98,hit.uv.y+.035):.09
      if(!wounds.has(region)||v>wounds.get(region).v)wounds.set(region,{hit,v})
@@ -245,7 +284,7 @@ window.makeDamage=function(T,world,actor){
    }
    for(const [region,{hit,v}] of wounds){
     sever(region,v,true)
-    weapon.burst(hit.point,region.type==='neck',region.side)
+    weapon.burst(hit.point,region.type==='neck',region.side,region.type)
    }
    if(weapon.lethal){
     state.dead=true
@@ -255,14 +294,17 @@ window.makeDamage=function(T,world,actor){
   }
   const action=weapon.effects[r.type]||'mark'
   if(action==='cut'||action==='fatal'){
-   sever(r,r.surface===h.object?h.uv.y:r.endpoint)
+   sever(r,r.surface===h.object?h.uv.y:r.endpoint??.06)
    if(action==='fatal'){
     state.dead=true
     for(const a of anatomy)if(a.weapon)drop(a.weapon)
    }
   }else{
    scar(h,weapon.projectile)
-   if(action==='limp')state.limp=true
+   if(weapon.projectile){
+    disable(r)
+    if(r.weapon)drop(r.weapon,true)
+   }
   }
   return action
  }
@@ -271,6 +313,18 @@ window.makeDamage=function(T,world,actor){
   group.traverse(o=>{if(o.isMesh&&o.userData.temporary)o.geometry.dispose()})
  }
  function tick(dt){
+  if(state.pickup&&!state.dead){
+   if(dropped?.settled&&state.pickup<.73){
+    // Ease the loose prop from its resting pose into the reaching hand.
+    const blend=Math.min(1,dt/Math.max(.001,state.pickup-.53))
+    dropped.group.position.lerp(spare.getWorldPosition(point()),blend)
+   }
+   state.pickup=Math.max(0,state.pickup-dt)
+   if(dropped&&dropped.settled&&state.pickup<=.53){
+    parts.splice(parts.indexOf(dropped),1);disposePart(dropped);dropped=null
+    equip(true)
+   }
+  }
   state.stun=Math.max(0,state.stun-dt)
   for(const cut of cuts.values())cut.sync()
   for(const m of marks)m.update()
@@ -281,8 +335,8 @@ window.makeDamage=function(T,world,actor){
    const u=Math.min(1,t/.39)
    g.quaternion.identity().slerp(p.end,u*u*(3-2*u))
    const yaw=root.rotation.y
-   const lateral=p.side*t*(p.weapon?1.14:.68)
-   const forward=-t*.34
+   const lateral=p.recover?Math.min(.50,t)*1.02:p.side*t*(p.weapon?1.14:.68)
+   const forward=p.recover?.34*t:-t*.34
    g.position.set(p.origin.x+lateral*Math.cos(yaw)+forward*Math.sin(yaw),Math.max(p.rest,y),
     p.origin.z+forward*Math.cos(yaw)-lateral*Math.sin(yaw))
    p.settled=u===1&&y<=p.rest
@@ -293,8 +347,9 @@ window.makeDamage=function(T,world,actor){
   for(const m of marks.splice(0))erase(m.obj)
   for(const [m,c] of cuts){m.geometry.dispose();m.geometry=c.source;c.lid.removeFromParent();c.lid.geometry.dispose();c.distal.visible=true}
   cuts.clear()
-  for(const a of anatomy)if(a.weapon)a.weapon.visible=true
-  Object.assign(state,{dead:false,disarmed:false,stun:0,limp:false})
+  dropped=null;equip(false)
+  if(robe)robe.node.visible=true
+  Object.assign(state,fresh())
  }
  function kill(){
   state.dead=true
@@ -306,7 +361,7 @@ window.makeDamage=function(T,world,actor){
 
 // Separate first-person pass: the tool cannot clip into furniture.
 window.makeAxe=function(T,hud,screen,fx,floors){
- const weapon={reach:1.65,stun:.46,effects:{arm:'cut',neck:'fatal',leg:'limp',torso:'mark',head:'mark'}}
+ const weapon={reach:1.65,stun:.46,effects:{arm:'cut',neck:'fatal',leg:'cut',torso:'mark',head:'mark'}}
  const layer=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.01,5)
  const axe=new T.Group();layer.add(axe)
  const sun=new T.DirectionalLight(0xffe7ca,2.2)

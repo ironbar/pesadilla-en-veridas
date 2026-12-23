@@ -293,7 +293,7 @@ window.makeScenery=function(T,floors,rise,lightActor){
    }
   }
   const hole={x,z,l,r}
-  holes.push(hole);wake(l)
+  holes.push(hole);clearTrail(hole);wake(l)
   for(const tile of cuts)slice(tile,hole)
   invalidate(l,[x-r,x+r,z-r,z+r])
   return true
@@ -335,6 +335,41 @@ window.makeScenery=function(T,floors,rise,lightActor){
     b.refs[i]=null;b.mesh.setMatrixAt(i,hidden);b.mesh.instanceMatrix.needsUpdate=true
    }
   }
+ }
+ // One bounded draw batch per floor, shared by every crawling actor.
+ const trails=new Map()
+ function clearTrail({x,z,r,l}){
+  const mesh=trails.get(l)?.mesh
+  if(!mesh)return
+  const transform=new T.Matrix4()
+  for(let i=0;i<mesh.count;i++){
+   mesh.getMatrixAt(i,transform)
+   const pos=transform.elements
+   if(Math.abs(pos[12]-x)<r+.08&&Math.abs(pos[14]-z)<r+.08){
+    mesh.setMatrixAt(i,hidden);mesh.instanceMatrix.needsUpdate=true
+   }
+  }
+ }
+ floors.bleed=(p,angle)=>{
+  const l=p.l
+  if(floors.holeAt(l,p.x,p.z,0))return
+  let b=trails.get(l)
+  if(!b){
+   const mesh=new T.InstancedMesh(new T.CircleGeometry(1,11),
+    new T.MeshBasicMaterial({color:0x690b13,transparent:true,opacity:.86,depthWrite:false}),512)
+   mesh.name='Reguero';mesh.rubble=true;mesh.frustumCulled=false;mesh.count=0
+   floors[l].building.add(mesh)
+   b={mesh,next:0};trails.set(l,b)
+  }
+  for(const s of [-1,1,0]){
+   const w=s?.035+Math.random()*.045:.013
+   const x=s?s*.062:(Math.random()-.5)*.49
+   stamp.position.set(p.x+x*Math.cos(angle),.012,p.z-x*Math.sin(angle))
+   stamp.rotation.set(-Math.PI/2,angle+(Math.random()-.5)*.4,0,'YXZ')
+   stamp.scale.set(w,s?.10+Math.random()*.055:w,1);stamp.updateMatrix()
+   b.mesh.setMatrixAt(b.next++%512,stamp.matrix)
+  }
+  b.mesh.count=Math.min(512,b.next);b.mesh.instanceMatrix.needsUpdate=true
  }
  function markImpact(h){
   const {source,index,l,owner,tile,point,normal}=h
@@ -447,7 +482,7 @@ window.makeScenery=function(T,floors,rise,lightActor){
  const restoreCorner=[]
  function demolish(){
   const hole={x:3.035,z:19.465,r:3.035,l:1}
-  holes.push(hole)
+  holes.push(hole);clearTrail(hole)
   for(const tile of cuts){
    if(tile.plane===1||tile.plane===2||tile.l===0&&tile.y>0)
     slice(tile,{x:2.9,z:19.6,r:3.17,l:tile.plane})
@@ -489,6 +524,7 @@ window.makeScenery=function(T,floors,rise,lightActor){
   revision++
  }
  function reset(){
+  for(const b of trails.values())b.next=b.mesh.count=0
   for(const b of decals.values()){b.next=b.mesh.count=b.refs.length=0}
   while(restoreCorner.length)restoreCorner.pop()()
 

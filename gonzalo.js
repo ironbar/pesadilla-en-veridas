@@ -288,7 +288,7 @@ function pose(t,phase,move,run,attack,distance,look){
   const knee=move*.16+lift*(.64+run*.75)
   side.leg(-stride-knee*.55,knee)
   side.foot.rotation.order='XYZ';side.foot.rotation.x=stride-.45*knee+.54*lift
-  if(i)side.arm(.09+stride*1.26+.48*ready,-.18-.64*run-.22*move)
+  if(i!==Number(cue.parent===sides[1].hand)){side.hand.rotation.x=0;side.arm(.09+stride*1.26+.48*ready,-.18-.64*run-.22*move)}
   else{
    if(strong){
     variant.swing(side,cue,spine,ready,follow,stride,run,t,distance)
@@ -313,7 +313,7 @@ const anatomy=[
 for(const [i,s] of sides.entries()){
  anatomy.push({node:s.armGroup,surface:s.armGroup.children.find(o=>o.isMesh),endpoint:0,
   distal:s.hand,side:i?1:-1,weapon:i?null:cue,type:'arm',label:i?'Brazo izquierdo':'Brazo derecho'})
- anatomy.push({node:s.legGroup,type:'leg',label:i?'Pierna izquierda':'Pierna derecha'})
+ anatomy.push({node:s.legGroup,side:i?1:-1,surface:s.legGroup.children[0],distal:s.foot,type:'leg',label:i?'Pierna izquierda':'Pierna derecha'})
 }
 for(const o of hips.children)if(o.isMesh)anatomy.push({node:o,type:'torso',label:'Torso'})
 function rest(u,bend){
@@ -327,5 +327,15 @@ function rest(u,bend){
   s.hand.rotation.x=i?0:-.48*u
  }
 }
-return {root,pose,anatomy,rest,strong:strong&&!variant.id,id:variant?.id}
+function kneel(u){
+ // Flex both knees while keeping the soles level as the hips sink.
+ const a=1.27*u,b=Math.asin(379*Math.sin(a)/482)
+ hips.position.y-=861-379*Math.cos(a)-482*Math.cos(b)
+ spine.rotation.x+=1.17*u
+ for(const s of sides){
+  s.leg(-a,a+b)
+  s.foot.rotation.x=-b
+ }
+}
+return {root,pose,anatomy,rest,kneel,strong:strong&&!variant.id,id:variant?.id}
 }

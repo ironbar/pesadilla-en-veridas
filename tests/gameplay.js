@@ -1,7 +1,7 @@
 (()=>{
  const check=(test,msg)=>{if(!test)throw Error(msg)}
  const lengths=()=>[-1,0,1].map(l=>[floors[l].walls.length,floors[l].supports.length,
-  floors[l].opaque.length,floors[l].building.children.filter(m=>m.visible).length]).join()
+  floors[l].opaque.length,floors[l].building.children.filter(m=>m.visible&&!(m.rubble&&m.count===0)).length]).join()
  const initial=lengths()
  function chop(x,z,yaw,pitch,l=0,h=0,onImpact){
   stand(x,z,l,h,yaw,pitch);step();swing32();step(5)
@@ -212,6 +212,12 @@
   check(blind.p.l===-1,'blind pursuit did not fall')
  }
  window.survivalTest=()=>{
+  restart()
+  const shooter={x:23.25,z:14,l:0,feet:0,grounded:true}
+  stand(23.12,14,0,0,0,-.54)
+  const injured=addZombie({...shooter,z:12},shooter)
+  step();swing32();step()
+  check(injured.health.legs===1&&!injured.health.dead,'shotgun leg '+injured.health.legs)
   restart()
   stand(3,12,-1,0,0,-.45);step(2)
   swing32();step(22)

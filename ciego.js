@@ -216,7 +216,10 @@ for(const node of [...root.children]){
  node.position.y=y
  for(const child of node.children)child.position.y-=y
  limbs.push({node,arm,side,y})
- if(leg){anatomy.push({node,side,type:'leg',label:side<0?'Pierna derecha':'Pierna izquierda'});continue}
+ if(leg){
+  const distal=new T.Group()
+  distal.add(...node.children.slice(1));node.add(distal)
+  anatomy.push({node,side,surface:node.children[0],distal,type:'leg',label:side<0?'Pierna derecha':'Pierna izquierda'});continue}
  const fore=node.getObjectByName('Antebrazo'),hand=fore.getObjectByName('Mano')
  const info={type:'arm',side,endpoint:0,weapon:side<0?cane:null,label:side<0?'Brazo derecho':'Brazo izquierdo'}
  anatomy.push({...info,node,surface:node.children[0],distal:fore},
@@ -231,10 +234,11 @@ function pose(t,phase,move,run,attack,distance){
  head.rotation.set(.065+.019*cos(phase*2),.2*sin(t*1.16),.035*sin(t*.7))
  for(const {node,arm,side,y} of limbs){
   const stride=.305*side*cos(phase)*move
-  node.rotation.x=arm?(side<0?stride*.12-.48*ready:stride): -stride
+  const holding=arm&&node===cane.parent.parent.parent
+  node.rotation.x=arm?(holding?stride*.12-.48*ready:stride): -stride
   node.position.y=(arm?0:36*move*max(0,side*sin(phase)))
  }
- fore.rotation.y=ready*(sweep-.5)*1.35
+ cane.parent.parent.rotation.y=ready*(sweep-.5)*1.35
  // Aim in body coordinates, keeping the tip at floor height between swings.
  root.updateMatrixWorld(true)
  const grip=root.worldToLocal(cane.getWorldPosition(V()))

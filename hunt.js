@@ -137,12 +137,74 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   joint.parent.add(pivot)
   joint.position.sub(pivot.position)
   pivot.add(joint)
-  spread.push({pivot,angle:side*(arm?(side>0?.86:.54):(side>0?.12:.27))})
+  spread.push({pivot,arm,side,angle:side*(arm?(side>0?.86:.54):(side>0?.12:.27))})
  }
- let fall=0,turn=0
+ let fall=0,turn=0,crawl=0,trail=0
+ const head=actor.anatomy.find(r=>r.type==='head').node
+ // Pose after the character's own animation so picking uses the same joints.
+ function injuryPose(dt,step,airborne){
+  const swing=Math.sin(phase*2),moving=Math.min(1,speed*2)
+  const bend=health.pickup?Math.sin(Math.PI*Math.min(1,health.pickup/1.06)):0
+  const size=root.scale.y*1000
+  if(health.legs===3){
+   crawl=Math.min(1,crawl+dt*2.7)
+   const u=crawl*crawl*(3-2*crawl)
+   const pitch=1.46*u
+   root.rotation.x=pitch
+   root.rotation.z=.055*swing*u*moving
+   // Keep the chest near the navigation point while tipping forward at the hips.
+   const back=1.21*size*Math.sin(pitch)
+   root.position.x-=Math.sin(angle)*back
+   root.position.z-=Math.cos(angle)*back
+   root.position.y+=size*((actor.kitchen?.265:.175)*u-.87*(Math.cos(pitch)-1+u)+.015*moving*swing*u)
+   head.rotation.x-=.87*u
+   if(crawl===1&&!airborne&&!lift&&!stairs(p)&&(trail-=step)<=0){
+    floors.bleed(p,angle);trail=.115
+   }
+  }else if(health.legs){
+   const side=health.legs===1?1:-1
+   const hop=Math.max(0,1-(phase%Math.PI/Math.PI*2-1)**2)
+   root.rotation.z=side*.067
+   root.position.y+=.012+(!airborne?.165*hop*moving:0)
+  }
+  if(bend&&!crawl&&actor.kneel)actor.kneel(bend)
+  else if(bend&&!crawl){
+   root.rotation.x+=.68*bend
+   root.position.y-=.44*size*bend
+   root.position.x-=.49*size*bend*Math.sin(angle)
+   root.position.z-=.49*size*bend*Math.cos(angle)
+  }
+  for(const {pivot,arm,side} of spread){
+   const hurt=(arm?health.arms:health.legs)&(side<0?1:2)
+   if(arm){
+    const holding=health.left===(side>0)&&!health.disarmed
+    if(crawl){
+     // Reach forward, then pull the body over alternating forearms.
+     const stroke=holding&&attack?1:side*swing*moving
+     pivot.rotation.x=-.31*crawl
+     pivot.rotation.z=side*crawl*(1.55+1.04*stroke)
+    }else{
+     pivot.rotation.x=side>0?(actor.kneel?-1.07:-.63)*bend:0
+     pivot.rotation.z=health.legs&&!holding&&!hurt?side*(.66+.16*swing):0
+    }
+   }else{
+    pivot.rotation.x=crawl?.09*crawl:hurt?1.03:actor.kneel?0:.63*bend
+    pivot.rotation.z=crawl?side*.18:0
+   }
+  }
+ }
+
  function collapse(dt){
   if(fall>=1)return
+  if(crawl>.5){
+   // A prone character settles forward instead of standing back up to fall.
+   fall=Math.min(1,fall+dt*2.7)
+   root.rotation.x+=(Math.PI/2-root.rotation.x)*Math.min(1,dt*11)
+   root.position.y+=height(p)+.003-damage.lowest(root,true)
+   return
+  }
   if(!fall){
+   for(const s of spread)s.pivot.rotation.x=0
    // Prefer falling backwards, but turn into the aisle when furniture blocks it.
    turn=0
    for(const offset of [horde?(Math.random()-.5)*1.5:0,.52,-.52,1,-1,1.55,-1.55,2.2,-2.2,Math.PI]){
@@ -232,7 +294,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   attack=0;speed=0;goal=null;route=[]
  }
  function vertical(dt,player,safe,door){
-  const high=player.feet>.1&&player.grounded&&player.l===p.l&&!safe&&(!chef||inside(player))
+  const high=health.legs!==3&&player.feet>.1&&player.grounded&&player.l===p.l&&!safe&&(!chef||inside(player))
   const range=dist(p,player)
   if(!flight&&lift===0&&floors.holeAt(p.l,p.x,p.z,-.19)){
    p.l--;lift=rise;velocity=0;goal=returnTo=null;attack=0
@@ -255,7 +317,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
      launch(home,0,.4);ready=time+1.6;returnTo=null
     }
    }
-  }else if(!flight&&high&&(horde||!health.disarmed)&&!stairs(p)&&!health.stun&&!attack&&time>=ready&&
+  }else if(!flight&&high&&!health.pickup&&(horde||!health.disarmed)&&!stairs(p)&&!health.stun&&!attack&&time>=ready&&
            (seen||blind&&range<1.65)&&range<2.22&&line(p,player,.025,door<1.28,true)){
    // Aim for the near edge, leaving space for the victim. Never vault a wall.
    ready=time+.25
@@ -290,9 +352,9 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
  function reset(){
   clearPassing()
   lift=ready=velocity=0;flight=returnTo=null;activeBody=false
-  damage.reset();fall=0;root.rotation.set(0,0,0,'YXZ')
+  damage.reset();fall=crawl=trail=0;root.rotation.set(0,0,0,'YXZ')
   shadow.scale.setScalar(1);shadow.rotation.y=0
-  for(const s of spread)s.pivot.rotation.z=0
+  for(const s of spread)s.pivot.rotation.set(0,0,0)
   Object.assign(p,actor.id==='paco'?{x:27,z:6.1,l:1}:actor.id==='manitas'?{x:23.25,z:4.9,l:0}:actor.id==='jeque'?{x:29.5,z:13.8,l:-1}:junior?{x:23.18,z:17.73,l:0}:senior?{x:9,z:6.1,l:1}:whip?{x:18.4,z:14,l:1}:bag?{x:17,z:16,l:-1}:strong?{x:23.3,z:10.4,l:0}:blind?{x:17,z:18,l:1}:chef?{x:21.7,z:19.66,l:-1}:{x:11.7,z:14.5,l:0})
   time=phase=index=refresh=attack=cool=speed=run=0
   angle=strong?0:Math.PI/2;seen=null;goal=null;route=[]
@@ -328,9 +390,10 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   if(horde)seen={...player,until:Infinity}
   if(seen&&time>seen.until)seen=null
   const lunge=horde&&health.disarmed
-  if(!escort&&(horde||!health.disarmed)&&!health.stun&&!attack&&cool<=0&&seen&&clear&&range<(lunge?.87:reachStart)&&Math.abs(angleDiff(aim-angle))<.54)attack=.001
+  const crawling=health.legs===3
+  if(!health.pickup&&!escort&&(horde||!health.disarmed)&&!health.stun&&!attack&&cool<=0&&seen&&clear&&range<(crawling?.91:lunge?.87:reachStart)&&Math.abs(angleDiff(aim-angle))<.54)attack=.001
   // Proximity only triggers the swing. The heading is independent of player bearing.
-  if(blind&&clear&&range<1.85&&!health.disarmed&&!health.stun&&!attack&&cool<=0){
+  if(blind&&!health.pickup&&clear&&range<(crawling?.91:1.85)&&!health.disarmed&&!health.stun&&!attack&&cool<=0){
    originAngle=angle;swingTurn=(Math.random()*2-1)*Math.PI;attack=.001
   }
   if(attack){
@@ -342,7 +405,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
    if(before<.44&&attack>=.44)sound('swing',range)
    if(before<.60&&attack>=.60){
     if(actor.id&&!health.disarmed)sound(actor.id,range)
-    if(clear&&range<(blind?1.68:lunge?.96:reachHit)&&Math.abs(angleDiff(aim-angle))<(blind?.91:.57))impact()
+    if(clear&&range<(crawling?1.02:blind?1.68:lunge?.96:reachHit)&&Math.abs(angleDiff(aim-angle))<(blind?.91:.57))impact()
     else if(!health.disarmed)floors.miss(p,height(p)+lift,angle,strong?2:1)
    }
    if(attack>1.32){attack=0;cool=whip?1.85:bag?.98:strong?1.55:1.15}
@@ -368,14 +431,14 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
    goal=null
   }
   if(lift&&seen)next=player
-  const toward=attack?angle:next?Math.atan2(next.x-p.x,next.z-p.z):angle
+  const toward=attack||health.pickup?angle:next?Math.atan2(next.x-p.x,next.z-p.z):angle
   const delta=angleDiff(toward-angle)
   angle+=Math.sign(delta)*Math.min(Math.abs(delta),dt*(seen?7:4))
   const nearDoor=p.l===0&&p.z>12&&p.z<13.35&&Math.abs(p.x-floors.stairDoorX)<.39
   const waiting=p.l===1&&!floors.serverIsOpen&&p.z>11.85&&p.z<12.97&&Math.abs(p.x-17.555)<.34
-  const halt=escort&&!mission.follow||airborne||lift>0||waiting||blind&&clear&&range<.79&&Math.abs(delta)<1.35||health.stun||(!attack&&seen&&clear&&range<1.28&&Math.abs(delta)>.54)||!next||attack||nearDoor&&door<1.28||seen&&clear&&range<(lunge?.72:1.06)
+  const halt=health.pickup||escort&&!mission.follow||airborne||lift>0||waiting||blind&&clear&&range<.79&&Math.abs(delta)<1.35||health.stun||(!attack&&seen&&clear&&range<1.28&&Math.abs(delta)>.54)||!next||attack||nearDoor&&door<1.28||seen&&clear&&range<(crawling||lunge?.72:1.06)
   const sprint=!chef&&seen&&!stairs(p)&&(!clear||range>1.65)
-  const pace=halt?0:(health.limp?.56:1)*(blind?1.03:chef?.78:sprint?(escort?3.05:horde?horde.speed:strong?2.73:3.37):stairs(p)?1.04:1.32)*Math.max(0,Math.cos(delta))
+  const pace=halt?0:(crawling?.24:health.legs?.52:1)*(blind?1.03:chef?.78:sprint?(escort?3.05:horde?horde.speed:strong?2.73:3.37):stairs(p)?1.04:1.32)*Math.max(0,Math.cos(delta))
   speed+=Math.max(-dt*11,Math.min(dt*6,pace-speed))
   let step=halt?0:Math.min(dt*speed,dist(p,next))
   if(step){
@@ -417,18 +480,19 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   run=Math.min(1,Math.max(0,(speed-1.32)/2.05))
   const last=phase
   phase+=step*Math.PI/(.58+.36*run)
-  if(Math.floor(last/Math.PI)!==Math.floor(phase/Math.PI)&&p.l===player.l&&!airborne&&range<9)sound('step',range,p)
+  if(!crawling&&Math.floor(last/Math.PI)!==Math.floor(phase/Math.PI)&&p.l===player.l&&!airborne&&range<9)sound('step',range,p)
   const y=height(p)+lift
   root.position.set(p.x,y,p.z);root.rotation.y=angle
   root.visible=(p.l===player.l||floors.holeAt(Math.max(player.l,p.l),p.x,p.z,.7)&&Math.abs(player.l-p.l)===1||stairs(p)&&Math.abs(height(player)-y)<2.4)
   shadow.visible=root.visible&&!airborne&&!stairs(p);shadow.position.set(p.x,y+.016,p.z)
   if(root.visible){
-   pose(time,phase,Math.min(1,speed/(chef?.78:1.24)),run,attack,range,seen&&clear?Math.max(-.6,Math.min(.6,angleDiff(aim-angle))):.11*Math.sin(time*1.8))
+   pose(time,phase,health.legs||health.pickup?0:Math.min(1,speed/(chef?.78:1.24)),health.legs?0:run,attack,range,seen&&clear?Math.max(-.6,Math.min(.6,angleDiff(aim-angle))):.11*Math.sin(time*1.8))
    // A disarmed zombie has to get close enough to lunge head first.
    if(lunge&&attack&&spine)spine.rotation.x+=.59*Math.exp(-((attack-.60)**2)/.033)
    if(lunge&&attack&&!spine)root.rotation.x=.24*Math.exp(-((attack-.60)**2)/.033)
    else if(health.stun)root.rotation.x=-.12*Math.sin(Math.min(1,health.stun/.42)*Math.PI)
    else root.rotation.x=flight ? .15*Math.sin(Math.PI*flight.t/flight.duration) : 0
+   if(health.legs||health.arms)injuryPose(dt,step,airborne)
    damage.tick(0)
   }
  }

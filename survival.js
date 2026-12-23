@@ -367,10 +367,16 @@ window.makeSurvival=function({loadCiego,loadChef,T,world,root,eye,floors,rise,fx
   if(impacts.size)cross.classList.add('hit')
   for(const [e,pellets] of impacts){
    const headshot=pellets.some(h=>['head','neck'].includes(h.region.type))
-   for(const h of pellets)e.hp-=h.region.type==='torso'?23:14
+   // Concentrated limb hits disable that limb once per volley.
+   const limbs=new Set()
+   for(const h of pellets){
+    if(h.region.type==='torso')e.hp-=23
+    else limbs.add(h.region.type+h.region.side)
+   }
+   e.hp-=14*limbs.size
    const lethal=headshot||e.hp<=0
-   const blast=(p,head,side)=>{
-    e.bodyMask=(e.bodyMask||0)|(head?1:side<0?2:4)
+   const blast=(p,head,side,type)=>{
+    e.bodyMask=(e.bodyMask||0)|(head?1:type==='leg'?(side<0?8:16):side<0?2:4)
     burst(p,head,side,e)
    }
    e.hit(pellets[0],{pellets,lethal,burst:blast,stun:.32},player)

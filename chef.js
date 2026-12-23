@@ -188,7 +188,7 @@ for(const o of root.children){
  o.position.y=pivot
  for(const child of o.children)child.position.y-=pivot
  limbs.push({o,side,arm})
- if(leg){anatomy.push({node:o,type:'leg',label:o.name});continue}
+ if(leg){anatomy.push({node:o,side,surface:o.children[0],distal:o.children[1],type:'leg',label:o.name});continue}
  const hand=o.children[1]
  let weapon
  if(side<0){
@@ -206,6 +206,7 @@ for(const o of root.children){
  }
  anatomy.push({node:o,surface:o.children[0],distal:hand,endpoint:0,side,weapon,type:'arm',label:side<0?'Brazo derecho':'Brazo izquierdo'})
 }
+const bladeOwner=anatomy.find(a=>a.weapon).weapon
 function pose(t,phase,move,run,attack,range,look){
  const ease=x=>.5-.5*cos(pi*cl(x))
  const lift=ease(attack/.45),strike=ease((attack-.45)/.18),rest=ease((attack-.68)/.64)
@@ -213,8 +214,9 @@ function pose(t,phase,move,run,attack,range,look){
  head.rotation.y=look;head.rotation.x=.09+.025*sin(t*2)
  for(const {o,side,arm} of limbs){
   const stride=side*.29*cos(phase)*move
-  o.rotation.x=arm?stride-.12-(side<0?2.45*lift-1.59*strike-.86*rest:0):-stride
-  if(arm&&side<0)o.children[1].rotation.x=.48*lift+.72*strike-1.2*rest
+  const armed=arm&&bladeOwner.parent===o.children[1]
+  o.rotation.x=arm?stride-.12-(armed?2.45*lift-1.59*strike-.86*rest:0):-stride
+  if(arm)o.children[1].rotation.x=armed?.48*lift+.72*strike-1.2*rest:0
   if(!arm)o.position.y=34*move*max(0,side*sin(phase))
  }
 }

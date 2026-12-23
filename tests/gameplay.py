@@ -29,7 +29,7 @@ def serve(route):
     name = route.request.url.split('?')[0].split('/')[-1] or "index.html"
     path = root / name
     if name=="hunt.js":
-        code=path.read_text().replace("return {tick,reset,sync,p,root","return {backGap:()=>damage.lowest(root,true)-height(p),tick,reset,sync,p,root")
+        code=path.read_text().replace("return {tick,reset,sync,p,root","return {anatomy:actor.anatomy,backGap:()=>damage.lowest(root,true)-height(p),tick,reset,sync,p,root")
         return route.fulfill(body=code,content_type="application/javascript")
     if name not in ("office.js", "survival.js"):
         return route.fulfill(path=path)
@@ -95,6 +95,8 @@ with sync_playwright() as pw:
       leave();enter()
     }""")
     print("OK necks",flush=True)
+    page.evaluate((root / "tests/injuries.js").read_text())
+    print("OK injuries")
     page.evaluate("""() => {
       const group=actors(), [,strong,,,,,eduardo]=group
       const anchors=group.map(e=>({...e.p,t:0}))
@@ -169,6 +171,8 @@ with sync_playwright() as pw:
     page.evaluate("survivalTest()")
     for enemy in ["chef", "blind", "strong", "gonzalo", "victor", "maria", "eduardo", "esteban", "jeque", "manitas", "paco", "all"]:
         page.evaluate("leave()")
+        if page.locator('#developer').is_visible():
+            page.keyboard.press("Escape")
         page.get_by_role("button", name="Supervivencia", exact=True).click()
         page.locator(f'#roster button[data-enemy="{enemy}"]').click()
         page.evaluate("mode.strike()")

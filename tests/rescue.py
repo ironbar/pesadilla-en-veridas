@@ -92,6 +92,15 @@ with sync_playwright() as pw:
       m.strike();step(2)
       const g=m.live[2]
       for(const e of m.live.slice(3))e.health.dead=true
+      // Two aimed rounds break the legs, but leave the guard alive.
+      const victim={x:23.25,z:14,l:0}
+      g.place({...victim,z:12},victim)
+      for(const x of [23.12,23.38]){
+        stand(x,14,0,0,0,-.52)
+        step();m.strike();step();step(5)
+      }
+      if(g.health.legs!==3||g.health.dead)throw Error('pistol legs '+[g.health.legs,g.hp])
+      g.hp=100
       const glass=()=>floors[0].walls.filter(w=>w.owner?.kind==='Cristal').length
       const count=glass()
       stand(15.85,21.45,0,0,0,.016)
