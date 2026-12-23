@@ -23,7 +23,15 @@ with sync_playwright() as pw:
             assert page.locator('nav button:visible').evaluate_all(
                 'bs=>bs.every(b=>b.getBoundingClientRect().bottom<=innerHeight)')
         check('rescue survival fight developer')
+        version=page.locator('#game-version')
+        assert version.is_hidden()
         choose('developer')
+        assert version.is_visible() and version.text_content().removeprefix('Versión ').isdigit()
+        assert version.evaluate('''el=>{
+            const r=el.getBoundingClientRect()
+            return r.top>=0 && r.right<=innerWidth && r.bottom<=innerHeight &&
+                document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el
+        }''')
         check('adventure explore options credits back')
         for action,title in [('options','Opciones'),('credits','Créditos')]:
             choose(action)
@@ -35,6 +43,7 @@ with sync_playwright() as pw:
             page.wait_for_selector('dialog',state='hidden')
             check('adventure explore options credits back')
         choose('back')
+        assert version.is_hidden()
         check('rescue survival fight developer')
         if not touch:
             for key in ['Enter','ArrowUp','Escape','ArrowDown']:
