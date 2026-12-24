@@ -164,6 +164,13 @@ window.makeFleet=function(T,uniforms,torchGLSL){
    for(const s of signs){
     skin(glass,cabin.map(([x,y,w])=>[[x,.802,s*.823],[x,y,s*w]]))
     if(van)skin(paint,[-1.854,-.303].map(x=>[[x,.909,s*.832],[x,h-.029,s*.724]]))
+    // The wiper blade follows the lower windshield and the arm runs to its hinge.
+    const wiper=(t,z)=>[nose+(front-nose)*t+.012,.869+(h-.035-.869)*t+.057*(1-Math.abs(z)/.85),z]
+    bar(trim,wiper(.05,s*.21),wiper(.23,s*.40),.012,5)
+    bar(trim,wiper(.24,s*.12),wiper(.16,s*.68),.009,5)
+    // Inset rocker reflector and separate clear lens within the existing tail cluster.
+    box(0x7d1b20,-2.116,.333,s*.625,.018,.036,.232)
+    box(0xc9d2d3,-2.126,.661,s*.64,.018,.035,.16)
    }
    box(trim,2.114,.602,0,.052,.175,.79)
    box(trim,2.119,.314,0,.035,.124,.861)
@@ -185,10 +192,12 @@ window.makeFleet=function(T,uniforms,torchGLSL){
   vertexShader:`
    attribute vec4 tone;
    varying vec3 p,n,col;
+   varying vec3 localPos,localNormal;
    varying float gloss,height;
    void main(){
     mat4 m=modelMatrix*instanceMatrix;
     p=(m*vec4(position,1.)).xyz;n=mat3(m)*normal;
+    localPos=position;localNormal=normal;
     col=tone.w<0.?instanceColor:tone.rgb;gloss=abs(tone.w);height=position.y;
     gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
    }`,
@@ -196,6 +205,7 @@ window.makeFleet=function(T,uniforms,torchGLSL){
    ${torchGLSL}
    uniform float dim,pulse;
    varying vec3 p,n,col;
+   varying vec3 localPos,localNormal;
    varying float gloss,height;
    void main(){
     vec3 v=normalize(cameraPosition-p),N=normalize(n);
@@ -205,18 +215,33 @@ window.makeFleet=function(T,uniforms,torchGLSL){
     float d=distance(cameraPosition,p);
     float fresnel=pow(1.-max(dot(v,N),0.),4.);
     float sky=smoothstep(-.09,.26,r.y+.055*sin(12.*r.x));
-    vec3 env=mix(vec3(.135,.154,.161),vec3(.58,.71,.84),sky);
-    if(inside)env=vec3(.4,.43,.46)*smoothstep(.18,.62,r.y);
-    float shine=pow(max(0.,dot(r,normalize(vec3(.25,.74,-.61)))),44.);
-    if(gloss>.95){
-     float panel=step(.19,fract(7.*r.x+4.*r.z));
-     env*=.53+.135*panel*(1.-smoothstep(.0,.45,abs(r.y)));
-     env+=vec3(.12)*smoothstep(.92,.97,sin(6.*r.x+3.*r.z))*sky;
-     if(inside)env+=vec3(.48)*smoothstep(.91,.99,cos(r.z*14.))*smoothstep(.5,.65,r.y);
+    float near=1.-smoothstep(8.,34.,d);
+    // Broad sky reflection, then the darker facade line and slender vertical fins.
+    float horizon=1.-smoothstep(.025,.19,abs(r.y-.035));
+    float fins=smoothstep(.03,.20,abs(sin(29.*r.z+11.*r.x)));
+    vec3 env=mix(vec3(.105,.121,.137),vec3(.55,.65,.76),sky);
+    env*=1.-horizon*(.27+.11*fins*near);
+    if(inside){
+     float lamp=smoothstep(.9,.985,cos(r.z*13.))*smoothstep(.28,.65,r.y);
+     env=vec3(.17,.18,.19)+vec3(.36,.38,.40)*smoothstep(.17,.65,r.y)+vec3(.38,.37,.31)*lamp;
     }
-    vec3 c=col*(.58+.44*max(dot(N,normalize(vec3(.33,.87,.33))),0.));
-    c+=gloss*(env*(.15+.34*gloss+.35*fresnel)+shine*.55);
-    c*=.56+.44*smoothstep(0.,.47,height);
+    float shine=pow(max(0.,dot(r,normalize(vec3(.25,.74,-.61)))),mix(15.,70.,gloss));
+    if(gloss>.95){
+     // Dark panoramic glazing: reflections strengthen toward grazing angles.
+     env*=.40+.48*fresnel;
+     env+=vec3(.12)*smoothstep(.92,.97,sin(6.*r.x+3.*r.z))*sky;
+    }
+    vec3 c=col*(.53+.47*max(dot(N,normalize(vec3(.33,.87,.33))),0.));
+    c+=gloss*(env*(.13+.28*gloss+.48*fresnel)+shine*.49);
+    c*=.55+.45*smoothstep(0.,.49,height);
+    if(gloss<.03){
+     // Rubber sidewalls have two fine moulded rings; blocks run around the tread.
+     float bike=1.-step(.4,abs(localPos.z)),wx=abs(localPos.x)-mix(1.32,.71,bike),wy=localPos.y-mix(.335,.309,bike);
+     float radius=length(vec2(wx,wy)),side=abs(normalize(localNormal).z);
+     float rings=(1.-smoothstep(.001,.006,abs(radius-.27)))+(1.-smoothstep(.001,.006,abs(radius-.292)));
+     float tread=smoothstep(.66,.93,cos(atan(wy,wx)*40.+localPos.z*54.));
+     c*=1.+near*(rings*.15*smoothstep(.45,.8,side)-tread*.15*(1.-smoothstep(.35,.8,side)));
+    }
     c*=mix(vec3(1.),vec3(.105,.166,.26),dim)+vec3(.65,.78,1.)*pulse;
     if(inside||d<14.){
      vec3 beam=torchLight(max(0.,(mat3(viewMatrix)*v).z),d);

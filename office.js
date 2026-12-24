@@ -2430,14 +2430,25 @@ function bake(){
     vec2 f=abs(fract(p+.5)-.5)/max(fwidth(p),vec2(.0001));
     return 1.-smoothstep(0.,1.1,min(f.x,f.y));
    }
+   // Material detail is measured in world metres and antialiased at distance.
+   float surfaceDetail(vec2 p,float scale){
+    vec2 sampleSize=fwidth(p)*scale;
+    return mix(hash(floor(p*scale)),.5,smoothstep(.35,1.45,max(sampleSize.x,sampleSize.y)));
+   }
+   float mortar(vec2 p,float width){
+    vec2 seam=abs(fract(p+.5)-.5);
+    vec2 aa=max(fwidth(p)*.65,vec2(.0001));
+    vec2 edge=1.-smoothstep(vec2(width)-aa,vec2(width)+aa,seam);
+    return max(edge.x,edge.y);
+   }
    void main(){
     vec3 n=normalize(N),v=cameraPosition-P-vec3(0.,base,0.);
     float dist=length(v);v/=dist;
     vec2 uv=abs(n.y)>.6?P.xz:vec2(abs(n.x)>.6?P.z:P.x,P.y);
-    float grain=hash(floor(uv*580.));
+    float grain=surfaceDetail(uv,580.);
     vec3 col=C;
     if(C.g>C.r*1.09 && C.g>C.b*1.5){
-      col*=.66+.29*grain+.28*hash(floor(uv*108.))+.11*hash(floor(uv*28.));
+      col*=.73+.16*grain+.21*surfaceDetail(uv,108.)+.17*grainField(uv*28.);
     }
     float alpha=1.;
     vec2 tile=mod(P.xz,3.)-1.5;
@@ -2523,26 +2534,43 @@ function bake(){
     vec3 viewDir=normalize(vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]));
     float cone=max(0.,dot(v,viewDir));
     lightColor+=torchLight(cone,dist);
-    #if K==1 || K==2
-     col*=1.-grid(uv/.6)*.106;
-     col*=.96+.055*grainField(uv*4.)+.028*grain;
-     col*=.975+.05*hash(floor(uv/.6));
+    #if K==0
+     // Painted walls and lacquered furniture: quiet mottling, not flat plastic.
+     col*=.97+.045*grainField(uv*2.4)+.025*grain;
+    #elif K==1
+     // Honed stone/ceramic tiles, with a recessed 3 mm joint and bevel.
+     vec2 tiles=uv/.6;
+     float joint=mortar(tiles,.003);
+     float bevel=max(0.,mortar(tiles,.011)-joint);
+     float cloud=grainField(uv*3.1)+.38*grainField(uv*15.);
+     col*=.91+.095*cloud+.045*surfaceDetail(uv,145.)+.06*hash(floor(tiles));
+     col*=1.-.26*joint-.065*bevel;
+    #elif K==2
+     // Separate acoustic ceiling panels from the polished floor finish.
+     float pores=surfaceDetail(uv,195.);
+     col*=.94+.045*grainField(uv*5.)+.065*pores;
+     col*=1.-.19*mortar(uv/.6,.005);
     #elif K==3
-     vec2 weave=uv*vec2(6.,185.);
-     float fibers=grainField(weave);
-     col*=.83+.085*grain+.19*fibers+.055*grainField(uv*23.)+.05*hash(floor(uv/.52));
-     col*=1.-.052*grid(uv/.52);
+     // Carpet tiles: alternating tuft direction, coarse and fine fibre structure.
+     vec2 tiles=floor(uv/.52);
+     vec2 weave=mix(uv,uv.yx,mod(tiles.x+tiles.y,2.))*vec2(7.,132.);
+     float fibers=mix(grainField(weave),.5,smoothstep(.4,1.4,max(fwidth(weave.x),fwidth(weave.y))));
+     col*=.79+.085*grain+.19*fibers+.095*grainField(uv*15.)+.10*hash(tiles);
+     col*=1.-.095*mortar(uv/.52,.003);
     #elif K==8
+     // Oak veneer: gently wavering fibres rather than a repeating stripe.
      vec2 wood=uv;
-     wood.y+=.019*sin(wood.x*2.8+grainField(wood*4.)*2.)+.011*sin(wood.x*6.1);
-     col*=.69+.22*grainField(wood*vec2(2.,98.))+.23*grainField(wood*vec2(2.,18.))+.059*sin(wood.y*104.+sin(wood.x*4.));
-     col*=1.-.084*grid(uv/vec2(1.57,.184));
+     wood.y+=.021*sin(wood.x*3.2+grainField(wood*3.)*2.)+.009*sin(wood.x*7.7);
+     float streak=grainField(wood*vec2(3.,25.));
+     float pores=mix(grainField(wood*vec2(3.5,145.)),.5,smoothstep(.4,1.5,max(fwidth(wood.x*3.5),fwidth(wood.y*145.))));
+     col*=.75+.27*streak+.17*pores+.075*grainField(wood*vec2(.9,5.));
     #elif K==9
-     col*=.89+.14*grain+.07*rim;
+     col*=.93+.065*grain+.055*rim;
     #elif K==10
-     float u=uv.x+v.x*.41;
-     col*=.72+.11*sin(4.1*u)+.22*cos(8.5*u)+.11*hash(floor(vec2(uv.y*600.,u*1.4)))+.22*rim;
-     col+=.24*pow(abs(sin(u*2.6)),17.);
+     // Satin brushed metal has elongated scratches and broad, calmer reflections.
+     vec2 brush=uv*vec2(147.,4.);
+     float lines=mix(grainField(brush),.5,smoothstep(.4,1.4,max(fwidth(brush.x),fwidth(brush.y))));
+     col*=.82+.17*lines+.12*grainField(uv*vec2(2.,.65))+.12*rim;
     #elif K==19
      // Smoked mirror with a view-dependent ceiling reveal and diffused light strips.
      vec3 ray=reflect(-v,n);
@@ -2562,24 +2590,28 @@ function bake(){
      vec2 brick=uv*vec2(4.5,12.);
      brick.x+=.5*mod(floor(brick.y),2.);
      float chalk=grainField(uv*1.83)+.39*grainField(uv*9.);
-     col*=.77+.17*chalk+.07*grain+.091*hash(floor(brick))-.084*grid(brick);
+     float seams=mortar(brick,.012);
+     col*=.75+.17*chalk+.075*surfaceDetail(uv,155.)+.10*hash(floor(brick))-.15*seams;
     #elif K==21
      vec2 flags=uv/vec2(1.19,.603);
-     col*=.71+.241*grainField(uv*1.2)+.133*grainField(uv*7.)+.071*grain+.12*hash(floor(flags))-.088*grid(flags);
+     col*=.73+.21*grainField(uv*1.2)+.12*grainField(uv*9.)+.08*surfaceDetail(uv,150.)+.12*hash(floor(flags))-.18*mortar(flags,.005);
     #elif K==16
-     col*=.84+.15*grainField(uv*4.)+.094*grain+.024*sin(uv.x*600.);
+     float thread=mix(.5+.5*sin(uv.x*580.),.5,smoothstep(.4,1.5,fwidth(uv.x*580.)));
+     col*=.84+.16*grainField(uv*4.)+.07*grain+.065*thread;
     #elif K==17
-     vec2 tuft=floor(uv*260.);
-     col*=.6+.49*hash(tuft)+.2*grainField(uv*5.)+.042*sin(uv.y*16.);
+     col*=.62+.42*surfaceDetail(uv,260.)+.22*grainField(uv*5.)+.13*grainField(uv*21.);
     #elif K==18
      vec2 plank=vec2(uv.x/.176,(uv.y+hash(vec2(floor(uv.x/.176),3.1))*2.)/1.55);
-     col*=.75+.21*hash(floor(plank))+.22*grainField(uv*vec2(68.,2.))-.22*grid(plank);
+     vec2 wood=uv;
+     wood.x+=.004*sin(wood.y*7.5+grainField(uv*2.)*3.);
+     col*=.75+.18*hash(floor(plank))+.15*grainField(wood*vec2(49.,2.))+.11*grainField(wood*vec2(14.,.8));
+     col*=1.-.17*mortar(plank,.005);
     #elif K==14
      col*=.82+.15*grainField(uv*5.)+.08*grain;
      col*=1.-.13*grid(uv/.6);
     #elif K==12
-     float aggregate=grainField(uv*3.)*.13+grainField(uv*.73)*.23+.095*grain;
-     col*=.75+aggregate-.12*grid(uv/3.);
+     float aggregate=grainField(uv*3.)*.13+grainField(uv*.73)*.23+.11*surfaceDetail(uv,110.);
+     col*=.73+aggregate-.19*mortar(uv/3.,.0016);
      if(P.x<14.&&P.y<.05){
       float wear=abs(abs(P.x-7.7)-.79);
       col*=1.-.22*exp(-wear*6.);
@@ -2587,7 +2619,7 @@ function bake(){
     #elif K==13
      col*=.76+.18*n.y+.32*rim;
     #elif K==11
-     col*=.67+.29*grainField(uv*vec2(2.,19.))+.11*grain;
+     col*=.73+.23*grainField(uv*vec2(2.,19.))+.10*surfaceDetail(uv,82.);
     #endif
     vec3 rgb=col*brightness*lightColor;
     #if K==14
@@ -2603,15 +2635,18 @@ function bake(){
     #endif
     #if K==13 || K==10
      vec3 r=reflect(-v,n);
-     float highlight=pow(max(0.,r.y),14.);
-     rgb+=vec3(.53,.64,.72)*(highlight*.53+rim*.22+exp(-abs(r.y-.24)*23.)*.29)*(1.-dim*.82);
+     float highlight=pow(max(0.,r.y),K==10?9.:22.);
+     float metalEdge=exp(-abs(r.y-.24)*(K==10?16.:28.));
+     rgb+=vec3(.53,.64,.72)*(highlight*.40+rim*.17+metalEdge*.18)*(1.-dim*.82);
     #endif
     #if K==1 || K==6
      vec3 reflected=reflect(-v,n);
-     vec2 pt=P.xz+reflected.xz*(3.1-P.y)/max(.02,reflected.y);
+     vec2 pt=P.xz+reflected.xz*(3.1-P.y)/max(.05,reflected.y);
      vec2 delta=mod(pt,3.)-1.5;
-     float spec=exp(-dot(delta,delta)*3.5);
-     rgb+=vec3(.98,.99,1.)*spec*(.1+rim*.29)*(.92-.75*dim);
+     // Diffuse-edged ceiling reflection on a satin floor, fading at grazing angles.
+     float spec=exp(-dot(delta,delta)*(K==1?2.3:3.5))*smoothstep(.06,.30,reflected.y);
+     float roughness=.72+.28*grainField(uv*9.);
+     rgb+=vec3(.98,.99,1.)*spec*roughness*(.075+rim*.24)*(.92-.75*dim);
     #endif
     #if K==12
      float bar=exp(-abs(P.x-6.7)*.95)*exp(-abs(mod(P.z+1.21,3.3)-1.65)*2.);
@@ -2624,8 +2659,9 @@ function bake(){
      vec2 square=abs(mod(wallReflection,3.)-1.5);
      float panel=(1.-smoothstep(.24,.39,max(square.x,square.y)))*smoothstep(.1,.45,bounce.y);
      float band=base>1.&&P.x>21.9&&P.x<30.1&&P.z>6.5&&P.z<15.?smoothstep(.58,.64,P.y)*(1.-smoothstep(1.73,1.79,P.y)):0.;
-     alpha=.105+.29*rim+.26*band+.18*panel;
-     rgb+=vec3(.08+.45*panel+.12*band)*(1.-.85*dim);
+     float wipe=grainField(uv*vec2(5.,22.));
+     alpha=.095+.29*rim+.26*band+.18*panel+.012*wipe;
+     rgb+=vec3(.075+.45*panel+.12*band+.020*wipe)*(1.-.85*dim);
     #elif K==15
      alpha=.63+.37*closeUp;
     #elif K==4
@@ -2640,8 +2676,8 @@ function bake(){
      float glazing=1.-smoothstep(.36,.48,abs(fract((P.z+bounce.z*8./max(.08,bounce.x))*.68)-.5));
      rgb=rgb*.46+(.08+.92*(1.-dim))*(vec3(.074,.079,.087)*(.27+.6*horizon+.24*glazing)+vec3(.52,.54,.56)*tiles*horizon);
     #elif K==7
-     float film=grainField(uv*vec2(120.,4.));
-     alpha=.065+.27*rim+dim*.034*film;
+     float film=grainField(uv*vec2(31.,3.));
+     alpha=.055+.29*rim+(.016+.026*dim)*film;
      rgb=vec3(.42,.56,.64)*(.8-.52*dim)+vec3(pulse*.72);
      vec3 bounce=reflect(-v,n);
      vec2 square=abs(mod(P.xz+bounce.xz*(3.08-P.y)/max(.02,bounce.y),3.)-1.5);
@@ -2650,7 +2686,7 @@ function bake(){
      rgb+=panel*.59;
     #endif
     rgb=mix(rgb,vec3(.12,.16,.21),smoothstep(4.,38.,dist)*.44);
-    gl_FragColor=vec4(rgb+(grain-.5)*.022,alpha);
+    gl_FragColor=vec4(rgb+(grain-.5)*.008,alpha);
    }`});
   // Keep repeated furniture in spatial batches for frustum culling.
   const chunks=new Map();
@@ -2706,7 +2742,10 @@ key.position.set(-3,5,2);rim.position.set(2,4,-4)
 const torchGLSL=`
  uniform float flashlight;
  vec3 torchLight(float cone,float dist){
-  return flashlight*(pow(cone,21.)+.44*pow(cone,100.))*vec3(1.,.945,.81)*min(1.2,6./(1.+dist));
+  // Rounded reflector, softer outer penumbra, and a gradual range fade.
+  float beam=pow(cone,20.)+.39*pow(cone,83.);
+  float falloff=min(1.2,6./(1.+dist))*(1.-.52*smoothstep(12.,28.,dist));
+  return flashlight*beam*vec3(1.,.955,.86)*falloff;
  }`
 function lightActor(actor){
  actor.traverse(o=>{
@@ -2732,43 +2771,66 @@ function makePost(){
  target.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
  const plane=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,0,1);
  const mat=new T.ShaderMaterial({
-  uniforms:{colorMap:{value:target.texture},depthMap:{value:target.depthTexture},inv:{value:eye.projectionMatrixInverse}},
+  uniforms:{colorMap:{value:target.texture},depthMap:{value:target.depthTexture},inv:{value:eye.projectionMatrixInverse},viewport:{value:new T.Vector2(1,1)}},
   vertexShader:`varying vec2 st;
     void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
   fragmentShader:`varying vec2 st;
    uniform sampler2D colorMap,depthMap;
    uniform mat4 inv;
+   uniform vec2 viewport;
    vec3 pointAt(vec2 q){
-    float d=texture2D(depthMap,q).x;
+    float d=texture2D(depthMap,clamp(q,vec2(0.),vec2(1.))).x;
     vec4 p=inv*vec4(q*2.-1.,d*2.-1.,1.);
     return p.xyz/p.w;
    }
    void main(){
-    vec3 p=pointAt(st),n=normalize(cross(dFdx(p),dFdy(p)));
-    vec2 scale=vec2(1./inv[0].x,1./inv[1].y)*min(.17,.34/max(.25,-p.z));
-    float occ=0.;
+    vec2 pixel=1./max(viewport,vec2(1.));
+    vec3 p=pointAt(st);
+    // Choose the closest-depth neighbour on each axis instead of crossing
+    // a silhouette. This prevents dark outlines on furniture and actors.
+    vec3 xp=pointAt(st+vec2(pixel.x,0.))-p;
+    vec3 xm=p-pointAt(st-vec2(pixel.x,0.));
+    vec3 yp=pointAt(st+vec2(0.,pixel.y))-p;
+    vec3 ym=p-pointAt(st-vec2(0.,pixel.y));
+    vec3 dx=abs(xp.z)<abs(xm.z)?xp:xm;
+    vec3 dy=abs(yp.z)<abs(ym.z)?yp:ym;
+    vec3 rawNormal=cross(dx,dy);
+    vec3 n=rawNormal*inversesqrt(max(dot(rawNormal,rawNormal),1.e-14));
+    vec2 scale=vec2(1./inv[0].x,1./inv[1].y)*min(.14,.28/max(.25,-p.z));
+    float occ=0.,weight=0.;
     vec3 src=texture2D(colorMap,st).rgb,glow=vec3(0.);
     float a=6.283185*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
     vec2 dir=vec2(cos(a),sin(a));
-    for(int j=0;j<14;j++){
+    vec2 bloomScale=vec2(viewport.y/max(viewport.x,1.),1.)*.036;
+    for(int j=0;j<12;j++){
      dir=mat2(-.737,.676,-.676,-.737)*dir;
-     float f=(float(j)+.65)/14.;
+     float f=(float(j)+.65)/12.;
      vec2 q=st+dir*scale*(.65*f*f+.35*f);
-     vec3 diff=pointAt(q)-p;
-     float d2=dot(diff,diff);
-     occ+=max(0.,dot(diff,n)-.002)*inversesqrt(.0002+d2)*max(0.,1.-d2*2.);
-     vec3 s=texture2D(colorMap,st+dir*f*vec2(.024,.04)).rgb;
-     glow+=max(vec3(0.),s-.88);
+     if(-p.z<60.&&all(greaterThan(q,vec2(0.)))&&all(lessThan(q,vec2(1.)))){
+      vec3 diff=pointAt(q)-p;
+      float d2=dot(diff,diff);
+      float range=1.-smoothstep(.12,.52,d2);
+      occ+=max(0.,dot(diff,n)-.005)*inversesqrt(.0004+d2)*range;
+      weight+=1.;
+     }
+     vec3 s=texture2D(colorMap,clamp(st+dir*f*bloomScale,vec2(0.),vec2(1.))).rgb;
+     float peak=max(s.r,max(s.g,s.b));
+     glow+=s*smoothstep(.72,1.04,peak)*(.9-.55*f);
     }
-    src*=1.-min(.57,occ*.135);
-    src+=glow*.035;
-    src=(src-.42)*1.075+.415;
-    src*=1.-.23*dot(st-.5,st-.5);
-    gl_FragColor=vec4(src,1.);
+    // Restrict contact shading to local geometry, leaving distance haze alone.
+    src*=1.-min(.47,occ*.15)*smoothstep(3.,7.,weight)*(1.-smoothstep(35.,60.,-p.z));
+    src+=glow*.022;
+    float lum=dot(src,vec3(.2126,.7152,.0722));
+    // Cool reflected ambient light and slightly warm practical lamps,
+    // with an open shadow toe so blackout mode remains playable.
+    src*=mix(vec3(.94,1.,1.055),vec3(1.035,1.,.96),smoothstep(.17,.8,lum));
+    src=mix(src,src*src*(3.-2.*src),.11*smoothstep(.11,.35,lum));
+    src*=1.-.14*dot(st-.5,st-.5);
+    gl_FragColor=vec4(clamp(src,0.,1.),1.);
    }`
  });
  plane.add(new T.Mesh(new T.PlaneGeometry(2,2),mat));
- post={target,draw(){
+ post={target,viewport:mat.uniforms.viewport.value,draw(){
   renderer.setRenderTarget(target);renderer.render(world,eye);
   renderer.setRenderTarget(null);renderer.render(plane,cam);
  }};
@@ -2780,7 +2842,7 @@ function resizeGame(){
  if(!renderer)return;
  renderer.setPixelRatio(quality*Math.min(devicePixelRatio,1.5,1700/Math.max(innerWidth,innerHeight)));
  renderer.setSize(innerWidth,innerHeight,false);
- post?.target.setSize(screen.width,screen.height);
+ if(post){post.target.setSize(screen.width,screen.height);post.viewport.set(screen.width,screen.height)}
  eye.aspect=innerWidth/innerHeight;eye.updateProjectionMatrix();
 }
 function label(){
@@ -3039,9 +3101,9 @@ function tick(t){
  if(exploring||(!survival&&adventureMs<60000&&night))uniforms.pulse.value=0;
  uniforms.pulse.value*=Math.exp(-dt*3.2);
  const flash=uniforms.pulse.value+(survival?horde.flash:0)
- fill.intensity=(night?.12:1.34)+flash
- key.intensity=night?.08:1.42
- rim.intensity=(night?.34:1.1)+flash*2
+ fill.intensity=(night?.14:1.12)+flash
+ key.intensity=night?.10:1.49
+ rim.intensity=(night?.30:.94)+flash*2
  if(!exploring&&!survival){
  const player={x,z,l:level,feet,grounded,crouch},safe=passenger||inCar()||inThreshold()
  for(const npc of floors.actors()){
@@ -3358,6 +3420,16 @@ function makeOutside(){
       col*=1.-.28*exp(-.72*abs(p.z-22.5));
       vec2 lamp=vec2(mod(p.x+30.,16.)-8.,p.z-38.89);
       col+=dim*vec3(.39,.268,.112)*exp(-dot(lamp,lamp)*.043)*(.67+.33*grain);
+       // Broad sky reflection and streaked pools of warm light on wet asphalt.
+       // Only dark, horizontal ground surfaces receive the wet sheen.
+       float wet=(1.-smoothstep(.23,.55,dot(c,vec3(.2126,.7152,.0722))))*smoothstep(.75,.99,norm.y);
+       vec3 lampDir=normalize(vec3(-lamp.x,7.2,-lamp.y));
+       float sheen=pow(max(0.,dot(reflect(-lampDir,norm),v)),14.);
+       float streak=.72+.28*hash(floor(vec2(p.x*19.,p.z*1.6)));
+       float grazing=pow(1.-max(0.,dot(v,norm)),3.);
+       col+=dim*wet*(vec3(.10,.17,.245)*grazing*.47+vec3(.65,.39,.17)*sheen*exp(-dot(lamp,lamp)*.012)*streak*.56);
+       float canopy=exp(-pow(abs(p.z-24.1)*.52,2.)-pow(abs(mod(p.x+1.3,4.6)-2.3)*.65,2.))*step(.0,p.x)*step(p.x,35.);
+       col+=dim*wet*vec3(.21,.16,.085)*canopy;
      }
      #if STYLE==1
       col=mix(col,vec3(1.,.794,.48),dim);
@@ -3386,7 +3458,9 @@ function makeOutside(){
     vec2 q=v.xz/(.15+max(0.,v.y));
     float cloud=.55*noise(q*1.7)+.28*noise(q*4.)+.13*noise(q*10.)+.06*noise(q*28.);
     vec3 overcast=mix(vec3(.815,.85,.86),vec3(.35,.495,.645),smoothstep(0.,.66,v.y));
-    vec3 col=mix(overcast+(.5-cloud)*.42,vec3(.088,.14,.204)*(1.32-cloud*1.55),dim);
+    vec3 stormSky=mix(vec3(.081,.123,.175),vec3(.034,.064,.108),smoothstep(0.,.65,v.y));
+     float layers=.69*cloud+.31*noise(q*2.7+vec2(4.5,-1.7));
+     vec3 col=mix(overcast+(.5-cloud)*.42,stormSky*(1.46-layers*1.42),dim);
     float az=atan(v.x,v.z);
     float f=fract(az*.79577472+seed)-.5;
     float y=v.y;

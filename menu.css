@@ -100,3 +100,35 @@ dialog:has(#roster:not([hidden])) h2{font-size:clamp(28px,5dvh,46px);margin-bott
  #roster button{padding:4px;font-size:clamp(12px,2vw,18px)}
  #roster:not([hidden])+#back{margin-top:0}
 }
+
+/* Cinematic framing: keep the original building, rain and warm entrance legible. */
+#view::after{
+ content:'';position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(ellipse at 63% 55%,transparent 44%,#0103066b 100%),linear-gradient(180deg,#07141c24,transparent 36%,transparent 76%,#01040752);
+}
+main{background:linear-gradient(90deg,#010407eb 0%,#0104079c 19%,#01040744 32%,transparent 52%)}
+h1{color:#f0e9dd;text-shadow:0 2px 3px #000b,0 6px 24px #0009,0 0 42px #bdd5e616}
+nav{position:relative;gap:.12em}
+.game-info{position:fixed;z-index:1}
+nav::before{content:'';position:absolute;top:0;bottom:0;left:.12em;width:1px;background:linear-gradient(transparent,#bdd5e62c 10%,#bdd5e62c 90%,transparent);pointer-events:none}
+nav button{min-width:min(24vw,310px);text-align:left;color:#c0beb8;padding-right:.8em;border-bottom:1px solid transparent}
+nav button:hover,nav button:focus-visible,nav button.active{
+ background:linear-gradient(90deg,#a736302c 0%,#a7363012 48%,transparent 100%);border-bottom-color:#cf554225;
+}
+nav button.active::before{height:.1em;top:47%;box-shadow:0 0 10px #d3151577;background:#ef4c3f}
+#sound{border:1px solid #b7c8d32c;border-radius:4px;padding:0 12px;background:#070c11a6;box-shadow:0 2px 12px #0007}
+#sound:is(:hover,:focus-visible){border-color:#e4e0d695;color:#fffaf0}
+dialog{border:1px solid #9db1c233;border-top:2px solid #ac2926;border-radius:4px;box-shadow:0 20px 70px #000b}
+#roster button{position:relative;overflow:hidden;border:1px solid #9db1c228;border-bottom:3px solid #53616a;border-radius:3px;background:radial-gradient(ellipse at 50% 34%,#445763,#202b32 48%,#10171d 82%);text-shadow:0 1px 5px #000}
+#roster button:not([data-enemy=all]):before{filter:drop-shadow(3px 4px 5px #0009) drop-shadow(-1px 0 2px #c6e2ec33)}
+#roster button:is(:hover,:focus-visible){border-color:#f35a47;box-shadow:inset 0 0 20px #f35a471e}
+#intro p{text-shadow:0 1px 8px #000;color:#f0e9dd}
+@media(max-aspect-ratio:1/1){
+ main{background:linear-gradient(180deg,#0009 0%,#0001 35%,transparent 44%,#0008 64%,#000d 100%)}
+ nav button{min-width:min(82vw,360px)}
+}
+@media(max-width:540px) and (orientation:portrait){
+ #roster:not([hidden]){grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+ #roster button:not([data-enemy=all]):before{height:min(14dvh,28vw)}
+ #roster button{font-size:clamp(11px,3.1vw,16px)}
+}

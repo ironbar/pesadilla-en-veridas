@@ -81,10 +81,13 @@ document.onvisibilitychange=()=>{
 };
 enable();
 // Draw the discharge in scene coordinates, keeping it above the roof.
-let w,h,drops,next=1500,strike=-5000,bolt,last=0,haunt=8000;
+let w,h,drops,ripples,next=1500,strike=-5000,bolt,last=0,haunt=8000;
 function resize(){
   w=canvas.width=innerWidth; h=canvas.height=innerHeight;
-  drops=Array.from({length:Math.min(1700,w*h/780)},()=>({x:random()*w,y:random()*h,z:.25+random()*.75}));
+  // Separate focal planes; closer droplets move faster and streak farther.
+  const count=Math.floor(Math.min(1700,w*h/780));
+  drops=[.38,.68,1].map((z,i)=>Array.from({length:Math.round(count*[.5,.34,.16][i])},()=>({x:random()*w,y:random()*h,z:z*(.85+.3*random())})));
+  ripples=Array.from({length:Math.min(80,Math.floor(w/19))},()=>({x:random()*w,depth:random(),age:random()}));
 }
 resize();addEventListener('resize',resize);
 function fork(path,x,y,X,Y,depth){
@@ -175,22 +178,28 @@ function frame(t){
     ctx.globalAlpha=k*k;ctx.stroke(bolt);ctx.restore();
   }
   if(reduce.checked)return;
-  ctx.beginPath();
   const wind=.14+.045*Math.sin(t*.0007);
-  for(const d of drops){
-    const len=d.z*d.z*24;
-    d.y+=dt*d.z*1.35;d.x-=dt*d.z*wind*1.35;
-    if(d.y>h+25){d.y=-random()*30;d.x=random()*w}
-    if(d.x<0)d.x+=w;
-    ctx.moveTo(d.x,d.y);ctx.lineTo(d.x+len*wind,d.y-len);
+  drops.forEach((plane,i)=>{
+    ctx.beginPath();
+    for(const d of plane){
+      const len=5+d.z*d.z*32;
+      d.y+=dt*d.z*1.35;d.x-=dt*d.z*wind*1.35;
+      if(d.y>h+40){d.y=-random()*35;d.x=random()*w}
+      if(d.x<-40)d.x+=w+40;
+      ctx.moveTo(d.x,d.y);ctx.lineTo(d.x+len*wind,d.y-len);
+    }
+    ctx.strokeStyle=['#bdddf71e','#bdddf739','#bdddf74d'][i];
+    ctx.lineWidth=[.45,.75,1.15][i];ctx.stroke();
+  });
+  // Small expanding drops on the wet pavement, rather than random flicker.
+  ctx.lineWidth=.65;
+  for(const r of ripples){
+    r.age+=dt/560;
+    if(r.age>=1){r.age-=1;r.x=random()*w;r.depth=random()}
+    const y=h*(.84+.16*r.depth),radius=(1+6*r.age)*(.45+.55*r.depth);
+    ctx.beginPath();ctx.ellipse(r.x,y,radius,Math.max(.15,radius*.14),0,0,Math.PI*2);
+    ctx.strokeStyle=`rgba(202,231,255,${.22*(1-r.age)})`;ctx.stroke();
   }
-  ctx.strokeStyle='rgba(189,222,247,.135)';ctx.lineWidth=.75;ctx.stroke();
-  ctx.beginPath();
-  for(let i=0;i<w/14;i++){
-    const x=w*random(),y=h*(.82+.18*random());
-    ctx.moveTo(x,y);ctx.ellipse(x,y,random()*4,.65,0,0,Math.PI*2);
-  }
-  ctx.strokeStyle='#cae7ff44';ctx.stroke();
 }
 requestAnimationFrame(frame);
 
