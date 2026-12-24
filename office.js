@@ -2869,7 +2869,9 @@ function makePost(){
  target.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
  const aoTarget=new T.WebGLRenderTarget(1,1,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:false});
  aoTarget.texture.generateMipmaps=false;
- const cam=new T.OrthographicCamera(-1,1,1,-1,0,1),aoScene=new T.Scene(),finalScene=new T.Scene();
+ const aoBlurTarget=new T.WebGLRenderTarget(1,1,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:false});
+ aoBlurTarget.texture.generateMipmaps=false;
+ const cam=new T.OrthographicCamera(-1,1,1,-1,0,1),aoScene=new T.Scene(),blurScene=new T.Scene(),finalScene=new T.Scene();
  const vertexShader=`varying vec2 st;
   void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`;
  const aoMat=new T.ShaderMaterial({
@@ -2896,7 +2898,7 @@ function makePost(){
     vec3 raw=cross(abs(xp.z)<abs(xm.z)?xp:xm,abs(yp.z)<abs(ym.z)?yp:ym);
     vec3 n=raw*inversesqrt(max(dot(raw,raw),1.e-14));
     vec2 scale=vec2(1./inv[0].x,1./inv[1].y)*min(.18,.30/max(.25,-p.z));
-    float phase=.22+.29*mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.);
+    float phase=.34; // Fixed kernel, no screen-space checkerboard or temporal noise.
     vec2 dir=vec2(cos(phase),sin(phase));float occ=0.,count=0.;
     for(int j=0;j<12;j++){
      if(j>=sampleCount)break;
@@ -2906,15 +2908,39 @@ function makePost(){
      if(any(lessThanEqual(q,vec2(0.)))||any(greaterThanEqual(q,vec2(1.))))continue;
      vec3 diff=pointAt(q)-p;float d2=dot(diff,diff);
      float reach=1.-smoothstep(.06,.45,d2);
-     occ+=max(0.,dot(diff,n)-.009)*inversesqrt(.0005+d2)*reach;
+     occ+=max(0.,dot(diff,n)-.014)*inversesqrt(.0005+d2)*reach;
      count+=1.;
     }
-    float visibility=1.-min(.48,occ*.16*12./max(count,1.))*(1.-smoothstep(27.,44.,-p.z));
+    float visibility=1.-min(.38,occ*.125*12./max(count,1.))*(1.-smoothstep(27.,44.,-p.z));
     gl_FragColor=vec4(vec3(visibility),1.);
    }`
  });
+ const blurMat=new T.ShaderMaterial({
+  uniforms:{aoMap:{value:aoTarget.texture},depthMap:{value:target.depthTexture},aoSize:{value:new T.Vector2(1,1)}},
+  depthTest:false,depthWrite:false,vertexShader,
+  fragmentShader:`varying vec2 st;
+   uniform sampler2D aoMap,depthMap;
+   uniform vec2 aoSize;
+   float zAt(vec2 q){
+    float z=texture2D(depthMap,q).r;
+    return 6.475/max(.035,185.-z*184.965);
+   }
+   void main(){
+    float center=zAt(st),sum=0.,total=0.;
+    vec2 pixel=1./aoSize;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+     vec2 offset=vec2(float(x),float(y));
+     vec2 q=clamp(st+offset*pixel,.5*pixel,1.-.5*pixel);
+     // A separable Gaussian-like spatial kernel and a depth edge stop.
+     float spatial=(x==0?2.:1.)*(y==0?2.:1.);
+     float weight=spatial*exp(-abs(zAt(q)-center)*12./(1.+.07*center));
+     sum+=texture2D(aoMap,q).r*weight;total+=weight;
+    }
+    gl_FragColor=vec4(vec3(sum/max(.001,total)),1.);
+   }`
+ });
  const finalMat=new T.ShaderMaterial({
-  uniforms:{colorMap:{value:target.texture},depthMap:{value:target.depthTexture},aoMap:{value:aoTarget.texture},aoSize:{value:new T.Vector2(1,1)},viewport:aoMat.uniforms.viewport,aoStrength:{value:new URLSearchParams(location.search).get('ao')==='off'?0:1}},
+  uniforms:{colorMap:{value:target.texture},depthMap:{value:target.depthTexture},aoMap:{value:aoBlurTarget.texture},aoSize:blurMat.uniforms.aoSize,viewport:aoMat.uniforms.viewport,aoStrength:{value:new URLSearchParams(location.search).get('ao')==='off'?0:1}},
   depthTest:false,depthWrite:false,vertexShader,
   fragmentShader:`varying vec2 st;
    uniform sampler2D colorMap,depthMap,aoMap;
@@ -2957,19 +2983,23 @@ function makePost(){
    }`
  });
  const quad=new T.PlaneGeometry(2,2);
- aoScene.add(new T.Mesh(quad,aoMat));finalScene.add(new T.Mesh(quad,finalMat));
+ aoScene.add(new T.Mesh(quad,aoMat));blurScene.add(new T.Mesh(quad,blurMat));finalScene.add(new T.Mesh(quad,finalMat));
  post={target,aoTarget,resize(w,h){
   target.setSize(w,h);const scale=qualityTier===2?.42:.5;
   aoTarget.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)));
+  aoBlurTarget.setSize(aoTarget.width,aoTarget.height);
   aoMat.uniforms.viewport.value.set(w,h);aoMat.uniforms.sampleCount.value=qualityTier===2?8:12;
   finalMat.uniforms.aoSize.value.set(aoTarget.width,aoTarget.height);
  },draw(){
   renderer.setRenderTarget(target);renderer.render(world,eye);
-  if(finalMat.uniforms.aoStrength.value){renderer.setRenderTarget(aoTarget);renderer.render(aoScene,cam)}
+  if(finalMat.uniforms.aoStrength.value){
+   renderer.setRenderTarget(aoTarget);renderer.render(aoScene,cam);
+   renderer.setRenderTarget(aoBlurTarget);renderer.render(blurScene,cam);
+  }
   renderer.setRenderTarget(null);renderer.render(finalScene,cam);
  }};
 }
-const qualityProfiles=[1,.84,.69];
+const qualityProfiles=[1,.84,.75];
 const qualitySelect=document.createElement('select');qualitySelect.id='visual-quality';
 for(const [value,name] of [['auto','Automática'],['high','Alta'],['stable','Estable']])qualitySelect.add(new Option(name,value));
 let visualMode='auto';
