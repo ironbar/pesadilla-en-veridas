@@ -10,6 +10,7 @@ root = Path(__file__).resolve().parents[1]
 url = "http://127.0.0.1:8011/"
 bridge = """
 Object.assign(window, {
+  gloveAudio:()=>gloveBuffer?.duration,
   clock43:()=>[adventureMs,night,countdown.hidden], skip43:ms=>tick(lastTime+ms), floors, jump, movePlayer, keys, restart, leave, enter, workstations, togglePC,
   actors:()=>[hunter,strongman,wanderer,chef,victor,maria,eduardo,esteban,jeque,manitas,paco],
   resetScene:()=>{scenery.reset();for(const e of actors())e.reset()},
@@ -71,10 +72,15 @@ with sync_playwright() as pw:
     page.wait_for_function("actors().every(Boolean)", timeout=60000)
     page.evaluate('step()')
     page.keyboard.press('q')
-    assert "Cambiar a hacha" in page.locator('#swapWeapon').text_content()
+    assert "Cambiar a guantelete" in page.locator('#swapWeapon').text_content()
     print(page.evaluate((root / "tests/bat.js").read_text()))
     page.evaluate('document.exitPointerLock();step(17)')
     page.wait_for_function('!document.pointerLockElement')
+    page.locator('#swapWeapon').click()
+    assert "Cambiar a hacha" in page.locator('#swapWeapon').text_content()
+    page.wait_for_function("gloveAudio()>6.5", timeout=15000)
+    print("OK gauntlet",page.evaluate((root / "tests/gauntlet.js").read_text()))
+    page.evaluate("step(17)")
     page.locator('#swapWeapon').click()
     assert "Cambiar a bate" in page.locator('#swapWeapon').text_content()
     page.evaluate("leave();enter()")

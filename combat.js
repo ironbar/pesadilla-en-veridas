@@ -368,6 +368,8 @@ window.makeAxe=function(T,hud,screen,fx,floors){
   arm:{speed:8,up:5.3,deflect:.59,spin:4.7,tilt:-.78,rest:.78},
   leg:{speed:4.8,up:4.3,deflect:.09,spin:.56,tilt:1.48,rest:1.07}
  }}
+ const gauntlet={reach:1.75,impulses:baseball.impulses}
+ let charge=0,pulse=0
  const blade={reach:1.65,stun:.46,effects:{arm:'cut',neck:'fatal',leg:'cut',torso:'mark',head:'mark'}}
  let weapon=blade
  const layer=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.01,5)
@@ -420,6 +422,7 @@ window.makeAxe=function(T,hud,screen,fx,floors){
  wrap(.117,.0185,.014,0x921b18)
  wrap(.493,.0367,.019,0x811a14);wrap(.514,.0369,.006,0x411a13)
  wrap(.643,.0385,.007,0x811a14)
+ const glove=makePowerGlove(T);layer.add(glove.root);glove.root.visible=false
  let rig,loading
  function dress(){
   if(!loading)loading=office.loadCiego().then(images=>{
@@ -438,25 +441,34 @@ window.makeAxe=function(T,hud,screen,fx,floors){
  #floor #swapWeapon{position:absolute;right:3%;top:calc(3% + 56px);display:flex;align-items:center;gap:9px;min-height:44px;background:#100e0ed9;border:1px solid #ffedc65c;border-radius:5px;font-size:17px}
  #swapWeapon kbd{font:15px Bebas;border:1px solid #ffffff80;border-radius:3px;padding:2px 6px}
  #swapWeapon span{color:#ffd39e}
+ #floor #gemCharge{position:absolute;top:calc(3% + 106px);right:3%;background:#100e0ed9;border:1px solid #d5ab5f;border-radius:4px;padding:8px 10px;color:#ffe4a3;font:16px Bebas;letter-spacing:.07em;pointer-events:none}
+ #gemCharge[hidden]{display:none}
  @media(pointer:coarse){#floor #strike{display:block}#swapWeapon kbd{display:none}}
- </style><div id="aim"><output></output></div><button id="strike">Golpear</button><button id="swapWeapon"><kbd>Q</kbd><span></span></button>`
+ </style><div id="aim"><output></output></div><button id="strike">Golpear</button><button id="swapWeapon"><kbd>Q</kbd><span></span></button><output id="gemCharge" hidden></output>`
  hud.append(ui)
  const aim=ui.querySelector('#aim'),label=ui.querySelector('output'),button=ui.querySelector('button')
  const ray=new T.Raycaster(),center=new T.Vector2()
  let elapsed=1,target=null,enabled=false,message='',hold=0,pending=null,last=null
  button.onpointerdown=e=>{e.preventDefault();strike()}
- const swap=ui.querySelector('#swapWeapon')
+ const swap=ui.querySelector('#swapWeapon'),meter=ui.querySelector('#gemCharge')
+ function showCharge(){meter.textContent='Gemas · '+charge+'/6'}
+ function energize(){
+  const full=charge===6
+  charge=full?0:charge+1;pulse=1;showCharge()
+  fx(full?'gloveBurst':charge===6?'gloveFull':'gloveCharge',0)
+ }
+
  function equip(next){
-  weapon=next;bat.visible=next===baseball;hatchet.visible=!bat.visible
-  swap.querySelector('span').textContent=bat.visible?'Cambiar a hacha':'Cambiar a bate'
+  weapon=next;bat.visible=next===baseball;hatchet.visible=next===blade;glove.root.visible=next===gauntlet;axe.visible=next!==gauntlet;meter.hidden=next!==gauntlet;showCharge()
+  swap.querySelector('span').textContent=next===blade?'Cambiar a bate':next===baseball?'Cambiar a guantelete':'Cambiar a hacha'
   pending=target=last=null;hold=0;label.textContent=''
  }
  function toggle(){
   if(!enabled||elapsed<.78)return
-  equip(weapon===blade?baseball:blade)
+  equip(weapon===blade?baseball:weapon===baseball?gauntlet:blade)
  }
  swap.onclick=()=>{toggle();swap.blur()}
- function reset(){dress();elapsed=1;equip(blade);enabled=false}
+ function reset(){dress();elapsed=1;charge=pulse=0;glove.update(0,0);equip(blade);enabled=false}
  function strike(){
   if(!enabled||elapsed<.78)return
   elapsed=0;pending=target;fx('swing',1)
@@ -464,7 +476,7 @@ window.makeAxe=function(T,hud,screen,fx,floors){
  function tick(dt,eye,enemies,player,door,blocked,night,torch,walk){
   enabled=!blocked;ui.hidden=blocked
   if(blocked){elapsed=1;hold=0;pending=target=last=null;label.textContent='';return false}
-  const before=elapsed;elapsed+=dt;hold-=dt
+  const before=elapsed;elapsed+=dt;hold-=dt;pulse=Math.max(0,pulse-dt*2.7)
   eye.updateMatrixWorld(true)
   ray.setFromCamera(center,eye);ray.far=weapon.reach
   target=null
@@ -475,7 +487,7 @@ window.makeAxe=function(T,hud,screen,fx,floors){
   }
   if(before<.19&&elapsed>=.19){
    // Recheck reach and cover at contact. Do not redirect a miss to a different limb.
-   ray.far=target?.distance??(bat.visible?weapon.reach:2.3)
+   ray.far=target?.distance??(weapon!==blade?weapon.reach:2.3)
    const surface=floors.cast(eye,ray.far)(ray)
    if(surface){
     const label=floors.hit(surface)
@@ -484,7 +496,10 @@ window.makeAxe=function(T,hud,screen,fx,floors){
     const {enemy,region}=pending
     const fresh=target?.enemy===enemy?target:null
     if(fresh&&fresh.region===region){
-     const result=enemy.hit(fresh,weapon,player)
+     const powered=weapon===gauntlet
+     const impact=powered?{...gauntlet,impulses:Object.fromEntries(Object.entries(baseball.impulses).map(([k,v])=>[k,{...v,speed:v.speed*(1.12+.085*charge),up:v.up*(1+.035*charge)}]))}:weapon
+     const result=enemy.hit(fresh,impact,player)
+     if(powered&&result==='impact')energize()
      message=result==='impact'?'Golpe · '+region.label:result==='fatal'?'Abatido':result==='cut'&&region.weapon?'Desarmado':region.label
      fx('hit',0);hold=.56
     }
@@ -508,9 +523,15 @@ window.makeAxe=function(T,hud,screen,fx,floors){
    axe.position.y+=.043+.078*follow
    axe.rotation.set(-.68+.46*pull-.42*follow,-.20+.8*pull-.54*follow,.12-1.08*pull+1.29*follow,'ZYX')
   }
-  rig?.solve()
+  if(weapon===gauntlet){
+   glove.root.scale.setScalar(Math.max(.58,width)*1.12)
+   glove.root.position.set(.13*Math.min(1.7,aspect)+.085*pull-.10*follow,-.18*Math.max(.58,width)-.08*pull+.11*follow+.005*Math.sin(walk),-.60+.13*pull-.29*follow)
+   glove.root.rotation.set(-.42-.35*pull-.70*follow,-.30+.24*follow,-.25-.27*pull+.20*follow,'ZYX')
+   glove.update(charge,pulse)
+  }else rig?.solve()
+  if(rig)for(const obj of layer.children)if(obj!==axe&&obj!==glove.root&&!obj.isLight)obj.visible=weapon!==gauntlet
   ambient.intensity=night?.37:1.7;sun.intensity=night?(torch?1.15:.32):2.2
-  const dirty=elapsed<.85||before<.85||enabled!==last
+  const dirty=elapsed<.85||before<.85||enabled!==last||weapon===gauntlet&&pulse>0
   last=enabled;return dirty
  }
  function draw(renderer){

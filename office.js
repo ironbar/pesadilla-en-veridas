@@ -2895,8 +2895,34 @@ function sampleEffect(kind,gain,pan=0){
  }else volume.connect(master)
  source.start()
 }
+// Short excerpts edited from the audio reference supplied for the power glove.
+let gloveBuffer,gloveLoading,gloveVoice
+async function prepareGlove(){
+ if(!audio||gloveBuffer||gloveLoading)return
+ gloveLoading=true
+ try{
+  const res=await fetch('gauntlet.mp3');if(!res.ok)throw Error(res.status)
+  gloveBuffer=await audio.decodeAudioData(await res.arrayBuffer())
+ }catch(e){console.warn('Guantelete sin audio',e)}
+ finally{gloveLoading=false}
+}
+function playGlove(kind){
+ if(!gloveBuffer){prepareGlove();return}
+ if(!audio||audio.state!=='running'||muted)return
+ if(gloveVoice){
+  const t=audio.currentTime
+  gloveVoice.g.gain.setTargetAtTime(0,t,.022)
+  try{gloveVoice.s.stop(t+.075)}catch{}
+ }
+ const s=audio.createBufferSource(),g=audio.createGain()
+ const voice={s,g};gloveVoice=voice;s.onended=()=>{if(gloveVoice===voice)gloveVoice=null}
+ s.buffer=gloveBuffer;g.gain.value=.82;s.connect(g).connect(master)
+ const clips={gloveCharge:[0,1.8],gloveFull:[1.8,2.4],gloveBurst:[4.2,2.4]}
+ s.start(0,...clips[kind])
+}
 let strideDistance=0
 function fx(kind,d,source){
+ if(kind.startsWith('glove'))return playGlove(kind)
  if(kind==='suppressed')return sampleEffect(kind,1.22)
  if(kind==='step'){
   const side=source?((source.x-x)*Math.cos(yaw)-(source.z-z)*Math.sin(yaw))/Math.max(.01,d):0
@@ -3392,6 +3418,7 @@ function enter(explore=false,zombies=false,enemy='gonzalo'){
  if(game.active)return;
  if(!explore)captureMouse();else freeAim=false;
  if(zombies&&enemy!=="rescue")prepareShotgun()
+ if(!zombies)prepareGlove()
  root.hidden=false;
  if(!renderer){
   try{
