@@ -132,3 +132,41 @@ dialog{border:1px solid #9db1c233;border-top:2px solid #ac2926;border-radius:4px
  #roster button:not([data-enemy=all]):before{height:min(14dvh,28vw)}
  #roster button{font-size:clamp(11px,3.1vw,16px)}
 }
+
+/* The visual roadmap shares the menu palette, but keeps long text scrollable. */
+dialog[open]:has(#visual-roadmap:not([hidden])){
+ display:flex;flex-direction:column;width:min(94vw,900px);max-height:92dvh;
+ padding:clamp(14px,3vw,30px);overflow:hidden;background:linear-gradient(145deg,#17232bf9,#080d12fc);
+}
+dialog:has(#visual-roadmap:not([hidden])) h2{flex:none;font-size:clamp(30px,5dvh,46px);margin-bottom:12px}
+#visual-roadmap{overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-color:#83524a #101820;scrollbar-width:thin;padding:0 12px 0 2px;color:#dedbd2}
+#visual-roadmap:focus-visible{outline:2px solid #e78776;outline-offset:-2px;border-radius:4px}
+#visual-roadmap p{margin:0 0 .65rem}
+.roadmap-intro{padding:.2rem 0 .5rem}
+.roadmap-kicker{color:#f3b4a1;font-family:Bebas,sans-serif;font-size:clamp(19px,2.4vw,25px);letter-spacing:.07em}
+.roadmap-legend{font-size:.82rem;color:#c0c6c8}
+.roadmap-group{padding-bottom:.8rem}
+.roadmap-priority{font:400 1.4rem/1.2 Bebas,sans-serif;letter-spacing:.045em;margin:.55rem 0 .5rem;padding-left:.6rem;border-left:3px solid #758a96;color:#cbd9df}
+.roadmap-p0{border-color:#e65f4d;color:#ffd2c5}.roadmap-p1{border-color:#dfae69;color:#f5d6aa}
+.roadmap-list{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+.roadmap-entry{min-width:0;background:#ffffff06;border:1px solid #9db1c22c;padding:clamp(10px,2vw,16px);border-radius:4px;overflow-wrap:anywhere}
+.roadmap-meta{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:.6rem}
+.roadmap-meta span{font-size:.7rem;font-weight:600;background:#27343d;color:#e4e6e5;border-radius:2px;padding:2px 6px}
+.roadmap-entry h4{font-size:clamp(19px,2.5vw,25px);line-height:1.15;font-weight:600;color:#fff4e6;letter-spacing:-.02em;margin:.2rem 0}
+.roadmap-entry .roadmap-location{font-size:.82rem;color:#bbc8ce;margin:.35rem 0 .8rem}
+.roadmap-entry dl{margin:0;font-size:.92rem;line-height:1.48}.roadmap-entry dt{font-weight:650;color:#f0c3ad;margin-top:.7rem}.roadmap-entry dd{margin:0}
+.roadmap-view{display:inline-block;color:#d7e8ef;text-decoration:underline;text-underline-offset:.18em;margin-top:.75rem;padding:.45rem 0}
+.roadmap-view:focus-visible{outline:2px solid #e78776;outline-offset:3px}
+dialog:has(#visual-roadmap:not([hidden])) #back{flex:none;align-self:start;margin:12px 0 0 12px;min-height:44px}
+@media(max-width:600px){.roadmap-list{grid-template-columns:1fr}#visual-roadmap{padding-right:7px}}
+/* Six developer actions fit even on small landscape phones. */
+@media(max-height:450px) and (orientation:landscape){
+ main:has(#developer:not([hidden])) h1{font-size:min(7vw,10dvh)}
+ #developer{margin-top:3dvh;grid-template-columns:repeat(2,minmax(0,max-content));gap:2px 1em;justify-items:stretch;width:max-content;max-width:90vw}
+ #developer button{height:max(44px,11dvh);min-width:0;font-size:clamp(18px,3vw,25px)}
+}
+@media(max-height:560px) and (orientation:portrait){
+ main:has(#developer:not([hidden])){padding:9dvh 7vw 6dvh}
+ main:has(#developer:not([hidden])) h1{font-size:min(14vw,10dvh)}
+ #developer button{font-size:clamp(20px,7vw,28px);height:44px}
+}

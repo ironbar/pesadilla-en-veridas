@@ -64,6 +64,8 @@ Las alturas, distancias y caras ocultas siguen siendo estimaciones. Si una vista
 
 ### 2. Calidad visual
 
+Consulta el **roadmap gráfico priorizado** desde `Desarrollador → Roadmap gráfico` en el [juego](https://ironbar.github.io/pesadilla-en-veridas/). La revisión específica de la v66 (hallazgos, criterios de aceptación y esfuerzo) se mantiene en [`visual-roadmap.js`](visual-roadmap.js), fuente de los datos que muestra el juego. La lista siguiente conserva los objetivos generales de desarrollo; los detalles no se duplican aquí.
+
 - [ ] Usar una habitación de prueba y comparar vistas idénticas con luz, oscuridad y linterna. Medir carga, memoria y fluidez en ordenador y móvil.
 - [ ] Materiales PBR, texturas, normales, rugosidad, desgaste, bordes y reflejos.
 - [ ] Luz indirecta precalculada para elementos fijos, oclusión ambiental, sombras de contacto, personajes y linterna.

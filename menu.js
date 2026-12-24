@@ -209,9 +209,21 @@ function select(i){
 }
 function panel(i,fight=false){
   dialog.classList.toggle('choose-fighter',fight);
-  $('#heading').textContent=fight?'Elige a tu luchador':['Opciones','Créditos','Elige tus enemigos'][i];
+  $('#heading').textContent=fight?'Elige a tu luchador':['Opciones','Créditos','Elige tus enemigos','Roadmap gráfico'][i];
   dialog.querySelectorAll('section').forEach((el,j)=>el.hidden=j!==i);
+  if(i===3)renderVisualRoadmap();
   dialog.showModal();
+  if(i===3){
+    const roadmap=$('#visual-roadmap');roadmap.scrollTop=0;roadmap.focus();
+  }
+}
+function openRoadmapView(hash){
+ // Start the Explorer before a pointer over the newly uncovered menu can
+ // select a different item; keep Roadmap selected when returning with M.
+ location.hash=hash;
+ dialog.close();
+ select(items.findIndex(el=>el.dataset.action==='roadmap'));
+ office.enter(true);
 }
 $('#back').onclick=()=>dialog.close();
 dialog.onclose=()=>{if(!office.active&&!club.active)items[selected].focus()};
@@ -263,6 +275,7 @@ const actions={
   explore:()=>office.enter(true),
   options:()=>panel(0),
   credits:()=>panel(1),
+  roadmap:()=>panel(3),
   back:()=>showMenu(false)
 };
 for(const el of document.querySelectorAll('nav button')){

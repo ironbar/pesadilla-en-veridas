@@ -37,16 +37,22 @@ with sync_playwright() as pw:
             return r.top>=0 && r.right<=innerWidth && r.bottom<=innerHeight &&
                 document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el
         }''')
-        check('adventure explore options credits back')
-        for action,title in [('options','Opciones'),('credits','Créditos')]:
+        check('adventure explore options credits roadmap back')
+        for action,title in [('options','Opciones'),('credits','Créditos'),('roadmap','Roadmap gráfico')]:
             choose(action)
             assert page.locator('dialog[open] h2').text_content()==title
+            if action=='roadmap':
+                assert page.locator('#visual-roadmap').is_visible()
+                assert page.locator('#visual-roadmap .roadmap-entry').count()==page.evaluate("VISUAL_ROADMAP.groups.reduce((n,g)=>n+g.items.length,0)")
+                assert page.locator('#visual-roadmap .roadmap-entry h4').first.text_content()==page.evaluate('VISUAL_ROADMAP.groups.find(g=>g.items.length).items[0].title')
+                assert page.locator('#back').evaluate('el=>el.getBoundingClientRect().bottom<=innerHeight')
+                assert page.locator('#visual-roadmap').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
             if touch:
                 page.locator('#back').tap()
             else:
                 page.keyboard.press('Escape')
             page.wait_for_selector('dialog',state='hidden')
-            check('adventure explore options credits back')
+            check('adventure explore options credits roadmap back')
         choose('back')
         assert version.is_hidden()
         check('rescue survival fight developer')
@@ -58,7 +64,7 @@ with sync_playwright() as pw:
             choose('explore')
             page.wait_for_function('office.active')
             page.keyboard.press('m')
-            check('adventure explore options credits back')
+            check('adventure explore options credits roadmap back')
             assert page.locator('nav button:focus').get_attribute('data-action')=='explore'
         assert not errors,errors
         print("OK",width,height)
