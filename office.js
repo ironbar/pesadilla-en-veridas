@@ -3067,6 +3067,7 @@ function bind(){
    return
   }
   if(e.code==='Space'){e.preventDefault();if(survival&&horde.intro)combat.strike();else jump()}
+  if(e.code==='KeyQ'&&!survival)axe.toggle()
   if(e.code==='KeyX')combat.strike()
   if(inCar()){
    if(['Digit0','Numpad0'].includes(e.code))selectStop(0);
@@ -3417,7 +3418,7 @@ function enter(explore=false,zombies=false,enemy='gonzalo'){
  }else horde=zombieMode
  if(survival)horde.enemy=enemy
  combat=survival?horde:axe
- axe.ui.hidden=survival
+ axe.ui.hidden=survival||explore
  exploring=!!explore
  mode.hidden=!exploring
  adventureMs=0
@@ -3438,7 +3439,7 @@ function enter(explore=false,zombies=false,enemy='gonzalo'){
   const saved=survey.fromURL()
   if(saved)flyTo(saved)
  }else{advanceAdventure(0);spawn()}
- hint.textContent=matchMedia('(pointer:coarse)').matches?'Lleva el círculo al borde para correr · Arrastra para mirar':'WASD · Moverse   /   Espacio · Saltar   /   Clic o X · Hacha   /   M · Menú';
+ hint.textContent=matchMedia('(pointer:coarse)').matches?'Lleva el círculo al borde para correr · Arrastra para mirar':'WASD · Moverse   /   Espacio · Saltar   /   Clic o X · Golpear   /   Q · Cambiar arma   /   M · Menú';
  if(!survival&&!exploring)hint.textContent='Explora durante un minuto. Cuando se vaya la luz definitivamente, te atacarán. · '+hint.textContent
  if(survival)hint.textContent=matchMedia('(pointer:coarse)').matches?'Arrastra para apuntar · 10 bajas = +1 vida':'Espacio · Saltar   /   Clic o X · Disparar    /    R · Recargar    /    10 bajas = +1 vida'
  const showTip=()=>{hint.style.opacity=1;tip=setTimeout(()=>hint.style.opacity=0,4300)}

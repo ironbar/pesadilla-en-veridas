@@ -361,7 +361,15 @@ window.makeDamage=function(T,world,actor){
 
 // Separate first-person pass: the tool cannot clip into furniture.
 window.makeAxe=function(T,hud,screen,fx,floors){
- const weapon={reach:1.65,stun:.46,effects:{arm:'cut',neck:'fatal',leg:'cut',torso:'mark',head:'mark'}}
+ const head={speed:6.2,up:7.3,deflect:0,spin:.42,tilt:-1.55,rest:1.26}
+ const baseball={reach:1.85,impulses:{
+  head,neck:head,
+  torso:{speed:10.8,up:5.8,deflect:0,spin:0,tilt:-1.4,rest:.85},
+  arm:{speed:8,up:5.3,deflect:.59,spin:4.7,tilt:-.78,rest:.78},
+  leg:{speed:4.8,up:4.3,deflect:.09,spin:.56,tilt:1.48,rest:1.07}
+ }}
+ const blade={reach:1.65,stun:.46,effects:{arm:'cut',neck:'fatal',leg:'cut',torso:'mark',head:'mark'}}
+ let weapon=blade
  const layer=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.01,5)
  const axe=new T.Group();layer.add(axe)
  const sun=new T.DirectionalLight(0xffe7ca,2.2)
@@ -386,6 +394,32 @@ window.makeAxe=function(T,hud,screen,fx,floors){
  plate([[-.132,.05],[-.149,.053],[-.155,.018],[-.155,-.033],[-.148,-.084],[-.129,-.073]],.024,0xe2e6eb,.5)
  plate([[.055,-.012],[.12,.015],[.121,.022],[.055,.021]],.022,0x747d86,.42)
  for(const y of [.315,.345])mesh(new T.CylinderGeometry(.006,.006,.041,12),0xa3a29d,0,y,0,.45).rotation.x=Math.PI/2
+ // Turned ash, a dark wrapped grip and two enamel rings around the barrel.
+ const hatchet=new T.Group(),bat=new T.Group()
+ hatchet.add(...axe.children);axe.add(hatchet,bat)
+ const profile=[[0,-.139],[.021,-.139],[.026,-.135],[.026,-.122],[.017,-.115],[.016,.12],[.019,.2],[.03,.39],[.036,.49],[.038,.64],[.037,.667],[.034,.678],[.025,.681],[0,.681]]
+ const wood=document.createElement('canvas');wood.width=512;wood.height=1024
+ const c=wood.getContext('2d')
+ c.fillStyle='#dca36a';c.fillRect(0,0,512,1024)
+ for(let i=0;i<220;i++){
+  c.strokeStyle=i%3?'#71391333':'#ffdfaa60';c.lineWidth=.5+(i%7)*.21
+  const x=i*2.35
+  c.beginPath();c.moveTo(x,0)
+  c.bezierCurveTo(x+21*Math.sin(i*.11),200,x-14,450,x+10*Math.cos(i*.18),1024);c.stroke()
+ }
+ const maple=new T.CanvasTexture(wood);maple.colorSpace=T.SRGBColorSpace
+ const barrel=new T.Mesh(new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),40),
+  new T.MeshStandardMaterial({map:maple,roughness:.36}))
+ bat.add(barrel)
+ function wrap(y,r,h,color){
+  const ring=new T.Mesh(new T.CylinderGeometry(r,r,h,32),new T.MeshStandardMaterial({color,roughness:.53}))
+  ring.position.y=y;bat.add(ring)
+ }
+ wrap(-.001,.018,.226,0x211c1a)
+ for(let i=0;i<16;i++)wrap(-.106+i*.014,.0186,.002,0x453731)
+ wrap(.117,.0185,.014,0x921b18)
+ wrap(.493,.0367,.019,0x811a14);wrap(.514,.0369,.006,0x411a13)
+ wrap(.643,.0385,.007,0x811a14)
  let rig,loading
  function dress(){
   if(!loading)loading=office.loadCiego().then(images=>{
@@ -401,21 +435,35 @@ window.makeAxe=function(T,hud,screen,fx,floors){
  #aim output{position:absolute;top:-12px;left:26px;font:15px Bebas;letter-spacing:.1em;white-space:nowrap;background:#110f10bf;padding:4px 9px;border-radius:3px}
  #aim output:empty{display:none}
  #floor #strike{display:none;position:absolute;right:7%;bottom:10%;border-radius:50%;width:82px;height:82px;padding:0;border:1px solid #efaf8c99;background:#421712ba}
- @media(pointer:coarse){#floor #strike{display:block}}
- </style><div id="aim"><output></output></div><button id="strike">Golpear</button>`
+ #floor #swapWeapon{position:absolute;right:3%;top:calc(3% + 56px);display:flex;align-items:center;gap:9px;min-height:44px;background:#100e0ed9;border:1px solid #ffedc65c;border-radius:5px;font-size:17px}
+ #swapWeapon kbd{font:15px Bebas;border:1px solid #ffffff80;border-radius:3px;padding:2px 6px}
+ #swapWeapon span{color:#ffd39e}
+ @media(pointer:coarse){#floor #strike{display:block}#swapWeapon kbd{display:none}}
+ </style><div id="aim"><output></output></div><button id="strike">Golpear</button><button id="swapWeapon"><kbd>Q</kbd><span></span></button>`
  hud.append(ui)
  const aim=ui.querySelector('#aim'),label=ui.querySelector('output'),button=ui.querySelector('button')
  const ray=new T.Raycaster(),center=new T.Vector2()
  let elapsed=1,target=null,enabled=false,message='',hold=0,pending=null,last=null
  button.onpointerdown=e=>{e.preventDefault();strike()}
- function reset(){dress();elapsed=1;hold=0;pending=target=last=null;enabled=false;label.textContent=''}
+ const swap=ui.querySelector('#swapWeapon')
+ function equip(next){
+  weapon=next;bat.visible=next===baseball;hatchet.visible=!bat.visible
+  swap.querySelector('span').textContent=bat.visible?'Cambiar a hacha':'Cambiar a bate'
+  pending=target=last=null;hold=0;label.textContent=''
+ }
+ function toggle(){
+  if(!enabled||elapsed<.78)return
+  equip(weapon===blade?baseball:blade)
+ }
+ swap.onclick=()=>{toggle();swap.blur()}
+ function reset(){dress();elapsed=1;equip(blade);enabled=false}
  function strike(){
   if(!enabled||elapsed<.78)return
   elapsed=0;pending=target;fx('swing',1)
  }
  function tick(dt,eye,enemies,player,door,blocked,night,torch,walk){
   enabled=!blocked;ui.hidden=blocked
-  if(blocked){reset();return false}
+  if(blocked){elapsed=1;hold=0;pending=target=last=null;label.textContent='';return false}
   const before=elapsed;elapsed+=dt;hold-=dt
   eye.updateMatrixWorld(true)
   ray.setFromCamera(center,eye);ray.far=weapon.reach
@@ -427,7 +475,7 @@ window.makeAxe=function(T,hud,screen,fx,floors){
   }
   if(before<.19&&elapsed>=.19){
    // Recheck reach and cover at contact. Do not redirect a miss to a different limb.
-   ray.far=target?.distance??2.3
+   ray.far=target?.distance??(bat.visible?weapon.reach:2.3)
    const surface=floors.cast(eye,ray.far)(ray)
    if(surface){
     const label=floors.hit(surface)
@@ -437,7 +485,7 @@ window.makeAxe=function(T,hud,screen,fx,floors){
     const fresh=target?.enemy===enemy?target:null
     if(fresh&&fresh.region===region){
      const result=enemy.hit(fresh,weapon,player)
-     message=result==='fatal'?'Abatido':result==='cut'&&region.weapon?'Desarmado':region.label
+     message=result==='impact'?'Golpe · '+region.label:result==='fatal'?'Abatido':result==='cut'&&region.weapon?'Desarmado':region.label
      fx('hit',0);hold=.56
     }
    }
@@ -455,6 +503,11 @@ window.makeAxe=function(T,hud,screen,fx,floors){
   axe.scale.setScalar(Math.max(.47,width))
   axe.position.set(.193*Math.min(1.7,aspect)+.055*pull-.32*Math.min(1.7,aspect)*follow,-.305*Math.max(.47,width)+.042*pull-.04*follow+.007*Math.sin(walk),-.60)
   axe.rotation.set(-.32-.22*pull-.31*follow,-.53,.27-.62*pull+1.12*follow,'ZYX')
+  if(bat.visible){
+   // A level sweep with the hands leading the barrel through the centre.
+   axe.position.y+=.043+.078*follow
+   axe.rotation.set(-.68+.46*pull-.42*follow,-.20+.8*pull-.54*follow,.12-1.08*pull+1.29*follow,'ZYX')
+  }
   rig?.solve()
   ambient.intensity=night?.37:1.7;sun.intensity=night?(torch?1.15:.32):2.2
   const dirty=elapsed<.85||before<.85||enabled!==last
@@ -465,5 +518,5 @@ window.makeAxe=function(T,hud,screen,fx,floors){
   const clear=renderer.autoClear;renderer.autoClear=false
   renderer.clearDepth();renderer.render(layer,camera);renderer.autoClear=clear
  }
- return {ui,tick,draw,strike,reset}
+ return {ui,tick,draw,strike,reset,toggle}
 }

@@ -69,6 +69,15 @@ with sync_playwright() as pw:
     page.wait_for_function("office.active", timeout=60000)
     assert page.evaluate("document.pointerLockElement===document.querySelector('#floor canvas')")
     page.wait_for_function("actors().every(Boolean)", timeout=60000)
+    page.evaluate('step()')
+    page.keyboard.press('q')
+    assert "Cambiar a hacha" in page.locator('#swapWeapon').text_content()
+    print(page.evaluate((root / "tests/bat.js").read_text()))
+    page.evaluate('document.exitPointerLock();step(17)')
+    page.wait_for_function('!document.pointerLockElement')
+    page.locator('#swapWeapon').click()
+    assert "Cambiar a bate" in page.locator('#swapWeapon').text_content()
+    page.evaluate("leave();enter()")
     page.evaluate("""() => {
       const axe=axe46(),camera=new THREE.PerspectiveCamera(60,1,.01,10)
       for(const [i,e] of actors().entries()){

@@ -363,7 +363,81 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   if(t===1){flight=null;goal=null;lift=f.y;velocity=0}
   return true
  }
+ // Blunt hits share one ballistic controller. Each weapon supplies the impulse
+ // and recovery profile for each body region, independently of cutting damage.
+ let thrown=null
+ const pivotOffset=new T.Vector3()
+ function knock(h,weapon,player){
+  const k=weapon.impulses[h.region.type]||weapon.impulses.torso
+  const side=h.region.side||1
+  const direction=Math.atan2(p.x-player.x,p.z-player.z)+side*k.deflect
+  flight=returnTo=goal=null;route=[];clearPassing()
+  velocity=speed=attack=0
+  thrown={vx:Math.sin(direction)*k.speed,vz:Math.cos(direction)*k.speed,
+   vy:k.up,spin:side*k.spin,start:angle,tilt:k.tilt,rest:k.rest,t:0,land:null}
+  health.stun=0
+  return 'impact'
+ }
+ function flyBack(dt,player,door){
+  const f=thrown
+  // Substeps keep thin dividers solid even at low frame rates.
+  for(let left=dt;left>1e-8;){
+   const d=Math.min(left,1/120);left-=d;f.t+=d
+   const y=height(p)+lift
+   if(f.land===null){
+    const q={x:p.x+d*f.vx,z:p.z+d*f.vz,l:p.l}
+    const clear=q.x>radius&&q.x<35-radius&&q.z>radius&&q.z<22.5-radius&&
+     !(q.x>19.19&&q.x<22&&q.z>13.32&&q.z<15.35)&&
+     (!chef||inside(q))&&line(p,q,.19,door<1.28,true)&&
+     height(q)+support(q)<=y+.04&&!blockedBody(q,y,false,true)
+    if(clear){
+     const cross=stairs(p)&&q.z<9.1&&(p.x<floors.seam)!==(q.x<floors.seam)
+     if(cross)p.l+=q.x>p.x?1:-1
+     p.x=q.x;p.z=q.z
+    }else{
+     f.vx*=-.16;f.vz*=-.16
+    }
+   }
+   const floor=height(p),base=support(p)
+   const gap=!base&&floors.holeAt(p.l,p.x,p.z,-.12)
+   if(f.land!==null&&(gap||lift>base+.01)){f.land=null;f.vy=0}
+   if(f.land!==null)continue
+   f.vy-=17*d
+   lift=y-floor+f.vy*d
+   let ceiling=stairs(p)?.46:1.13
+   for(const [x,z,r,h] of floors[p.l].lamps)if((x-p.x)**2+(z-p.z)**2<r)ceiling=Math.min(ceiling,h)
+   for(const [x,X,z,Z] of floors[p.l].lintels)if(p.x>x&&p.x<X&&p.z>z&&p.z<Z)ceiling=.47
+   if(f.vy>0&&lift>ceiling){lift=Math.max(base,ceiling,y-floor);f.vy=-.3}
+   if(gap&&lift<=0){
+    p.l--;lift+=rise;f.vx=f.vz=0
+   }else if(!gap&&lift<=base&&f.vy<=0){
+    lift=base;f.land=f.t;f.vx=f.vz=f.vy=0
+   }
+  }
+  const grounded=f.land!==null
+  const u=grounded?Math.min(1,(f.t-f.land)/f.rest):0
+  const recovery=u*u*(3-2*u)
+  const flop=Math.sin(Math.min(1,f.t/.32)*Math.PI/2)*(1-recovery)
+  const turn=f.spin*Math.min(1,f.t/.55)
+  angle=f.start+turn
+  pose(time,phase,0,0,0,dist(p,player),0)
+  actor.rest?.(flop,Math.sin(Math.PI*flop)*.6)
+  for(const s of spread)s.pivot.rotation.set(0,0,s.angle*flop)
+  root.rotation.set(f.tilt*flop,angle,.24*Math.sin(turn)*flop,'YXZ')
+  const y=height(p)+lift,mid=root.scale.y*900
+  pivotOffset.set(0,mid,0).applyQuaternion(root.quaternion)
+  root.position.set(p.x-pivotOffset.x,y+mid*.99*Math.abs(Math.cos(f.tilt*flop))+.18*flop-pivotOffset.y,p.z-pivotOffset.z)
+  root.visible=p.l===player.l||Math.abs(player.l-p.l)===1&&floors.holeAt(Math.max(player.l,p.l),p.x,p.z,.7)
+  shadow.visible=root.visible&&grounded&&!stairs(p)
+  shadow.position.set(p.x,y+.016,p.z)
+  damage.tick(0)
+  if(u===1){
+   thrown=null;goal=null;ready=time+.7;cool=.45
+   root.position.set(p.x,y,p.z)
+  }
+ }
  function reset(){
+  thrown=null
   clearPassing()
   lift=ready=velocity=0;flight=returnTo=null;activeBody=false
   lead=null
@@ -389,6 +463,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
    return
   }
   sync()
+  if(thrown){flyBack(dt,player,door);return}
   const airborne=vertical(dt,player,safe||escort,door)
   const range=dist(p,player),aim=Math.atan2(player.x-p.x,player.z-p.z)
   if(chef&&!inside(player)){seen=null;attack=0}
@@ -529,6 +604,8 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
  }
  function hit(h,weapon,player){
   attack=0;cool=1.2;if(!blind)seen={...player,until:time+6}
+  if(weapon.impulses)return knock(h,weapon,player)
+  thrown=null
   return damage.apply(h,weapon)
  }
  return {tick,reset,sync,p,root,aim,hit,health,path,shadow,body,parts:damage.parts,pick:damage.pick,kill:damage.kill,
