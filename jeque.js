@@ -1,5 +1,5 @@
 'use strict'
-window.makePortraitHead=function({head,grid,mat,skin,ball,sample},map){
+window.makePortraitHead=function({T,head,grid,mat,skin,ball,sample},map){
  const {PI,sin,cos,abs,max,min,exp}=Math
   const rows=[[0,0,42,42],[.045,36,77,8],[.16,66,82,-55],[.34,79,84,-95],[.56,81,81,-107],[.75,76,80,-105],[.91,61,57,-79],[.98,33,23,-47],[1,0,-12,-12]]
   const face=grid(head,mat(0xffffff,.84,0,map),88,72,(u,v)=>{
@@ -7,20 +7,20 @@ window.makePortraitHead=function({head,grid,mat,skin,ball,sample},map){
    const bump=(X,Y,S,D)=>exp(-(((abs(x)-X)/S)**2+((y-Y)/D)**2))
    let z=(front+back)/2+(front-back)/2*Math.sign(c)*abs(c)**.78
    if(c>0)z+=min(1,c*4)*(17*bump(0,89,15,16)+12*bump(0,106,11,30)+5*bump(15,86,8,7)
-    -6*bump(34,124,21,11)+5*bump(38,142,24,10)+6*bump(43,97,26,17)+5*bump(0,56,34,11))
+    -7*bump(34,124,21,11)+3*bump(34,129,16,5)+3*bump(34,118,15,4)+5*bump(38,142,24,10)+6*bump(43,97,26,17)+3*bump(0,63,29,8)-1*bump(0,57,29,5)+3*bump(0,51,27,8))
    return [x,max(y,10+.002*x*x)+max(0,54-y)*.48*(1-c)*min(1,y/20),z]
   })
   const uv=face.geometry.attributes.uv
   for(let j=0;j<=72;j++)for(let i=0;i<=88;i++)uv.setY(j*89+i,sample(rows,j/9)[0])
-  for(const s of [-1,1])ball(head,skin,s*75,102,-7,14,30,17,.14*s)
+  for(const s of [-1,1])makeDetailedEar({T,head,grid,skin},s)
 }
 window.loadSheikh=(()=>{
  let loading
  const {PI,sin,cos,abs,max,min,exp}=Math
- function build({root,head,part,mat,ball,rod,grid,suit,sample,skin,rnd},map){
+ function build({T,root,head,part,mat,ball,rod,grid,suit,sample,skin,rnd},map){
   root.scale.setScalar(.00104)
   skin.color.setHex(0xca896d)
-  makePortraitHead({head,grid,mat,skin,ball,sample},map)
+  makePortraitHead({T,head,grid,mat,skin,ball,sample},map)
   const ivory=mat(0xfffcf4),silk=mat(0xe5e8ed),black=mat(0x17171e),gold=mat(0xf4bc53,.38,.38)
   // Ghutra, with a folded forehead edge and two cords around the crown.
   suit(head,ivory,[[181,94,110,0,-12],[216,99,118,0,-12],[233,97,116,0,-12],[252,72,88,0,-12],[265,0,0,0,-12]],2)

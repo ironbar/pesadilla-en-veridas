@@ -47,6 +47,8 @@ let head=part('Cabeza',root,0,1496,30)
 const H=y=>(1500-y)*1.2
 const api={T,root,head,part,mat,ball,rod,grid,suit,mesh,sample,skin,black,rnd}
 const {body,neck,threads,shirt}=strong?variant.build(api):original()
+const facePose=makeFacePerformance(T,head.children.find(o=>o.isMesh&&o.material.map),variant?.id||(strong?'strong':'gonzalo'))
+if(strong)shadePortraitNeck(T,neck)
 function original(){
 // image Y, half width, front plane, back of skull
 let rings=[[871,0,1370,1370],[862,77,1425,1310],[839,138,1452,1220],[800,180,1455,1150],[757,209,1451,1040],[720,220,1455,930],[670,231,1460,875],[620,240,1451,836],[545,248,1446,812],[490,252,1442,793],[430,260,1456,783],[352,262,1434,789],[296,255,1414,812],[254,248,1391,837],[219,238,1373,861],[164,200,1318,908],[110,142,1241,952],[83,0,1120,1120]]
@@ -277,12 +279,14 @@ function pose(t,phase,move,run,attack,distance,look){
  strands.visible=variant?.id==='maria'||distance<5.6
  const wind=smooth(attack/.44),hit=smooth((attack-.44)/.23),recover=smooth((attack-.74)/.58)
  const ready=wind-hit,follow=hit-recover
+ facePose(t,{effort:Math.max(move*.22,run*.43,ready*.87,follow*.7),alarm:0,look:look*.7});
  const sway=sin(phase)*move
  hips.position.y=-move*(24+run*28+(22+31*run)*cos(2*phase))-12*follow
  hips.position.x=24*sway
  spine.rotation.set(.02+.06*move+.17*run+.23*follow-.1*ready+.012*sin(t*2),.14*sway-.38*ready+.36*follow,.032*sway)
  head.rotation.set(.055-spine.rotation.x*.75+.025*cos(t*2),look-spine.rotation.y*.76,.025*sin(t))
  for(const [i,side] of sides.entries()){
+  side.armGroup.parent.rotation.z=0;side.hand.rotation.z=0
   const p=phase+i*pi
   const stride=(.35+.19*run)*cos(p)*move, lift=max(0,-sin(p))*move
   const knee=move*.16+lift*(.64+run*.75)
@@ -337,5 +341,12 @@ function kneel(u){
   s.foot.rotation.x=-b
  }
 }
-return {root,pose,anatomy,rest,kneel,strong:strong&&!variant.id,id:variant?.id}
+function actingArms(left,right){
+ // Cinematic arm direction, through the existing smoothly deformed sleeve mesh.
+ for(const [i,p] of [right,left].entries())if(p){
+  sides[i].arm(p[0],p[1]);sides[i].armGroup.parent.rotation.z=p[2]||0;
+  sides[i].hand.rotation.x=p[3]||0;sides[i].hand.rotation.z=p[4]||0;
+ }
+}
+return {root,pose,facePose,actingArms,anatomy,rest,kneel,strong:strong&&!variant.id,id:variant?.id}
 }

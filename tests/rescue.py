@@ -40,7 +40,7 @@ def serve(route):
     if name == "office.js":
         code = (code.replace("requestAnimationFrame(tick);", "")
                 .replace("source.start()", "window.samples.push([kind,gain,pan]);source.start()")
-                .replace("if(post)post.draw();else renderer.render(world,eye);",
+                .replace("drawWorld();if(!exploring)combat.draw(renderer);",
                          "return;")
                 .replace("return game;", bridge))
     else:

@@ -23,6 +23,24 @@ with sync_playwright() as pw:
             assert page.locator('nav button:visible').evaluate_all(
                 'bs=>bs.every(b=>b.getBoundingClientRect().bottom<=innerHeight)')
         check('rescue survival fight developer')
+        for action,image in [('survival','roster-survival.webp'),('fight','roster-club.webp')]:
+            choose(action)
+            assert page.locator('#roster button:not([data-enemy=all]):visible').count()==11
+            assert page.locator('#roster button:not([data-enemy=all]):visible').evaluate_all(
+                'bs=>bs.every(b=>b.getBoundingClientRect().height>=44&&b.scrollHeight<=b.clientHeight+1)')
+            assert image in page.locator('#roster [data-enemy=gonzalo]').evaluate("el=>getComputedStyle(el,':before').backgroundImage")
+            assert page.locator('#roster').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+            assert page.locator('#back').evaluate('el=>el.getBoundingClientRect().bottom<=innerHeight')
+            page.locator('#roster [data-enemy=paco]').scroll_into_view_if_needed()
+            page.locator('#back').click()
+            page.wait_for_selector('dialog',state='hidden')
+        page.locator('#control-help').click()
+        assert page.locator('#control-mode option').count()==5
+        for mode in ['adventure','survival','rescue','fight','explore']:
+            page.locator('#control-mode').select_option(mode)
+            assert page.locator('#control-guide dt').count()>=8
+        assert page.locator('#control-guide').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+        page.locator('#back').click();page.wait_for_selector('dialog',state='hidden')
         version=page.locator('#game-version')
         assert version.is_hidden()
         repo=page.get_by_role('link',name='GitHub')
@@ -44,6 +62,7 @@ with sync_playwright() as pw:
             if action=='roadmap':
                 assert page.locator('#visual-roadmap').is_visible()
                 assert page.locator('#visual-roadmap .roadmap-entry').count()==page.evaluate("VISUAL_ROADMAP.groups.reduce((n,g)=>n+g.items.length,0)")
+                assert page.locator('.roadmap-done').count()==page.evaluate("VISUAL_ROADMAP.groups.reduce((n,g)=>n+g.items.filter(i=>['done','complete','completed'].includes(i.status)).length,0)")
                 assert page.locator('#visual-roadmap .roadmap-entry h4').first.text_content()==page.evaluate('VISUAL_ROADMAP.groups.find(g=>g.items.length).items[0].title')
                 assert page.locator('#back').evaluate('el=>el.getBoundingClientRect().bottom<=innerHeight')
                 assert page.locator('#visual-roadmap').evaluate('el=>el.scrollWidth<=el.clientWidth+1')

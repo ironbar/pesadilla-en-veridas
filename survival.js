@@ -386,14 +386,14 @@ window.makeSurvival=function({loadCiego,loadChef,T,world,root,eye,floors,rise,fx
    else if(headshot&&notice<=0)say('¡A la cabeza!',.62)
   }
  }
- function tick(dt,camera,unused,player,door,blocked,night,torch,walk){
+ function tick(dt,camera,unused,player,door,blocked,night,torch,walk,lightPulse=0){
   if(mode.intro){
    if(!dressed||!images){
     if(!dressed)say('Preparando a El Ciego…',.2)
     return true
    }
    progress=skip?1:Math.min(1,progress+dt/3.15)
-   gun.animate(eye.aspect,0,0,0,0,reduce.checked)
+   gun.animate(eye.aspect,0,0,0,0,reduce.checked,false,false,player,lightPulse)
    gun.orbit(progress,eye)
    if(progress===1){
     mode.intro=false;root.classList.remove('opening');mode.ready?.();say('')
@@ -425,7 +425,7 @@ window.makeSurvival=function({loadCiego,loadChef,T,world,root,eye,floors,rise,fx
   }
   if(load>0&&(load-=dt)<=0){fx('shell',0);load=++ammo<6?.48:0}
   updateSpray(dt)
-  gun.animate(eye.aspect,walk,cool,load,mode.flash,reduce.checked)
+  gun.animate(eye.aspect,walk,cool,load,mode.flash,reduce.checked,night,torch,player,lightPulse)
   hud()
   return true
  }
@@ -436,28 +436,28 @@ window.makeSurvival=function({loadCiego,loadChef,T,world,root,eye,floors,rise,fx
 function shotgun(T){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.01,4),gun=new T.Group(),pump=new T.Group()
  scene.add(gun);gun.add(pump)
- const key=new T.DirectionalLight(0xffe6ce,2),edge=new T.DirectionalLight(0xb7d9ff,3)
- key.position.set(1,3,1);edge.position.set(-2,1,-3)
- scene.add(key,edge,new T.HemisphereLight(0xd2dbff,0x92755e,1.05))
+ const lighting=makeFPSLighting(T,scene)
  const material=(color,metalness=.1,roughness=.45)=>new T.MeshStandardMaterial({color,metalness,roughness})
- const blue=material(0x394252,.64,.31),iron=material(0x1d2129,.54,.43),silver=material(0x8c939b,.7,.25)
+ const blue=material(0x39414a,.46,.44),iron=material(0x272b31,.35,.55),silver=material(0x8c939b,.57,.40)
  const rubber=material(0x101218),leather=material(0x302a29),brass=material(0xe4ac51,.58),red=material(0xa32a1e)
  const cn=document.createElement('canvas');cn.width=512;cn.height=128
- const ctx=cn.getContext('2d')
- ctx.fillStyle='#874327';ctx.fillRect(0,0,512,128)
- for(let i=0;i<500;i++){
-  const y=Math.random()*135
-  ctx.strokeStyle=i%3?'#1e060221':'#ffc1702b';ctx.beginPath()
-  ctx.moveTo(0,y);ctx.bezierCurveTo(160,y-15*Math.random(),370,y+12*Math.random(),512,y);ctx.stroke()
+ const ctx=cn.getContext('2d'),wood=ctx.createLinearGradient(0,0,0,128)
+ wood.addColorStop(0,'#5b3d2c');wood.addColorStop(.38,'#8e6241');wood.addColorStop(.68,'#78513b');wood.addColorStop(1,'#5b3d2c')
+ ctx.fillStyle=wood;ctx.fillRect(0,0,512,128)
+ let seed=35;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ for(let i=0;i<210;i++){
+  const y=rand()*135
+  ctx.strokeStyle=i%3?'#27170f32':'#d7b18b25';ctx.lineWidth=.5+rand()*.9;ctx.beginPath()
+  ctx.moveTo(0,y);ctx.bezierCurveTo(160,y-15*rand(),370,y+12*rand(),512,y);ctx.stroke()
  }
- const walnut=material(0xffffff,.07,.37);walnut.map=new T.CanvasTexture(cn);walnut.map.colorSpace=T.SRGBColorSpace
+ const walnut=material(0xffffff,.02,.57);walnut.map=new T.CanvasTexture(cn);walnut.map.colorSpace=T.SRGBColorSpace;walnut.map.anisotropy=4
  function mesh(geo,mat,x,y,z,parent=gun){
   const m=new T.Mesh(geo,mat);parent.add(m);m.position.set(x,y,z);return m
  }
  function tube(r,len,x,y,z,mat,parent){
   const m=mesh(new T.CylinderGeometry(r,r,len,36),mat,x,y,z,parent);m.rotation.x=Math.PI/2;return m
  }
- function box(w,h,d,x,y,z,mat,parent){return mesh(new T.BoxGeometry(w,h,d),mat,x,y,z,parent)}
+ function box(w,h,d,x,y,z,mat,parent){return mesh(makeFPSBevelBox(T,w,h,d),mat,x,y,z,parent)}
  function oval(w,h,d,x,y,z,mat,parent){
   const m=mesh(new T.SphereGeometry(1,24,16),mat,x,y,z,parent);m.scale.set(w,h,d);return m
  }
@@ -494,10 +494,20 @@ function shotgun(T){
  const loop=new T.CatmullRomCurve3([V(0,-.05,-.17),V(0,-.084,-.164),V(0,-.084,-.115),V(0,-.049,-.103)])
  mesh(new T.TubeGeometry(loop,20,.004,10),iron,0,0,0)
  oval(.006,.016,.006,0,-.061,-.137,iron)
- let rig,body
+ // The old whole-body actor is kept solely for the introductory camera orbit.
+ // At the transition the dedicated continuous FPS rig takes over both hands.
+ const rig=makeFPSRig(T,scene,gun,'shotgun',pump)
+ let filmRig,body,filmParts=[],cinematic=true
+ rig.setVisible(false)
  function dress(images){
-  rig??=equipCiego(images,scene,gun,pump)
-  body=rig.body
+  if(filmRig)return
+  const existing=new Set();scene.traverse(o=>existing.add(o))
+  filmRig=equipCiego(images,scene,gun,pump);body=filmRig.body
+  scene.traverse(o=>{if(!existing.has(o)&&existing.has(o.parent))filmParts.push(o)})
+ }
+ function showFilm(active){
+  cinematic=active;for(const o of filmParts)o.visible=active
+  rig.setVisible(!active)
  }
  function orbit(t,eye){
   const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
@@ -506,14 +516,14 @@ function shotgun(T){
   camera.position.set(-r*Math.sin(a),-.19*(1-u)+.043*Math.sin(Math.PI*u),-r*Math.cos(a)-.19*ease((t-.58)/.19)*(1-ease((t-.86)/.14)))
   camera.lookAt(0,-.225*(1-u),-.095-.94*ease((t-.38)/.58))
   camera.fov=60;camera.updateProjectionMatrix()
+  showFilm(t<.84&&!!body)
   if(body){
-   body.visible=t<.84
    const low=1-ease((t-.29)/.42)
    gun.rotation.x-=.4*low
    gun.rotation.y+=.21*low
    gun.position.y-=.056*low
-   rig?.solve()
-   body.getObjectByName('Cabeza').rotation.y=.14*(1-u)
+   if(cinematic){filmRig.solve();body.getObjectByName('Cabeza').rotation.y=.14*(1-u)}
+   else rig.solve()
   }
   // Match the office camera to the view-model camera through the whole orbit.
   eye.position.add(camera.position.clone().applyQuaternion(eye.quaternion))
@@ -528,15 +538,18 @@ function shotgun(T){
  }
  return {
   dress,orbit,
-  animate(aspect,walk,cool,load,f,reduced){
+  animate(aspect,walk,cool,load,f,reduced,night=false,torch=false,player={},lightPulse=0){
    camera.aspect=aspect;camera.updateProjectionMatrix()
    const kick=reduced?0:Math.pow(cool/.82,7),slide=Math.max(0,1-Math.abs(cool-.4)*6)
    const sway=reduced?0:.004*Math.sin(walk),w=Math.min(1,aspect/.95)
-   gun.position.set(.158*w+sway,-.135+kick*.016-.029*!!load,-.085+kick*.072)
-   gun.rotation.set(.059+kick*.12-.095*!!load,.107*w,-.042-(load&&!reduced?.54:0))
+   const dip=reduced?0:Math.max(0,Math.sin(Math.PI*load/.51))
+   gun.scale.setScalar(cinematic?1:Math.max(.63,w))
+   gun.position.set(.158*w+sway,-.135+kick*.016-.027*dip+.004*Math.cos(walk)*(!reduced),-.085+kick*.072)
+   gun.rotation.set(.059+kick*.12-.095*dip,.107*w+sway*.5,-.042-.24*dip)
    pump.position.z=.087*slide
-   rig?.solve()
-   flame.visible=f>.19;flash.intensity=f*.85
+   if(cinematic)filmRig?.solve();else rig.solve({relax:dip,walk})
+   lighting.update(cinematic?false:night,torch,player,lightPulse,f)
+   flame.visible=f>.19;flash.intensity=f*.56
   },
   draw(renderer){
    const auto=renderer.autoClear;renderer.autoClear=false

@@ -23,8 +23,7 @@ window.loadDuo=(()=>{
   const uv=face.geometry.attributes.uv
   for(let j=0;j<=76;j++)for(let i=0;i<=96;i++)uv.setY(j*97+i,sample(contour,j/76*(contour.length-1))[0])
   for(const s of [-1,1]){
-   ball(head,skin,s*75,102,-7,14,30,17,.14*s)
-   ball(head,mat(m?0xcc8374:0x894834),s*81,103,1,6,19,10)
+   makeDetailedEar({T,head,grid,skin},s,75,102,-7,m?.86:1)
    if(m)ball(head,gold,s*78,76,6,5,6,5)
   }
   let threads=[]
@@ -37,15 +36,15 @@ window.loadDuo=(()=>{
    const shade=ctx.createLinearGradient(0,0,0,1024)
    for(const [t,col] of [[0,'#c39b77'],[.47,'#d7b490'],[.72,'#b89378'],[.88,'#896757'],[1,'#482f29']])shade.addColorStop(t,col)
    ctx.fillStyle=shade;ctx.fillRect(0,0,512,1024)
-   for(let i=0;i<1300;i++){
+   for(let i=0;i<670;i++){
     const x=rnd()*512,k=rnd()*9,p=rnd()*6
-    ctx.strokeStyle=rnd()<.48?'rgba(45,21,14,.15)':'rgba(255,235,195,.19)'
-    ctx.lineWidth=.6+rnd()*2.2
+    ctx.strokeStyle=rnd()<.48?'rgba(45,21,14,.09)':'rgba(255,235,195,.12)'
+    ctx.lineWidth=1.4+rnd()*2.1
     ctx.beginPath()
     for(let j=0;j<=64;j++)ctx.lineTo(x+k*sin(j*.135+p)+1.2*sin(j*.19+p),j*16)
     ctx.stroke()
    }
-   const hairMap=new T.CanvasTexture(cloth);hairMap.colorSpace=T.SRGBColorSpace
+   const hairMap=new T.CanvasTexture(cloth);hairMap.colorSpace=T.SRGBColorSpace;hairMap.anisotropy=8;hairMap.minFilter=T.LinearMipmapLinearFilter;hairMap.magFilter=T.LinearFilter
    threads=[0xfff8ef,0xe8e0db,0xd3c5be,0xfffcf8].map(color=>mat(color,.87,0,hairMap))
    function lock(rows,r,d,color,phase){
     grid(head,threads[color],12,40,(u,v)=>{

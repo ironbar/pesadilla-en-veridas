@@ -26,7 +26,7 @@ def serve(route):
     if name != "office.js":
         return route.fulfill(path=path)
     code = (path.read_text().replace("requestAnimationFrame(tick);", "")
-            .replace("if(post)post.draw();else renderer.render(world,eye);", "return;")
+            .replace("drawWorld();if(!exploring)combat.draw(renderer);", "return;")
             .replace("return game;", bridge))
     route.fulfill(body=code, content_type="application/javascript")
 

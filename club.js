@@ -8,10 +8,15 @@ window.club=(()=>{
  <div class="call"></div>
  <div class="guide"><kbd>W S</kbd> Acercar / alejar <kbd>A D</kbd> Rodear <kbd>J</kbd> Izquierda <kbd>K</kbd> Derecha <kbd>Espacio</kbd> Bloquear</div>
  <div class="pad"><div class="stick"><b></b></div><button data-hand="left">Izq.<br>Rápida</button><button data-hand="right">Der.<br>Fuerte</button><button data-hand="guard">Bloquear</button></div>
- <button class="exit">Menú</button>
+ <div class="club-actions"><button class="help" aria-label="Mostrar ayuda de controles" aria-expanded="false">?</button><button class="exit">Menú</button></div>
  <div class="intro"><div class="tag"></div><h2></h2></div>
  <div class="result" hidden><div class="tag"></div><h2></h2><button class="go"></button><button class="quit">Volver al menú</button></div>`
  const find=s=>view.querySelector(s),pad=find('.pad'),stick=find('.stick'),scores=view.querySelectorAll('section')
+ let guideShown=false,guideTimer;
+ function showGuide(on){guideShown=on;find('.guide').hidden=!on;find('.help').setAttribute('aria-expanded',String(on));find('.guide').textContent=compactControlTip('fight',view.classList.contains('touch'))}
+ function toggleGuide(){clearTimeout(guideTimer);showGuide(!guideShown)}
+ find('.help').onclick=toggleGuide;
+ new ResizeObserver(()=>{if(!view.hidden)view.style.setProperty('--club-score-bottom',Math.ceil(find('.score').getBoundingClientRect().bottom+7)+'px')}).observe(find('.score'));
  const names=Object.fromEntries(choices.map(o=>[o.dataset.enemy,o.textContent]))
  const api={active:false,enter},keys=new Set(),pointers=new Map()
  const {match,clamp}=duelRules,rounds=duelRules.order.length-1
@@ -55,7 +60,7 @@ window.club=(()=>{
   for(const b of pad.querySelectorAll('button'))b.classList.remove('down')
  }
  function leave(){
-  api.active=false;ticket++;cancelAnimationFrame(frameId);view.hidden=true;clear()
+  api.active=false;ticket++;cancelAnimationFrame(frameId);clearTimeout(guideTimer);view.hidden=true;clear()
   $('main').inert=false;items[selected].focus()
  }
  find('.exit').onclick=find('.quit').onclick=leave
@@ -63,7 +68,7 @@ window.club=(()=>{
   const n=++ticket
   chosen=id;round=0;api.active=true;view.hidden=false;$('main').inert=true
   view.classList.toggle('touch',matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0)
-  phase='loading';find('.intro').hidden=false;find('.intro h2').textContent='Preparando el círculo'
+  phase='loading';showGuide(false);clearTimeout(guideTimer);find('.intro').hidden=false;find('.intro h2').textContent='Preparando el círculo'
   find('.intro .tag').textContent='El club de la lucha'
   for(const o of [pad,find('.guide'),find('.score'),find('.result'),find('.call')])o.hidden=true
   try{
@@ -80,7 +85,7 @@ window.club=(()=>{
   find('.round span').textContent=(round+1)+' / '+rounds
   scores[0].querySelector('span').textContent=names[chosen];scores[1].querySelector('span').textContent=names[game.b.id]
   scores[0].querySelector('em').textContent='Tú';scores[1].querySelector('em').textContent='Rival'
-  find('.score').hidden=pad.hidden=find('.guide').hidden=find('.call').hidden=true
+  find('.score').hidden=pad.hidden=find('.call').hidden=true;showGuide(false)
   roar(.85);frameId=requestAnimationFrame(frame)
  }
  function result(){
@@ -98,7 +103,7 @@ window.club=(()=>{
   time+=dt;hold-=dt;shake-=dt;cheer-=dt
   if(phase==='intro'&&time>=2.6){
    phase='fight';time=0;find('.intro').hidden=true
-   find('.score').hidden=pad.hidden=find('.guide').hidden=find('.call').hidden=false
+   find('.score').hidden=pad.hidden=find('.call').hidden=false;showGuide($('#hud-hints').checked);clearTimeout(guideTimer);if($('#hud-hints').checked)guideTimer=setTimeout(()=>showGuide(false),4300)
    notice='¡A luchar!';hold=.6;bell()
   }
   if(phase==='fight'){
@@ -131,6 +136,7 @@ window.club=(()=>{
  addEventListener('keydown',e=>{
   if(!api.active)return
   if(e.code==='Escape'){leave();return}
+  if(e.code==='KeyI'&&!e.repeat){toggleGuide();return}
   if(phase==='result')return
   if(!['KeyW','KeyS','KeyA','KeyD','KeyJ','KeyK','KeyL','Space'].includes(e.code))return
   e.preventDefault();if(e.repeat)return

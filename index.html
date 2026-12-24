@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Pesadilla en Veridas</title>
-<link rel="stylesheet" href="menu.css?v=67">
+<link rel="stylesheet" href="menu.css?v=68">
 <div id="view" aria-hidden="true"><div id="scene"><i></i></div><canvas></canvas></div>
 <main>
 <h1>Pesadilla<br>en Veridas</h1>
@@ -15,7 +15,7 @@
 </nav>
 <nav id="developer" aria-label="Desarrollador" hidden>
 <div class="game-info">
-  <small id="game-version">Versión 67</small>
+  <small id="game-version">Versión 68</small>
   <a href="https://github.com/ironbar/pesadilla-en-veridas" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
 </div>
 <button data-action="adventure">Aventura</button>
@@ -26,6 +26,7 @@
 <button data-action="back">Volver al menú</button>
 </nav>
 <button id="sound"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="wave" d="M16 9l6 6m0-6-6 6"/></svg><span>Activar sonido</span></button>
+<button id="control-help" aria-haspopup="dialog">? Controles</button>
 </main>
 <dialog aria-labelledby="heading">
 <h2 id="heading"></h2>
@@ -33,6 +34,16 @@
 <label>Volumen <input type="range" min="0" max="100" id="volume"></label>
 <label>Relámpagos y cortes breves <input id="light" type="checkbox"></label>
 <label>Reducir movimiento <input id="reduce" type="checkbox"></label>
+<label>Opacidad de controles <input id="hud-opacity" type="range" min="40" max="95" value="66" aria-label="Opacidad de controles"></label>
+<label>Ayudas al empezar <input id="hud-hints" type="checkbox" checked></label>
+<details id="quality-diagnostic">
+ <summary>Diagnóstico de rendimiento</summary>
+ <p>Selecciona un perfil, recorre la misma vista del Explorador o el mismo asalto del Club y vuelve aquí. Compara los tiempos con la misma orientación y dispositivo.</p>
+ <dl id="quality-reading" aria-live="polite"></dl>
+ <p class="quality-caveat">Muestra local de hasta 160 fotogramas dibujados en la última escena del edificio o asalto del Club. RAF es el intervalo entre fotogramas; CPU mide el envío de dibujo, no el tiempo de GPU. Los contadores son recursos WebGL, no bytes de VRAM.</p>
+ <div class="quality-actions"><button id="quality-refresh" type="button">Actualizar</button><button id="quality-copy" type="button">Copiar JSON</button><button id="quality-save" type="button">Guardar JSON</button></div>
+ <p id="quality-notice" role="status"></p>
+</details>
 </section>
 <section hidden>
 <p>Concepto y dirección<br><strong>Guillermo Barbadillo</strong></p>
@@ -55,13 +66,16 @@
 <button data-enemy="manitas">El Manitas</button>
 <button data-enemy="paco">Paco</button>
 </section>
-<section id="visual-roadmap" aria-label="Mejoras gráficas previstas" tabindex="0" hidden></section>
+<section id="visual-roadmap" aria-label="Mejoras gráficas" tabindex="0" hidden></section>
+<section id="control-guide" aria-label="Guía de controles por modo" hidden></section>
 <button id="back">Volver al menú</button>
 </dialog>
 <div id="intro" hidden><p aria-live="polite"></p><button>Saltar</button></div>
-<script src="visual-roadmap.js?v=67"></script>
-<script src="roadmap.js?v=67"></script>
-<script src="menu.js?v=67"></script>
-<script src="three.min.js"></script><script src="scenery.js?v=61"></script><script src="gauntlet.js?v=65"></script><script src="combat.js?v=65"></script><script src="gonzalo.js?v=61"></script><script src="duo.js?v=42"></script><script src="forzudo.js?v=2"></script><script src="chef.js?v=61"></script><script src="ciego.js?v=61"></script><script src="jeque.js?v=46"></script><script src="paco.js?v=55"></script><script src="manitas.js?v=46"></script><script src="wind.js?v=44"></script><script src="hunt.js?v=63"></script><script src="vehicles.js?v=66"></script><link rel="stylesheet" href="explorer.css?v=1"><script src="explorer.js?v=6"></script><script src="survival.js?v=61"></script><link rel="stylesheet" href="rescue.css?v=49"><script src="rescue.js?v=62"></script><script src="breach.js?v=53"></script><script src="office.js?v=66"></script>
-<link rel="stylesheet" href="club.css?v=54"><script src="duel.js?v=54"></script><script src="ring.js?v=54"></script><script src="club.js?v=58"></script>
+<script src="visual-roadmap.js?v=68"></script>
+<script src="roadmap.js?v=68"></script>
+<script src="controls-guide.js?v=68"></script>
+<script src="menu.js?v=68"></script>
+<script src="three.min.js"></script><script src="fps-rig.js?v=68"></script><script src="face-performance.js?v=68"></script><script src="scenery.js?v=61"></script><script src="gauntlet.js?v=68"></script><script src="combat.js?v=68"></script><script src="gonzalo.js?v=68"></script><script src="duo.js?v=68"></script><script src="forzudo.js?v=2"></script><script src="chef.js?v=68"></script><script src="ciego.js?v=68"></script><script src="jeque.js?v=68"></script><script src="paco.js?v=55"></script><script src="manitas.js?v=46"></script><script src="wind.js?v=68"></script><script src="hunt.js?v=68"></script><script src="vehicles.js?v=68"></script><link rel="stylesheet" href="explorer.css?v=68"><script src="explorer.js?v=68"></script><script src="survival.js?v=68"></script><link rel="stylesheet" href="rescue.css?v=49"><script src="rescue.js?v=68"></script><script src="breach.js?v=53"></script><script src="office.js?v=68"></script>
+<link rel="stylesheet" href="club.css?v=54"><script src="duel.js?v=54"></script><script src="ring.js?v=68"></script><script src="club.js?v=68"></script>
+<link rel="stylesheet" href="hud.css?v=68">
 </html>

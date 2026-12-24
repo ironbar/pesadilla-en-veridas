@@ -1,79 +1,130 @@
-// Original articulated-looking gold power glove. All gems are independently charged.
+// Sculpted fantasy armour for the first-person view model. Gold plates wrap a
+// continuous padded glove and move with its fingers; gemstones retain six charges.
 window.makePowerGlove=function(T){
- const root=new T.Group(),stones=[],colors=[0x37a9ff,0xd947ff,0xff483a,0xffae24,0x53ff8f,0xffe26b]
- const metal=(color,metalness=.67,roughness=.32)=>new T.MeshStandardMaterial({color,metalness,roughness})
- const gold=metal(0xc58a32,.68),light=metal(0xffda83,.59),dark=metal(0x86501c,.63),joint=metal(0x33231b,.25,.71)
- function add(g,m,x,y,z,parent=root){
-  const o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o
+ const root=new T.Group(),stones=[],hinges=[],colors=[0x3c9bff,0xd66bff,0xff4245,0xffac32,0x52e897,0xffde55]
+ const metal=(color,metalness=.58,roughness=.38)=>new T.MeshStandardMaterial({color,metalness,roughness})
+ const gold=metal(0xb8833d),pale=metal(0xe3b96d,.6,.31),burnished=metal(0x986025,.53,.42)
+ const recess=metal(0x3f2618,.30,.70),leather=metal(0x302a2b,.03,.87),fabric=metal(0x303b4b,.02,.94)
+ function add(g,m,x=0,y=0,z=0,parent=root){const o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o}
+ function oval(x,y,z,rx,ry,rz,m,parent=root){const o=add(new T.SphereGeometry(1,28,18),m,x,y,z,parent);o.scale.set(rx,ry,rz);return o}
+ function lathe(profile,m,parent=root,depth=.78){
+  const o=add(new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),40),m,0,0,0,parent);o.scale.z=depth;return o
  }
- function armor(points,z,depth,m){
-  const shape=new T.Shape(points.map(([x,y])=>new T.Vector2(x,y)))
-  return add(new T.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelSize:.008,bevelThickness:.006,bevelSegments:3}),m,0,0,z)
+ function line(points,m,r=.0026,parent=root){
+  const curve=new T.CatmullRomCurve3(points.map(v=>new T.Vector3(...v)))
+  return add(new T.TubeGeometry(curve,Math.max(12,points.length*5),r,8,false),m,0,0,0,parent)
  }
- function oval(r1,r2,h,x,y,z,m,s=.75){
-  const o=add(new T.CylinderGeometry(r1,r2,h,32),m,x,y,z);o.scale.z=s;return o
+ // Closed domed plate: a broad curved surface, side walls and a fine bevel.
+ // Every boundary is shaded in 3D rather than a flat extruded shield.
+ function panel(points,base,dome,m,parent=root,trim=true){
+  const center=points.reduce((s,p)=>[s[0]+p[0]/points.length,s[1]+p[1]/points.length], [0,0])
+  const verts=[],idx=[],N=points.length,rings=[[1.02,-.008],[1,.001],[.90,.006],[.56,dome*.88],[.045,dome]]
+  for(let j=0;j<rings.length;j++){
+   const [r,h]=rings[j]
+   for(let i=0;i<N;i++){const p=points[i];verts.push(center[0]+(p[0]-center[0])*r,center[1]+(p[1]-center[1])*r,base+h+(p[2]||0)*r)}
+  }
+  for(let j=0;j<rings.length-1;j++)for(let i=0;i<N;i++){
+   const a=j*N+i,b=j*N+(i+1)%N,c=a+N,d=b+N;idx.push(a,b,d,a,d,c)
+  }
+  for(let i=1;i<N-1;i++){idx.push((rings.length-1)*N,(rings.length-1)*N+i,(rings.length-1)*N+i+1);idx.push(0,i+1,i)}
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setIndex(idx);geo.computeVertexNormals()
+  // Point order may vary between mirrored plate motifs. Render both sides for
+  // the solid bevel while keeping outward-facing normals on the sculpted face.
+  const test=new T.Vector3().fromBufferAttribute(geo.attributes.normal,(rings.length-2)*N)
+  if(test.z<0){const ix=geo.index.array;for(let i=0;i<ix.length;i+=3)[ix[i+1],ix[i+2]]=[ix[i+2],ix[i+1]];geo.computeVertexNormals()}
+  const mesh=add(geo,m,0,0,0,parent)
+  if(trim)line([...points,points[0]].map(([x,y,z=0])=>[x,y,base+.003+z]),pale,.0016,parent)
+  return mesh
  }
- function orb(x,y,z,rx,ry,rz,m){
-  const o=add(new T.SphereGeometry(1,24,16),m,x,y,z);o.scale.set(rx,ry,rz);return o
- }
- function line(points,m,r=.0026){
-  const p=points.map(v=>new T.Vector3(...v))
-  add(new T.TubeGeometry(new T.CatmullRomCurve3(p),Math.max(8,p.length*5),r,6,false),m,0,0,0)
- }
- // Flared cuff, recessed wrist, inset armor and raised metal trim.
- oval(.075,.118,.24,0,-.213,0,gold,.78)
- for(const [y,r] of [[-.335,.12],[-.316,.116],[-.107,.083],[-.088,.079]]){
-  oval(r,r,.012,0,y,0,light,.79)
- }
- armor([[-.089,-.303],[.089,-.303],[.061,-.125],[.037,-.102],[-.037,-.102],[-.061,-.125]],.055,.019,dark)
- armor([[-.067,-.287],[.067,-.287],[.042,-.133],[0,-.111],[-.042,-.133]],.077,.014,gold)
+ // A visible sleeve tapers under a solid inner cuff; no hollow floating glove.
+ lathe([[.090,-.71],[.094,-.65],[.087,-.53],[.080,-.43],[.075,-.33],[.073,-.26]],fabric)
+ lathe([[.089,-.48],[.092,-.44],[.085,-.39],[.100,-.36],[.105,-.33],[.093,-.31],[.071,-.19],[.068,-.10]],leather)
+ lathe([[.108,-.345],[.113,-.335],[.112,-.318],[.106,-.303],[.096,-.25],[.088,-.192],[.077,-.122],[.078,-.103],[.068,-.092]],gold)
+ for(const [y,r] of [[-.335,.114],[-.313,.110],[-.126,.079],[-.104,.080]])lathe([[r-.004,y-.006],[r,y-.002],[r,y+.003],[r-.004,y+.006]],pale)
+ // Recessed cuff panels, staggered layered facets and forged grooves.
+ const cuff=[[-.089,-.305,-.016],[.089,-.305,-.016],[.063,-.174,-.009],[.034,-.111,-.013],[-.034,-.111,-.013],[-.063,-.174,-.009]]
+ panel(cuff,.073,.018,burnished)
+ panel([[-.069,-.287,-.012],[.069,-.287,-.012],[.048,-.187,-.008],[0,-.139],[-.048,-.187,-.008]],.089,.018,gold)
  for(const s of [-1,1]){
-  line([[s*.067,-.288,.097],[s*.045,-.21,.105],[s*.039,-.14,.097]],light)
-  for(let i=0;i<5;i++){
-   const y=-.27+i*.027
-   line([[s*.052,y,.099],[s*.022,y+.015,.105],[s*.018,y+.028,.105]],dark,.002)
-  }
+  line([[s*.075,-.302,.069],[s*.060,-.236,.091],[s*.044,-.172,.092],[s*.031,-.132,.080]],pale,.0026)
+  for(let i=0;i<4;i++){const y=-.273+i*.026;line([[s*.047,y,.105],[s*.026,y+.012,.112],[s*.018,y+.022,.112]],recess,.0018)}
+  oval(s*.057,-.267,.101,.004,.004,.003,pale)
  }
- orb(0,-.065,0,.073,.085,.057,joint)
- orb(0,.027,0,.093,.122,.058,gold)
- armor([[-.082,-.034],[-.056,-.081],[0,-.094],[.056,-.081],[.082,-.034],[.093,.055],[.074,.095],[-.074,.095],[-.093,.055]],.041,.025,gold)
- for(const s of [-1,1])line([[s*.069,-.041,.077],[s*.077,.01,.079],[s*.077,.048,.077],[s*.054,.084,.078]],light,.003)
- // Closed fist: four individual knuckle shells and three plates per finger.
- for(let i=0;i<4;i++){
-  const x=-.063+i*.042,y=.147+[0,.017,.013,-.009][i]
-  orb(x,y,-.025,.023,.055,.047,joint)
+ const pivot=new T.Group(),hand=new T.Group();root.add(pivot);pivot.position.y=-.095;pivot.add(hand);hand.position.y=.095
+ // Continuous glove padding under individual curved hand and knuckle plates.
+ oval(0,-.055,0,.068,.094,.051,leather,hand)
+ oval(0,.026,-.008,.086,.099,.056,leather,hand)
+ oval(0,.045,-.002,.084,.085,.057,burnished,hand)
+ panel([[-.078,-.035,-.011],[-.061,-.078,-.015],[0,-.094,-.010],[.061,-.078,-.015],[.078,-.035,-.011],[.082,.055,-.014],[.054,.088,-.016],[-.054,.088,-.016],[-.082,.055,-.014]],.051,.032,gold,hand)
+ panel([[-.054,-.032,-.004],[0,-.058],[.054,-.032,-.004],[.046,.043,-.004],[0,.063],[-.046,.043,-.004]],.074,.020,burnished,hand)
+ for(const s of [-1,1]){
+  line([[s*.071,-.036,.058],[s*.061,.005,.075],[s*.063,.044,.070],[s*.044,.070,.055]],pale,.003,hand)
+  line([[s*.060,-.053,.052],[s*.042,-.030,.088],[s*.027,-.004,.095]],recess,.002,hand)
+ }
+ // Each finger has padded links, nested curved metal shells and a real hinge.
+ function finger(i){
+  const x=-.059+i*.039,y=.102+[.003,.011,.008,-.007][i],w=[.020,.021,.020,.017][i]
+  const knuckle=new T.Group();knuckle.position.set(x,y,-.002);hand.add(knuckle)
+  let joint=knuckle
+  const lengths=[.047,.034,.027]
   for(let j=0;j<3;j++){
-   const o=orb(x,y+.033-Math.pow(j,.9)*.026,.018-j*.034,.020,.027,.027,j%2?dark:gold)
-   o.rotation.x=-j*.55
+   const L=lengths[j]*(1-i*.035),ww=w*(1-.09*j)
+   oval(0,L*.43,0,ww,L*.61,.021-.0015*j,leather,joint)
+   oval(0,L*.51,.011,ww*.96,L*.50,.016,burnished,joint)
+   oval(0,L*.51,.015,ww*.80,L*.42,.015,j===0?gold:pale,joint)
+   line([[-ww*.70,L*.19,.027],[0,L*.09,.033],[ww*.70,L*.19,.027]],pale,.0018,joint)
+   if(j===0)oval(0,L*.77,.029,.008,.003,.0015,gold,joint)
+   const next=new T.Group();next.position.set(0,L*.82,-.006);joint.add(next)
+   hinges.push({node:joint,base:[-.12,-.57,-.76][j],factor:[.23,.29,.21][j]})
+   joint=next
   }
-  line([[x-.012,y+.044,.039],[x,y+.054,.041],[x+.012,y+.044,.039]],light)
+  knuckle.rotation.z=(i-1.5)*.045
  }
- const thumb=orb(.087,.009,-.018,.032,.072,.036,gold);thumb.rotation.z=.49
- orb(.107,.044,-.039,.028,.041,.032,dark).rotation.z=.77
- // Asymmetric constellation of six faceted gems with raised bezels.
+ for(let i=0;i<4;i++)finger(i)
+ const thumbJoint=new T.Group();thumbJoint.position.set(.072,-.018,-.003);hand.add(thumbJoint);thumbJoint.rotation.z=-.66
+ oval(0,.035,0,.025,.048,.023,leather,thumbJoint)
+ oval(0,.03,.011,.023,.042,.022,gold,thumbJoint)
+ const tip=new T.Group();thumbJoint.add(tip);tip.position.set(.003,.060,-.008)
+ oval(0,.018,0,.021,.031,.019,leather,tip);oval(0,.019,.012,.018,.026,.015,pale,tip)
+ hinges.push({node:thumbJoint,base:-.32,factor:.18},{node:tip,base:-.73,factor:.19})
+ // Jewel facets with an angular crown, girdle, pavilion and inset dark backing.
+ function cutGem(r,sx,sy){
+  const p=[],ix=[],N=8,rings=[[.72,-.008],[1,0],[.68,.012],[.39,.017]]
+  for(const [s,z] of rings)for(let i=0;i<N;i++){const a=i/N*Math.PI*2+Math.PI/8;p.push(r*s*Math.cos(a)*sx,r*s*Math.sin(a)*sy,z)}
+  for(let j=0;j<rings.length-1;j++)for(let i=0;i<N;i++){
+   const a=j*N+i,b=j*N+(i+1)%N,c=a+N,d=b+N;ix.push(a,b,c,b,d,c)
+  }
+  for(let i=1;i<N-1;i++)ix.push((rings.length-1)*N,(rings.length-1)*N+i,(rings.length-1)*N+i+1)
+  let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);g=g.toNonIndexed();g.computeVertexNormals();return g
+ }
  const canvas=document.createElement('canvas');canvas.width=canvas.height=64
  const c=canvas.getContext('2d'),g=c.createRadialGradient(32,32,1,32,32,32)
- g.addColorStop(0,'rgba(255,255,255,.85)');g.addColorStop(.24,'rgba(255,255,255,.28)');g.addColorStop(1,'rgba(255,255,255,0)')
- c.fillStyle=g;c.fillRect(0,0,64,64)
- const glow=new T.CanvasTexture(canvas)
- function gem(i,x,y,z,r){
-  const o=add(new T.TorusGeometry(r*.93,r*.19,10,26),light,x,y,z)
-  o.scale.y=1.15
-  const mat=new T.MeshStandardMaterial({color:colors[i],emissive:colors[i],emissiveIntensity:.13,roughness:.19,metalness:.18})
-  const stone=add(new T.IcosahedronGeometry(r,1),mat,x,y,z+.004);stone.scale.set(.83,1.08,.54)
+ g.addColorStop(0,'rgba(255,255,255,.82)');g.addColorStop(.24,'rgba(255,255,255,.25)');g.addColorStop(1,'rgba(255,255,255,0)')
+ c.fillStyle=g;c.fillRect(0,0,64,64);const glow=new T.CanvasTexture(canvas)
+ function gem(i,x,y,z,r,sx=1,sy=1){
+  const mount=new T.Group();mount.position.set(x,y,z);hand.add(mount)
+  oval(0,0,0,r*1.22*sx,r*1.22*sy,.010,recess,mount)
+  const frame=add(new T.TorusGeometry(r*.99,r*.16,10,40),pale,0,0,.004,mount);frame.scale.set(sx,sy,1)
+  const mat=new T.MeshPhysicalMaterial({color:colors[i],emissive:colors[i],emissiveIntensity:.13,roughness:.18,metalness:.18,clearcoat:1,clearcoatRoughness:.16})
+  add(cutGem(r*.91,sx,sy),mat,0,0,.005,mount)
+  for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4;oval(Math.cos(a)*r*sx,Math.sin(a)*r*sy,.006,.003,.003,.003,pale,mount)}
   const sprite=new T.Sprite(new T.SpriteMaterial({map:glow,color:colors[i],transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}))
-  sprite.position.set(x,y,z+.019);sprite.scale.setScalar(r*5);root.add(sprite)
+  sprite.position.set(0,0,.023);sprite.scale.setScalar(r*3.1);mount.add(sprite)
   stones.push({mat,sprite,color:new T.Color(colors[i])})
  }
- gem(0,-.06,.077,.075,.016);gem(1,-.02,.087,.078,.016);gem(2,.022,.087,.078,.016);gem(3,.061,.071,.075,.016)
- gem(4,.086,-.007,.065,.016);gem(5,-.009,-.016,.079,.031)
- function update(charge,pulse){
+ gem(0,-.058,.064,.071,.016,.86,1.08);gem(1,-.019,.083,.073,.016,.88,1.04);gem(2,.021,.083,.073,.016,.88,1.05);gem(3,.058,.064,.070,.016,.87,1.08)
+ gem(4,.080,-.008,.055,.017,.84,1.10);gem(5,0,-.013,.100,.027,.91,1.08)
+ const radiance=new T.PointLight(0xffcc66,0,.34,2);radiance.position.set(0,.015,.15);hand.add(radiance)
+ function update(charge,pulse,flex=0){
+  pivot.rotation.x=-.07-.14*flex;pivot.rotation.z=.035*flex
+  for(const h of hinges)h.node.rotation.x=h.base-h.factor*flex
   for(const [i,s] of stones.entries()){
    const active=i<charge
-   s.mat.color.copy(s.color).multiplyScalar(active?1:.27)
-   s.mat.emissiveIntensity=active?2.1+pulse*1.6:.035
-   s.sprite.material.opacity=active?.48+pulse*.45:0
+   s.mat.color.copy(s.color).multiplyScalar(active?1:.58)
+   s.mat.emissiveIntensity=active?1.5+pulse*1.45:.045
+   s.sprite.material.opacity=active?.32+pulse*.38:0
   }
+  radiance.intensity=(charge/6)*.022+pulse*.018
  }
  update(0,0)
  return {root,update}

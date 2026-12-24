@@ -31,11 +31,19 @@ function makeExplorer(root, go, capture, nudge){
  const panel=document.createElement('div')
  panel.id='survey'
  panel.innerHTML=`<select aria-label="Ir a una zona"><option value="">Ir a…</option></select>
- <label>FOV <input type="range" min="35" max="100" aria-label="Campo de visión vertical"></label>
- <button data-sun>Día exterior</button><button data-link>Copiar vista</button><button data-shot>Foto</button>
- <output></output><div class="flyKeys">WASD · Arrastra para mirar · Espacio / Q altura · Shift rápido · Alt lento · H ocultar</div>
+ <button data-clean aria-label="Ocultar los controles del explorador">Vista limpia</button><button data-shot>Foto</button>
+ <button data-more aria-controls="survey-secondary" aria-expanded="false">Más</button>
+ <div id="survey-secondary" hidden><label>FOV <input type="range" min="35" max="100" aria-label="Campo de visión vertical"></label>
+ <button data-sun>Día exterior</button><button data-link>Copiar vista</button><output></output></div>
  <div class="vertical"><button aria-label="Subir">▲</button><button aria-label="Bajar">▼</button></div>`
  root.append(panel)
+ const restore=document.createElement('button');restore.id='survey-restore';restore.textContent='Mostrar controles';restore.setAttribute('aria-label','Mostrar controles del explorador');restore.hidden=true;root.append(restore)
+ const more=panel.querySelector('[data-more]'),secondary=panel.querySelector('#survey-secondary');
+ more.onclick=()=>{secondary.hidden=!secondary.hidden;more.setAttribute('aria-expanded',String(!secondary.hidden));more.textContent=secondary.hidden?'Más':'Menos'};
+ if(matchMedia('(pointer:fine)').matches)more.click();
+ function setClean(on){root.classList.toggle('clean',on);restore.hidden=!on;if(on)nudge('clean')}
+ panel.querySelector('[data-clean]').onclick=()=>setClean(true);restore.onclick=()=>setClean(false);
+
  const list=panel.querySelector('select'),zoom=panel.querySelector('input'),out=panel.querySelector('output')
  views.forEach(([name,,y],i)=>list.add(new Option((y<0?'−1':y>3?'01':'00')+' · '+name,i)))
  list.onchange=()=>{
@@ -80,5 +88,5 @@ function makeExplorer(root, go, capture, nudge){
   limits.push([0,1])
   if(a.length===9&&a.every((n,i)=>Number.isFinite(n)&&n>=limits[i][0]&&n<=limits[i][1]))return a
  }
- return {update,fromURL}
+ return {update,fromURL,setClean}
 }

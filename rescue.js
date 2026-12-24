@@ -73,6 +73,27 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
  }
  const exit=point(17.42,21.04);gate.position.set(exit.x,.028,exit.z)
  let ticket=0,built,active=false,site,last=-1,hostage,boss,awake=false
+ // Light the two actors like a security-camera shot instead of blowing out the
+ // rear wall with the player's flashlight. Detach when the film ends.
+ const filmKey=new T.DirectionalLight(0xffe6ca,1.56),filmFill=new T.DirectionalLight(0xa6c8ed,.72),filmRim=new T.DirectionalLight(0xffd2a1,.56)
+ let filmLighting=null;
+ function filmLight(y){
+  if(!filmLighting){
+   filmLighting=[uniforms.dim.value,uniforms.flashlight.value];
+   for(const l of [filmKey,filmFill,filmRim])world.add(l,l.target);
+  }
+  uniforms.dim.value=.58;uniforms.flashlight.value=.09;
+  const {x,z}=site;
+  filmKey.position.set(x+2.6,y+2.55,z+1.4);filmKey.target.position.set(x,y+1.3,z);
+  filmFill.position.set(x+1.4,y+1.55,z-2.3);filmFill.target.position.set(x,y+1.6,z);
+  filmRim.position.set(x-1.6,y+2.6,z+.2);filmRim.target.position.set(x,y+1.5,z);
+ }
+ function endFilmLight(){
+  if(!filmLighting)return;
+  [uniforms.dim.value,uniforms.flashlight.value]=filmLighting;filmLighting=null;
+  for(const l of [filmKey,filmFill,filmRim])world.remove(l,l.target);
+ }
+
  let elapsed,film,loaded,skip,canTalk,found,queued,cool,ammo,loading,lives,immune,notice,mark,kills
  const ray=new T.Raycaster(),casualties=[]
  function say(text,seconds=1.6){info.textContent=text;notice=seconds}
@@ -102,7 +123,7 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
   }
  }
  function stop(){
-  ticket++;active=false;mode.intro=false;mode.ready=null;mode.flash=0
+  endFilmLight();ticket++;active=false;mode.intro=false;mode.ready=null;mode.flash=0
   ui.hidden=true;gate.visible=false
   root.classList.remove('opening','rescuing')
   eye.fov=72;eye.updateProjectionMatrix()
@@ -127,7 +148,7 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
   })
  }
  function finish(win,reason){
-  mode.over=true;mode.intro=false;gate.visible=false;end.hidden=false;feed.hidden=hud.hidden=true
+  endFilmLight();mode.over=true;mode.intro=false;gate.visible=false;end.hidden=false;feed.hidden=hud.hidden=true
   root.classList.remove('opening')
   if(document.pointerLockElement)document.exitPointerLock()
   get('.finish div').textContent=win?'EXTRACCIÓN COMPLETADA':'OPERACIÓN FALLIDA'
@@ -163,6 +184,7 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
   if(!loaded)return
   film+=dt
   if(skip||film>6.1){
+   endFilmLight();
    mode.intro=false;feed.hidden=true;hud.hidden=false;root.classList.remove('opening')
    eye.fov=72;eye.updateProjectionMatrix();mode.ready?.();mode.ready=null
    for(const e of live)e.root.visible=e.shadow.visible=false
@@ -170,23 +192,33 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
   }
   for(const l of [-1,0,1])floors[l].building.visible=l===site.l
   const smooth=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)}
-  const catchUp=smooth((film-.5)/1.9),pull=smooth((film-2.25)/.72)
-  const y=site.l*rise,close=smooth((film-3.1)/2.6)
+  const catchUp=smooth((film-.45)/1.55),threat=smooth((film-1.3)/1.02),recoil=smooth((film-2.09)/.47),settle=smooth((film-2.62)/1.28),scan=smooth((film-4.72)/.85)
+  const y=site.l*rise,close=smooth((film-3.15)/2.6);
+  filmLight(y);
   const set=(e,offset,yaw,walk,swing,look)=>{
-   const {x,z}=e.p;e.root.visible=e.shadow.visible=true
-   e.root.position.set(x+offset,y,z);e.root.rotation.set(0,yaw,0)
-   e.shadow.position.set(x+offset,y+.018,z)
-   e.model.pose(film,film*9,walk,0,swing,1.7,look)
-  }
-  set(hostage,.24*(1-pull),1.5+.32*pull,Math.sin(pull*Math.PI)*.65,0,-.52*pull)
-  set(boss,-.63*(1-catchUp),1.04+.33*close,Math.sin(catchUp*Math.PI),.41*smooth((film-1.6)/.78),.03*close)
-  hostage.root.rotation.x=.14*pull+.026*Math.sin(film*5)
-  for(const a of hostage.model.anatomy)if(a.type==='arm')a.node.parent.rotation.x=-.24-2.08*pull
+   const {x,z}=e.p;e.root.visible=e.shadow.visible=true;
+   e.root.position.set(x+offset,y,z);e.root.rotation.set(0,yaw,0);
+   e.shadow.position.set(x+offset,y+.018,z);
+   e.model.pose(film,film*9,walk,0,swing,1.7,look);
+  };
+  // The hostage scans the room, notices the captor, flinches asymmetrically
+  // and keeps one hand forward to defend while the other stays close to her body.
+  const anxious=.28+.64*recoil-.18*settle;
+  set(hostage,.20*(1-recoil)-.06*settle,1.43-.12*recoil+.23*scan,Math.sin(recoil*Math.PI)*.52,0,-.14-.25*recoil+.2*scan);
+  const captiveRig=hostage.model;
+  captiveRig.facePose?.(film,{effort:.28+threat*.12,alarm:anxious,speech:film<2.3?.83:0,look:-.48*recoil+.25*scan,direct:true});
+  const brace=recoil*(1-.18*settle),guard=threat*.32+brace;
+  captiveRig.actingArms?.([-.32-.72*guard,-.39-.58*guard,.22+.13*brace,.17,.1],[-.12-.45*brace,-.28-.77*brace,-.19-.11*brace,.33,-.18]);
+  hostage.root.rotation.set(.035+.12*brace-.08*settle,hostage.root.rotation.y,-.045*brace+.02*Math.sin(film*4));
+  // Victor advances and raises the accessory in a different, deliberate beat.
+  set(boss,-.58*(1-catchUp),1.04+.21*threat+.14*close,Math.sin(catchUp*Math.PI),.39*threat+.095*settle,.13+.14*close);
+  boss.model.facePose?.(film,{effort:.2+.66*threat,alarm:.19*recoil,speech:film>2.3&&film<4.8?.84:0,look:-.12-.25*close,direct:true});
+  boss.root.rotation.z=.026*Math.sin(film*2.7)*threat;
   if(!awake&&film>2.25){awake=true;fx('victor',0)}
-  const width=Math.max(1,1/eye.aspect)
-  eye.fov=54;eye.updateProjectionMatrix()
-  eye.position.set(site.x+(2.36-1.16*close)*Math.min(1.5,width),y+1.73-.21*close,site.z-.12-.55*close)
-  eye.lookAt(site.x-.19,y+1.25+.32*close,site.z-.12-.19*close)
+  const width=Math.max(1,1/eye.aspect);
+  eye.fov=52;eye.updateProjectionMatrix();
+  eye.position.set(site.x+(2.44-1.10*close)*Math.min(1.5,width),y+1.67-.08*close,site.z-.24-.52*close);
+  eye.lookAt(site.x-.2,y+1.22+.32*close,site.z-.12-.14*close);
   get('.caption').textContent=film<2.3?'María · ¿Hay alguien ahí?':film<4.8?'Víctor · ¡Quietecita! De aquí no sales.':'Encuentra a María. Sácala de aquí.'
  }
  // Pool one short-lived visual cue per guard. Depth testing hides it behind walls.
@@ -265,7 +297,7 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
    mark=.18
   }
  }
- function tick(dt,camera,unused,player,door,blocked,night,torch,walk){
+ function tick(dt,camera,unused,player,door,blocked,night,torch,walk,lightPulse=0){
   if(mode.intro){opening(dt);return true}
   if(!active||mode.over)return true
   elapsed+=dt;immune-=dt;notice-=dt;mark-=dt;cool=Math.max(0,cool-dt);mode.flash=Math.max(0,mode.flash-dt*2)
@@ -291,7 +323,7 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
   status.textContent='♥ '.repeat(lives)
   ammoLabel.textContent=loading?'Recargando…':ammo+' / 12  ·  R'
   get('.dot').classList.toggle('marked',mark>0)
-  gun.animate(eye.aspect,walk,cool,loading,reduce.checked)
+  gun.animate(eye.aspect,walk,cool,loading,reduce.checked,night,torch,player,lightPulse)
   return true
  }
  function draw(renderer){if(!mode.over&&!mode.intro)gun.draw(renderer)}
@@ -299,17 +331,17 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
 }
 
 function makeSuppressedPistol(T){
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.01,2)
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.01,4)
  const hand=new T.Group(),slide=new T.Group()
- scene.add(hand,new T.HemisphereLight(0xd0eaff,0x646476,1.4));hand.add(slide)
- const key=new T.DirectionalLight(0xffe6c6,2.4);key.position.set(-2,3,1);scene.add(key)
- const mat=(color,shine=15)=>new T.MeshPhongMaterial({color,shininess:shine})
- const steel=mat(0x394551,64),frame=mat(0x191f27),rubber=mat(0x11151b,3),brass=mat(0x98734a)
+ scene.add(hand);hand.add(slide)
+ const lighting=makeFPSLighting(T,scene)
+ const mat=(color,roughness=.55,metalness=.1)=>new T.MeshStandardMaterial({color,roughness,metalness})
+ const steel=mat(0x414951,.41,.42),frame=mat(0x272b31,.55,.27),rubber=mat(0x1d2226,.81,0),brass=mat(0x987b56,.45,.39)
  const dot=new T.MeshBasicMaterial({color:0xbaffd0})
  function add(parent,geo,m,x,y,z){
   const part=new T.Mesh(geo,m);part.position.set(x,y,z);parent.add(part);return part
  }
- function box(m,x,y,z,w,h,d,parent=hand){return add(parent,new T.BoxGeometry(w,h,d),m,x,y,z)}
+ function box(m,x,y,z,w,h,d,parent=hand){return add(parent,makeFPSBevelBox(T,w,h,d),m,x,y,z)}
  function pipe(m,r,d,z){add(hand,new T.CylinderGeometry(r,r,d,24),m,0,.002,z).rotation.x=Math.PI/2}
  box(frame,0,-.038,-.426,.061,.042,.216)
  box(steel,0,0,-.43,.058,.049,.245,slide)
@@ -329,16 +361,17 @@ function makeSuppressedPistol(T){
  box(frame,0,-.077,-.464,.013,.047,.01)
  box(frame,0,-.098,-.433,.013,.009,.064)
  box(steel,0,-.069,-.422,.009,.03,.008).rotation.x=.32
- let rig
+ const rig=makeFPSRig(T,scene,hand,'pistol')
  return {
-  dress(images){rig??=equipCiego(images,scene,hand)},
-  animate(aspect,walk,cool,load,reduce){
+  dress(){},
+  animate(aspect,walk,cool,load,reduce,night=false,torch=false,player={},lightPulse=0){
    camera.aspect=aspect;camera.updateProjectionMatrix()
-   const kick=reduce?0:(cool/.265)**3,dip=reduce?0:Math.sin(Math.PI*load/1.35)
-   const width=Math.min(1,aspect)
-   hand.position.set(.138*width,-.121-.048*dip+(reduce?0:.006*Math.sin(walk)),-.153+.027*kick-.06*(1-width))
-   hand.rotation.set(.072+.088*kick,.153*width,.51*dip)
-   slide.position.z=kick*.038;rig?.solve()
+   const kick=reduce?0:(cool/.265)**3,dip=reduce?0:Math.max(0,Math.sin(Math.PI*load/1.35))
+   const width=Math.min(1,aspect),sway=reduce?0:.004*Math.sin(walk)
+   hand.scale.setScalar(Math.max(.65,width))
+   hand.position.set(.153*width+sway,-.134-.048*dip+(reduce?0:.006*Math.sin(walk)),-.153+.027*kick-.06*(1-width))
+   hand.rotation.set(.072+.088*kick,.153*width+sway*.55,.27*dip)
+   slide.position.z=kick*.038;rig.solve({relax:dip,walk});lighting.update(night,torch,player,lightPulse,kick*.25)
   },
   draw(renderer){
    const clear=renderer.autoClear;renderer.autoClear=false

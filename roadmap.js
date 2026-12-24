@@ -13,10 +13,10 @@ function renderVisualRoadmap(){
   host.append(element('p','No se ha podido cargar el roadmap gráfico.'));
   return;
  }
- const count=data.groups.reduce((n,g)=>n+g.items.length,0);
+ const count=data.groups.reduce((n,g)=>n+g.items.length,0),done=data.groups.reduce((n,g)=>n+g.items.filter(i=>['done','complete','completed'].includes(i.status)).length,0),pending=count-done;
  const intro=element('div',undefined,'roadmap-intro');
- intro.append(element('p',`Revisión v${data.reviewedVersion} · ${count} ${count===1?'mejora pendiente':'mejoras pendientes'}`,'roadmap-kicker'),
-  element('p','Ordenadas por impacto visual, no por fecha. Es una propuesta: las mejoras aún no están implementadas.'),
+ intro.append(element('p',`Revisión v${data.reviewedVersion} · ${pending} ${pending===1?'mejora pendiente':'mejoras pendientes'}${done?' · '+done+' completadas':''}`,'roadmap-kicker'),
+  element('p',done?'Ordenadas por impacto visual. Las mejoras completadas se muestran con su estado y las comprobaciones previstas.':'Ordenadas por impacto visual, no por fecha. Es una propuesta: las mejoras aún no están implementadas.'),
   element('p','P0 · primero   /   P1 · siguiente   /   P2 · pulido posterior. Esfuerzo: S · pequeño, M · medio, L · grande.','roadmap-legend'));
  host.append(intro);
  for(const group of data.groups){
@@ -31,11 +31,14 @@ function renderVisualRoadmap(){
    if(item.id)entry.id='roadmap-'+item.id;
    const meta=element('div',undefined,'roadmap-meta');
    meta.append(element('span',item.area||'Calidad visual'),element('span',`${item.effort||'—'} · Esfuerzo`),element('span',item.evidence||'Por comprobar'));
+   const completed=['done','complete','completed'].includes(item.status);
+   if(completed){entry.classList.add('roadmap-done');meta.append(element('span','✓ Completada','roadmap-status'))}
    entry.append(meta,element('h4',item.title),element('p',item.location,'roadmap-location'));
    const details=element('dl');
    for(const [label,value] of [['Hallazgo',item.problem],['Mejora propuesta',item.improvement],['Cómo comprobarlo',item.acceptance]]){
     details.append(element('dt',label),element('dd',value));
    }
+   if(completed&&typeof item.implementation==='string'&&item.implementation.trim())details.append(element('dt','Implementado en v68'),element('dd',item.implementation));
    entry.append(details);
    // Only existing in-game camera bookmarks, never arbitrary navigation.
    const view=(item.view||'').match(/^(?:index\.html)?(#vista=-?[\d.,-]+)$/);

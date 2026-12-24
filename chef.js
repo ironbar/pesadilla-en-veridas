@@ -45,6 +45,7 @@ function face(u,v,col){
  return rgb.map(k=>k*(1.05+.15*G(112,458,50,18)))
 }
 mapped(head,108,90,2560,1152,face,.88)
+const facePose=makeFacePerformance(T,head.children[0],'chef')
 for(let side of [-1,1]){
  mapped(head,42,32,256,256,(u,v,col)=>{
  let a=(u-.5)*2*pi,t=(v-.5)*pi,z=1046+62*sin(a)*cos(t)-14*sin(t),y=516-100*sin(t)
@@ -210,6 +211,7 @@ const bladeOwner=anatomy.find(a=>a.weapon).weapon
 function pose(t,phase,move,run,attack,range,look){
  const ease=x=>.5-.5*cos(pi*cl(x))
  const lift=ease(attack/.45),strike=ease((attack-.45)/.18),rest=ease((attack-.68)/.64)
+ facePose(t,{effort:Math.max(move*.24,lift*.8,strike*.8),look:look*.7})
  strands.visible=range<5.6
  head.rotation.y=look;head.rotation.x=.09+.025*sin(t*2)
  for(const {o,side,arm} of limbs){
@@ -225,5 +227,5 @@ function rest(u){
   o.rotation.x+=(arm?(side<0?.34:.26):.082)*u
  }
 }
-return {root,pose,anatomy,kitchen:true,rest}
+return {root,pose,facePose,anatomy,kitchen:true,rest}
 }

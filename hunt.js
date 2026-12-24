@@ -589,6 +589,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   if(root.visible){
    pose(time,phase,health.legs||health.pickup?0:Math.min(1,speed/(chef?.78:1.24)),health.legs?0:run,attack,range,seen&&clear?Math.max(-.6,Math.min(.6,angleDiff(aim-angle))):.11*Math.sin(time*1.8))
    // A disarmed zombie has to get close enough to lunge head first.
+   if(actor.facePose&&(health.stun||escort||seen&&clear))actor.facePose(time,{effort:Math.min(1,attack*.75+run*.45),alarm:health.stun?.78:escort?.35:.18,look:seen&&clear?Math.max(-1,Math.min(1,angleDiff(aim-angle))):0});
    if(lunge&&attack&&spine)spine.rotation.x+=.59*Math.exp(-((attack-.60)**2)/.033)
    if(lunge&&attack&&!spine)root.rotation.x=.24*Math.exp(-((attack-.60)**2)/.033)
    else if(health.stun)root.rotation.x=-.12*Math.sin(Math.min(1,health.stun/.42)*Math.PI)

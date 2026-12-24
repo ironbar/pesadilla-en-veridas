@@ -15,13 +15,17 @@ with sync_playwright() as pw:
         page.goto(url)
         data = page.evaluate('VISUAL_ROADMAP')
         items = [item for group in data['groups'] for item in group['items']]
-        assert len({i['id'] for i in items})==len(items)>2
+        assert len({i['id'] for i in items})==len(items)>=29
+        completed=[i for i in items if i.get('status')=='done']
+        assert len(completed)>=29 and all(i.get('implementation') for i in completed)
         assert [g['priority'] for g in data['groups']]==['P0','P1','P2']
         assert all(i['effort'] in ('S','M','L') and all(i.get(k) for k in ('title','area','location','problem','improvement','acceptance','evidence')) for i in items)
         page.locator('[data-action=developer]').click()
         page.locator('[data-action=roadmap]').click()
         host=page.locator('#visual-roadmap')
         assert host.locator('.roadmap-entry').count()==len(items)
+        assert host.locator('.roadmap-done').count()==len(completed)
+        assert f'{len(completed)} completadas' in host.locator('.roadmap-kicker').inner_text()
         assert host.evaluate('el=>el.scrollHeight>el.clientHeight&&el.scrollWidth<=el.clientWidth+1')
         assert host.locator('.roadmap-entry').first.is_visible()
         assert host.locator('.roadmap-entry').first.locator('h4').inner_text()==items[0]['title']

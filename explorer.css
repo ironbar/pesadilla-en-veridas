@@ -1,4 +1,4 @@
-#survey,#floor.exploring :is(#aim,#strike,footer),#floor.clean :is(header,#survey,aside,#pcAction){display:none}
+#survey,#floor.exploring :is(#aim,#strike),#floor.clean :is(header,#survey,aside,#pcAction,footer){display:none}
 #floor.exploring:not(.clean) #survey{position:absolute;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;bottom:3%;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;gap:5px 9px;padding:10px 12px;background:#090e13e8;border:1px solid #ffffff24;border-radius:6px;box-sizing:border-box;font:13px system-ui}
 #survey select,#floor #survey button{color:#fff;background:#293039;font:17px Bebas;letter-spacing:.06em;padding:8px 11px;border:0;border-radius:3px;cursor:pointer}
 #floor #survey button:hover,#floor #pcAction:hover{background:#86312e}
@@ -19,3 +19,26 @@
  #floor.exploring aside{bottom:125px}
 }
 @media(max-height:500px){#floor.exploring aside{bottom:85px}#survey output{font-size:10px}}
+
+/* A full clean view is available on touch; only the unobtrusive restore tab remains. */
+#survey-restore{display:none}
+#floor.exploring.clean #survey-restore:not([hidden]){display:block;position:absolute;top:max(8px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));min-height:44px;padding:8px 14px;background:#08121aaa;border:1px solid #dce5ed55;border-radius:5px;font:17px Bebas;letter-spacing:.05em;opacity:.76;z-index:15}
+#floor.exploring.clean #survey-restore:is(:hover,:focus-visible){opacity:1}
+#floor.exploring:not(.clean) #survey{gap:5px;padding:6px;bottom:max(8px,env(safe-area-inset-bottom));border-radius:5px;background:#08131cdd;max-width:calc(100vw - 24px);width:max-content;z-index:3}
+#floor.exploring #survey select,#floor.exploring #survey button{min-width:44px;min-height:44px;font-size:16px;padding:7px 10px;border:1px solid #b7c8d34f;pointer-events:auto}
+#floor.exploring #survey select{max-width:min(35vw,180px)}
+#survey-secondary{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;max-width:100%}
+#survey-secondary[hidden]{display:none}
+#survey-secondary output{font-size:11px}
+#floor.exploring #survey [data-more][aria-expanded=true]{background:#5b4330}
+#floor.exploring #survey [data-clean]{background:#314b55}
+#floor.exploring #survey .vertical{right:0;bottom:calc(100% + 6px);gap:5px}
+#floor.exploring #survey .vertical button{min-width:44px;min-height:44px;padding:0}
+@media(pointer:coarse){
+ #floor.exploring:not(.clean) #survey{max-width:calc(100vw - 14px);width:max-content;justify-content:center;left:50%;bottom:max(7px,env(safe-area-inset-bottom));z-index:3}
+ #floor.exploring:not(.clean) aside{bottom:calc(max(7px,env(safe-area-inset-bottom)) + 62px);left:max(12px,env(safe-area-inset-left))}
+ #floor.exploring:has(#survey-secondary:not([hidden])) aside{bottom:calc(max(7px,env(safe-area-inset-bottom)) + 124px)}
+ #floor.exploring #survey-secondary{width:100%;max-width:100%}
+ #floor.exploring #survey select,#floor.exploring #survey button{font-size:15px;padding:5px 6px}
+ #floor.exploring #survey input{width:64px}
+}

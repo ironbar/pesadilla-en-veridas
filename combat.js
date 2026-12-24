@@ -374,20 +374,26 @@ window.makeAxe=function(T,hud,screen,fx,floors){
  let weapon=blade
  const layer=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.01,5)
  const axe=new T.Group();layer.add(axe)
- const sun=new T.DirectionalLight(0xffe7ca,2.2)
- sun.position.set(-3,5,4)
- const ambient=new T.HemisphereLight(0xc6ddff,0x826655,1.7)
- layer.add(ambient,sun)
+ const lighting=makeFPSLighting(T,layer)
+ // Lightly mottled enamel and satin metal: small finish variation, not damage.
+ const wearCanvas=document.createElement('canvas');wearCanvas.width=wearCanvas.height=128
+ const wearContext=wearCanvas.getContext('2d');wearContext.fillStyle='#dedede';wearContext.fillRect(0,0,128,128)
+ let paintSeed=927;const paintRand=()=>((paintSeed=Math.imul(paintSeed,1664525)+1013904223>>>0)/4294967296)
+ for(let n=0;n<380;n++){
+  wearContext.fillStyle=n%4?'#ffffff':'#b9b9b9';wearContext.globalAlpha=.12+.15*paintRand()
+  wearContext.fillRect(paintRand()*128,paintRand()*128,1+paintRand()*3,.7+paintRand()*1.5)
+ }
+ const wearMap=new T.CanvasTexture(wearCanvas);wearMap.colorSpace=T.SRGBColorSpace;wearMap.anisotropy=4
  function mesh(g,c,x,y,z,metal=0){
-  const o=new T.Mesh(g,new T.MeshStandardMaterial({color:c,metalness:metal,roughness:.43}))
+  const o=new T.Mesh(g,new T.MeshStandardMaterial({color:c,metalness:metal,roughness:metal>.3?.36:.51,map:wearMap}))
   o.position.set(x,y,z);axe.add(o);return o
  }
  function band(y,h,r,c){const o=mesh(new T.CylinderGeometry(r,r,h,20),c,0,y,0);o.scale.z=.74}
  function plate(points,depth,color,metal){
   const shape=new T.Shape(points.map(([x,y])=>new T.Vector2(x,y)))
-  return mesh(new T.ExtrudeGeometry(shape,{depth,bevelSize:.002,bevelThickness:.002,bevelSegments:3}),color,0,.327,-depth/2,metal)
+  return mesh(new T.ExtrudeGeometry(shape,{depth,bevelSize:.0034,bevelThickness:.003,bevelSegments:4}),color,0,.327,-depth/2,metal)
  }
- const red=0xc22213,iron=0x292c30
+ const red=0xa53727,iron=0x30343a
  band(.232,.244,.021,red);band(.017,.248,.019,iron)
  for(let j=0;j<16;j++)band(-.097+j*.015,.005,.020,0x16191e)
  for(let j=0;j<3;j++)band(.15+j*.011,.006,.022,0xf3cb61)
@@ -402,16 +408,22 @@ window.makeAxe=function(T,hud,screen,fx,floors){
  const profile=[[0,-.139],[.021,-.139],[.026,-.135],[.026,-.122],[.017,-.115],[.016,.12],[.019,.2],[.03,.39],[.036,.49],[.038,.64],[.037,.667],[.034,.678],[.025,.681],[0,.681]]
  const wood=document.createElement('canvas');wood.width=512;wood.height=1024
  const c=wood.getContext('2d')
- c.fillStyle='#dca36a';c.fillRect(0,0,512,1024)
- for(let i=0;i<220;i++){
-  c.strokeStyle=i%3?'#71391333':'#ffdfaa60';c.lineWidth=.5+(i%7)*.21
-  const x=i*2.35
+ const timber=c.createLinearGradient(0,0,512,0);timber.addColorStop(0,'#a68158');timber.addColorStop(.24,'#c7a779');timber.addColorStop(.61,'#b99364');timber.addColorStop(1,'#a68158')
+ c.fillStyle=timber;c.fillRect(0,0,512,1024)
+ for(let i=0;i<230;i++){
+  const x=i*2.24,phase=paintRand()*6.28
+  c.strokeStyle=i%4?'#62432624':'#ecd8b948';c.lineWidth=.6+(i%8)*.21
   c.beginPath();c.moveTo(x,0)
-  c.bezierCurveTo(x+21*Math.sin(i*.11),200,x-14,450,x+10*Math.cos(i*.18),1024);c.stroke()
+  for(let y=16;y<=1024;y+=16)c.lineTo(x+8*Math.sin(y*.0045+phase)+4*Math.sin(y*.011+i*.035),y)
+  c.stroke()
+ }
+ for(let i=0;i<12;i++){
+  const x=paintRand()*512,y=paintRand()*1024
+  c.strokeStyle='#70503335';c.lineWidth=.7;c.beginPath();c.ellipse(x,y,1+7*paintRand(),8+30*paintRand(),.10,0,Math.PI*2);c.stroke()
  }
  const maple=new T.CanvasTexture(wood);maple.colorSpace=T.SRGBColorSpace
  const barrel=new T.Mesh(new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),40),
-  new T.MeshStandardMaterial({map:maple,roughness:.36}))
+  new T.MeshStandardMaterial({map:maple,roughness:.53,metalness:.015}))
  bat.add(barrel)
  function wrap(y,r,h,color){
   const ring=new T.Mesh(new T.CylinderGeometry(r,r,h,32),new T.MeshStandardMaterial({color,roughness:.53}))
@@ -423,13 +435,10 @@ window.makeAxe=function(T,hud,screen,fx,floors){
  wrap(.493,.0367,.019,0x811a14);wrap(.514,.0369,.006,0x411a13)
  wrap(.643,.0385,.007,0x811a14)
  const glove=makePowerGlove(T);layer.add(glove.root);glove.root.visible=false
- let rig,loading
- function dress(){
-  if(!loading)loading=office.loadCiego().then(images=>{
-   rig=equipCiego(images,layer,axe,null,true)
-   last=null
-  }).catch(err=>{loading=null;console.error(err)})
- }
+ const axeRig=makeFPSRig(T,layer,hatchet,'axe'),batRig=makeFPSRig(T,layer,bat,'bat')
+ let equipAge=.3,lastLook=new T.Quaternion(),lookReady=false,turnX=0,turnY=0
+ const lookDelta=new T.Quaternion(),lookEuler=new T.Euler()
+ function dress(){lookReady=false;turnX=turnY=0}
  const ui=document.createElement('div')
  ui.innerHTML=`<style>
  #aim{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;width:5px;height:5px;border-radius:50%;background:white;box-shadow:0 0 0 1px #0009,0 0 6px #000}
@@ -451,7 +460,7 @@ window.makeAxe=function(T,hud,screen,fx,floors){
  let elapsed=1,target=null,enabled=false,message='',hold=0,pending=null,last=null
  button.onpointerdown=e=>{e.preventDefault();strike()}
  const swap=ui.querySelector('#swapWeapon'),meter=ui.querySelector('#gemCharge')
- function showCharge(){meter.textContent='Gemas · '+charge+'/6'}
+ function showCharge(){meter.textContent='Gemas · '+charge+'/6';meter.dataset.charge=charge}
  function energize(){
   const full=charge===6
   charge=full?0:charge+1;pulse=1;showCharge()
@@ -460,6 +469,7 @@ window.makeAxe=function(T,hud,screen,fx,floors){
 
  function equip(next){
   weapon=next;bat.visible=next===baseball;hatchet.visible=next===blade;glove.root.visible=next===gauntlet;axe.visible=next!==gauntlet;meter.hidden=next!==gauntlet;showCharge()
+  axeRig.setVisible(next===blade);batRig.setVisible(next===baseball);equipAge=0
   swap.querySelector('span').textContent=next===blade?'Cambiar a bate':next===baseball?'Cambiar a guantelete':'Cambiar a hacha'
   pending=target=last=null;hold=0;label.textContent=''
  }
@@ -468,15 +478,15 @@ window.makeAxe=function(T,hud,screen,fx,floors){
   equip(weapon===blade?baseball:weapon===baseball?gauntlet:blade)
  }
  swap.onclick=()=>{toggle();swap.blur()}
- function reset(){dress();elapsed=1;charge=pulse=0;glove.update(0,0);equip(blade);enabled=false}
+ function reset(){dress();elapsed=1;charge=pulse=0;glove.update(0,0);equip(blade);equipAge=.3;enabled=false}
  function strike(){
   if(!enabled||elapsed<.78)return
   elapsed=0;pending=target;fx('swing',1)
  }
- function tick(dt,eye,enemies,player,door,blocked,night,torch,walk){
+ function tick(dt,eye,enemies,player,door,blocked,night,torch,walk,lightPulse=0){
   enabled=!blocked;ui.hidden=blocked
   if(blocked){elapsed=1;hold=0;pending=target=last=null;label.textContent='';return false}
-  const before=elapsed;elapsed+=dt;hold-=dt;pulse=Math.max(0,pulse-dt*2.7)
+  const before=elapsed;elapsed+=dt;equipAge+=dt;hold-=dt;pulse=Math.max(0,pulse-dt*2.7)
   eye.updateMatrixWorld(true)
   ray.setFromCamera(center,eye);ray.far=weapon.reach
   target=null
@@ -514,24 +524,29 @@ window.makeAxe=function(T,hud,screen,fx,floors){
   const pull=wind-chop,follow=chop-back
   const aspect=camera.aspect=screen.clientWidth/screen.clientHeight
   camera.updateProjectionMatrix()
-  const width=Math.min(1,aspect/.97)
+  const width=Math.min(1,aspect/.97),lowMotion=typeof reduce!=='undefined'&&reduce.checked
+  if(lookReady){lookDelta.copy(lastLook).invert().multiply(eye.quaternion);lookEuler.setFromQuaternion(lookDelta,'YXZ')
+   turnX=T.MathUtils.clamp(turnX*.76-lookEuler.y*.22,-.085,.085);turnY=T.MathUtils.clamp(turnY*.76-lookEuler.x*.25,-.06,.06)
+  }
+  lastLook.copy(eye.quaternion);lookReady=true
+  if(lowMotion)turnX=turnY=0
+  const equipDip=lowMotion?0:(1-smooth(equipAge/.24))*.06,step=lowMotion?0:.006*Math.sin(walk),drift=lowMotion?0:.005*Math.cos(walk*.5)
   axe.scale.setScalar(Math.max(.47,width))
-  axe.position.set(.193*Math.min(1.7,aspect)+.055*pull-.32*Math.min(1.7,aspect)*follow,-.305*Math.max(.47,width)+.042*pull-.04*follow+.007*Math.sin(walk),-.60)
-  axe.rotation.set(-.32-.22*pull-.31*follow,-.53,.27-.62*pull+1.12*follow,'ZYX')
+  axe.position.set(.193*Math.min(1.7,aspect)+.055*pull-.32*Math.min(1.7,aspect)*follow+turnX*.16+drift,-.305*Math.max(.47,width)+.042*pull-.04*follow+step-equipDip,-.60+.026*pull-.022*follow)
+  axe.rotation.set(-.32-.22*pull-.31*follow+turnY,-.53+turnX,.27-.62*pull+1.12*follow+equipDip*.6,'ZYX')
   if(bat.visible){
    // A level sweep with the hands leading the barrel through the centre.
    axe.position.y+=.043+.078*follow
-   axe.rotation.set(-.68+.46*pull-.42*follow,-.20+.8*pull-.54*follow,.12-1.08*pull+1.29*follow,'ZYX')
+   axe.rotation.set(-.68+.46*pull-.42*follow+turnY,-.20+.8*pull-.54*follow+turnX,.12-1.08*pull+1.29*follow+equipDip*.6,'ZYX')
   }
   if(weapon===gauntlet){
-   glove.root.scale.setScalar(Math.max(.58,width)*1.12)
-   glove.root.position.set(.13*Math.min(1.7,aspect)+.085*pull-.10*follow,-.18*Math.max(.58,width)-.08*pull+.11*follow+.005*Math.sin(walk),-.60+.13*pull-.29*follow)
-   glove.root.rotation.set(-.42-.35*pull-.70*follow,-.30+.24*follow,-.25-.27*pull+.20*follow,'ZYX')
-   glove.update(charge,pulse)
-  }else rig?.solve()
-  if(rig)for(const obj of layer.children)if(obj!==axe&&obj!==glove.root&&!obj.isLight)obj.visible=weapon!==gauntlet
-  ambient.intensity=night?.37:1.7;sun.intensity=night?(torch?1.15:.32):2.2
-  const dirty=elapsed<.85||before<.85||enabled!==last||weapon===gauntlet&&pulse>0
+   glove.root.scale.setScalar(Math.max(.58,width)*1.08)
+   glove.root.position.set(.155*Math.min(1.7,aspect)+.085*pull-.10*follow+turnX*.12,-.17*Math.max(.58,width)-.08*pull+.11*follow+step-equipDip,-.61+.13*pull-.27*follow)
+   glove.root.rotation.set(-.40-.35*pull-.70*follow+turnY,-.28+.24*follow+turnX,-.21-.27*pull+.20*follow,'ZYX')
+   glove.update(charge,pulse,.30+.22*pull+.68*follow)
+  }else(weapon===blade?axeRig:batRig).solve({walk})
+  lighting.update(night,torch,player,lightPulse)
+  const dirty=elapsed<.85||before<.85||enabled!==last||weapon===gauntlet&&pulse>0||equipAge<.25||Math.abs(turnX)+Math.abs(turnY)>.004
   last=enabled;return dirty
  }
  function draw(renderer){

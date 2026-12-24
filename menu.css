@@ -170,3 +170,46 @@ dialog:has(#visual-roadmap:not([hidden])) #back{flex:none;align-self:start;margi
  main:has(#developer:not([hidden])) h1{font-size:min(14vw,10dvh)}
  #developer button{font-size:clamp(20px,7vw,28px);height:44px}
 }
+
+/* v68 character portraits: matched studio lighting, close framing, unarmed Club poses. */
+dialog[open]:has(#roster:not([hidden])){display:flex;flex-direction:column;max-height:92dvh;width:min(94vw,1040px);overflow:hidden}
+dialog:has(#roster:not([hidden])) h2{flex:none;margin-bottom:clamp(8px,2vh,16px)}
+#roster:not([hidden]){grid-template-columns:repeat(6,minmax(0,1fr));min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-color:#83524a #101820;scrollbar-width:thin;padding:3px;align-content:start;gap:8px}
+#roster button:not([data-enemy=all]){min-width:0;min-height:44px;padding:0 0 8px;line-height:1.04;font-size:clamp(15px,2vw,20px);background:#202c36;border-color:#536470}
+#roster button:not([data-enemy=all]):before{content:'';display:block;width:100%;height:auto;aspect-ratio:1/1;max-height:none;background-image:url(roster-survival.webp);background-size:1100% 100%;background-position:var(--portrait,0%) 50%;background-repeat:no-repeat;filter:none;margin-bottom:7px;flex-shrink:0}
+dialog.choose-fighter #roster button:not([data-enemy=all]):before{background-image:url(roster-club.webp)}
+#roster button[data-enemy=gonzalo]{--portrait:0%}#roster button[data-enemy=strong]{--portrait:10%}#roster button[data-enemy=blind]{--portrait:20%}#roster button[data-enemy=chef]{--portrait:30%}#roster button[data-enemy=victor]{--portrait:40%}#roster button[data-enemy=maria]{--portrait:50%}#roster button[data-enemy=eduardo]{--portrait:60%}#roster button[data-enemy=esteban]{--portrait:70%}#roster button[data-enemy=jeque]{--portrait:80%}#roster button[data-enemy=manitas]{--portrait:90%}#roster button[data-enemy=paco]{--portrait:100%}
+#roster [data-enemy=all]{min-height:44px;padding:8px;font-size:19px;border:1px solid #6c8492}
+#roster button:not([data-enemy=all]):is(:hover,:focus-visible,:active){background:#76362e;outline:2px solid #efb69a;outline-offset:-2px;border-color:#f35a47;color:#fff4e6}
+#roster button:focus-visible{scroll-margin:6px;outline:2px solid #f7c8a9;outline-offset:-2px}
+dialog:has(#roster:not([hidden])) #back{flex:none;align-self:start;margin:8px 0 0 12px;min-height:44px}
+@media (max-width:740px) and (orientation:portrait){#roster:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}#roster button:not([data-enemy=all]){font-size:clamp(15px,4vw,18px)}}
+@media (max-height:500px) and (orientation:landscape){#roster:not([hidden]){grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}#roster button:not([data-enemy=all]):before{aspect-ratio:1/1;max-height:none}#roster button:not([data-enemy=all]){font-size:15px}dialog:has(#roster:not([hidden])){padding:10px 14px}dialog:has(#roster:not([hidden])) h2{font-size:clamp(27px,8vh,38px)} }
+#control-help{position:absolute;bottom:max(3%,env(safe-area-inset-bottom));left:max(3%,env(safe-area-inset-left));padding:0 12px;min-height:44px;font-size:18px;color:#deded9;border:1px solid #b7c8d34a;border-radius:4px;background:#070c11a6}
+main:has(#developer:not([hidden])) #control-help{left:auto;right:calc(3% + 152px)}
+#control-help:is(:hover,:focus-visible){border-color:#e4e0d695;color:#fffaf0}
+dialog[open]:has(#control-guide:not([hidden])){display:flex;flex-direction:column;width:min(92vw,660px);max-height:92dvh;overflow:hidden;padding:clamp(14px,3vw,26px)}
+#control-guide{overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;color:#e5e0d6}
+#control-guide select{font:inherit;background:#25343e;color:#fff;border:1px solid #637883;border-radius:4px;padding:8px;max-width:64%;min-height:44px}
+#control-guide p{font-size:15px;margin:.8rem 0;color:#e0bb9d}.control-guide-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.control-guide-columns h3{margin:0;color:#f5c1a8;font:25px Bebas;letter-spacing:.04em}.control-guide-columns dl{margin:.5rem 0}.control-guide-columns dt{font-weight:600;color:#f3eee3;font-size:14px}.control-guide-columns dd{margin:0 0 .65rem;color:#c3d0d5;font-size:14px;line-height:1.4}
+dialog:has(#control-guide:not([hidden])) #back{flex:none;align-self:start;min-height:44px;margin:6px 0 0 12px}
+.roadmap-done{border-color:#6eae9c4a}.roadmap-meta .roadmap-status{background:#1d483c;color:#b8f5de}
+@media(max-width:500px){.control-guide-columns{grid-template-columns:1fr}#control-help{font-size:15px}main:has(#developer:not([hidden])) #control-help{right:calc(3% + 140px)}}
+/* Scroll whole portrait rows, rather than clipping names when the Club subtitle needs room. */
+#roster:not([hidden]){grid-auto-rows:max-content;align-content:start}
+#roster button:not([data-enemy=all]){overflow:visible}
+
+/* Options stay scrollable; the quality report is local and available on touch. */
+#quality-diagnostic{margin:12px 0 0;border:1px solid #879ba855;border-radius:4px;padding:8px 10px;background:#10202a91}
+#quality-diagnostic summary{cursor:pointer;min-height:44px;display:list-item;padding:8px 0;color:#dce7e9;font:21px/1.2 Bebas;letter-spacing:.04em}
+#quality-diagnostic p{font-size:13px;line-height:1.45;margin:6px 0;color:#c5d0d5}
+#quality-reading{display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1.3fr);gap:7px 10px;font-size:13px;line-height:1.3;margin:10px 0}
+#quality-reading dt{color:#f1bc9e;align-self:start}#quality-reading dd{color:#f4eee5;margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.quality-actions{display:flex;flex-wrap:wrap;gap:6px}.quality-actions button{background:#293b46;color:#f5eee4;min-height:44px;min-width:44px;padding:8px 10px;border:1px solid #6f8591;border-radius:4px;font-size:16px}
+.quality-actions button:is(:hover,:focus-visible){background:#5b4330;border-color:#f1bc9e}
+#quality-notice:empty{display:none}
+
+dialog[open]:has(section:not([hidden]) #quality-diagnostic){display:flex;flex-direction:column;width:min(94vw,560px);max-height:92dvh;overflow:hidden;padding:clamp(14px,3vw,26px)}
+dialog:has(section:not([hidden]) #quality-diagnostic) section:not([hidden]){overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;padding-right:3px}
+dialog:has(section:not([hidden]) #quality-diagnostic) #back{flex:none;min-height:44px;align-self:start;margin:6px 0 0 12px}
+#visual-quality{font:inherit;color:#f5eee4;background:#293b46;border:1px solid #6f8591;border-radius:4px;padding:8px;min-height:44px}

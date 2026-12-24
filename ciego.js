@@ -38,6 +38,7 @@ function face(u,v,col){
  return [x*scale,(937-y+lift)*scale,(z-1050)*scale]
 }
 mapped(head,160,144,2304,1100,face)
+const facePose=makeFacePerformance(T,head.children[0],'blind')
 for(let s of [-1,1]){
  mapped(head,42,36,256,256,(u,v,col)=>{
  let a=(u-.5)*2*pi,t=(v-.5)*pi,z=994+64*sin(a)*cos(t)-15*sin(t),y=539-100*sin(t)
@@ -231,6 +232,7 @@ function pose(t,phase,move,run,attack,distance){
  strands.visible=distance<6
  const ready=ease(attack/.43)-ease((attack-.81)/.48)
  const sweep=ease((attack-.44)/.32)
+ facePose(t,{effort:Math.max(move*.2,ready*.8),look:0})
  head.rotation.set(.065+.019*cos(phase*2),.2*sin(t*1.16),.035*sin(t*.7))
  for(const {node,arm,side,y} of limbs){
   const stride=.305*side*cos(phase)*move
@@ -254,7 +256,7 @@ function rest(u){
  fore.rotation.x=-1.07+.88*u
  for(const {node,arm} of limbs)node.rotation.x+=(arm?.21:.052)*u
 }
-return {root,pose,rest,anatomy,blind:true}
+return {root,pose,facePose,rest,anatomy,blind:true}
 }
 
 // Use El Ciego's actual palms, digit lofts, watch, forearms and sleeves.

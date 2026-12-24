@@ -7,22 +7,61 @@ let items=[...primary.querySelectorAll('button')];
 const light=$('#light'), reduce=$('#reduce'), volume=$('#volume');
 const random=Math.random;
 let selected=0, audio, master, noise, muted=false, timers=[];
-let settings={volume:55,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches};
+let settings={volume:55,hudOpacity:66,hudHints:true,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches};
 settings.light=!settings.reduce;
 try{Object.assign(settings,JSON.parse(localStorage.getItem('pesadilla.menu')))}catch{}
 volume.value=settings.volume;
 light.checked=settings.light;
 reduce.checked=settings.reduce;
+$('#hud-opacity').value=settings.hudOpacity;$('#hud-hints').checked=settings.hudHints;
 function apply(){
   document.body.classList.toggle('still',reduce.checked);
+  document.body.style.setProperty('--hud-alpha',String(+$('#hud-opacity').value/100));
   if(reduce.checked) scene.classList.remove('haunt');
   if(master) master.gain.setTargetAtTime(muted?0:volume.value/100,audio.currentTime,.08);
   sound.querySelector('span').textContent=audio?.state!=='running'||muted||+volume.value===0?'Activar sonido':'Silenciar';
   $('#wave').setAttribute('d',audio?.state!=='running'||muted||+volume.value===0?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14');
-  try{localStorage.setItem('pesadilla.menu',JSON.stringify({volume:+volume.value,light:light.checked,reduce:reduce.checked}))}catch{}
+  try{localStorage.setItem('pesadilla.menu',JSON.stringify({volume:+volume.value,light:light.checked,reduce:reduce.checked,hudOpacity:+$('#hud-opacity').value,hudHints:$('#hud-hints').checked}))}catch{}
 }
 apply();
 dialog.oninput=e=>{if(e.target===volume)muted=false;apply()};
+
+// A read-only local diagnostic. The latest measured scene is kept separate
+// from the currently selected profile, which can be changed in the menu.
+const qualityDiagnostic=$('#quality-diagnostic');
+function refreshQualityDiagnostic(){
+ const stats=window.visualQuality?.stats?.()??{},m=stats.measurement,heap=stats.jsHeapBytes;
+ const profiles={auto:'Automática',high:'Alta',stable:'Estable'},scenes={adventure:'Aventura',survival:'Supervivencia',rescue:'Rescate',explore:'Explorador',fight:'Club de la lucha'};
+ const format=(n,unit='')=>Number.isFinite(n)?n.toLocaleString('es-ES',{maximumFractionDigits:2})+unit:'No disponible';
+ const reading=$('#quality-reading');reading.replaceChildren();
+ const add=(name,value)=>{const a=document.createElement('dt'),b=document.createElement('dd');a.textContent=name;b.textContent=value;reading.append(a,b)};
+ const measured=!!m&&Number.isFinite(m.renderedAtMs);
+ add('Perfil elegido',profiles[stats.mode]||'No disponible');
+ add('Última escena',measured?`${scenes[m.scene]||m.scene} · ${profiles[m.profile]||m.profile}`:'Sin una escena medida todavía');
+ if(measured){
+  add('Último nivel / escala',`${m.lastTier+1} · ${format(m.scale*100,' %')}`+(m.initialScale!==m.scale?' (adaptación automática durante la muestra)':''));
+  add('Vista / resolución',`${m.viewportWidth} × ${m.viewportHeight} CSS / ${m.width} × ${m.height} px · DPR renderizador ${format(m.pixelRatio)}`);
+ }
+ add('RAF p95 / mediana',stats.rafMs?`${format(stats.rafMs.p95,' ms')} / ${format(stats.rafMs.median,' ms')} · ${stats.rafMs.samples} muestras`:'Sin muestras');
+ add('CPU p95 / mediana',stats.cpuSubmitMs?`${format(stats.cpuSubmitMs.p95,' ms')} / ${format(stats.cpuSubmitMs.median,' ms')} · ${stats.cpuSubmitMs.samples} muestras`:'Sin muestras');
+ add('Geometrías / texturas',measured?`${format(m.geometryCount)} / ${format(m.textureCount)}`:'No disponible');
+ add('Heap JS (actual)',heap?`${format(heap.usedBytes,' B usados')} / ${format(heap.totalBytes,' B reservados')}`:'No disponible en este navegador');
+ $('#quality-notice').textContent='';
+ return {...stats,exportedAt:new Date().toISOString(),measurementScope:'Última escena del edificio o asalto del Club. Intervalos y CPU positivos y finitos con la pestaña visible; últimos 160 de cada tipo (incluye fotogramas lentos). Heap JS aproximado cuando el navegador lo expone.',sampleDevice:'Navegador local; no es una certificación de dispositivo físico'};
+}
+qualityDiagnostic.addEventListener('toggle',()=>{if(qualityDiagnostic.open)refreshQualityDiagnostic()});
+$('#quality-refresh').onclick=refreshQualityDiagnostic;
+$('#quality-copy').onclick=async()=>{
+ const report=JSON.stringify(refreshQualityDiagnostic(),null,2);
+ try{await navigator.clipboard.writeText(report);$('#quality-notice').textContent='Informe copiado.'}
+ catch{$('#quality-notice').textContent='El navegador no permitió copiar. Usa Guardar JSON.'}
+};
+$('#quality-save').onclick=()=>{
+ const report=refreshQualityDiagnostic(),url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+ const link=document.createElement('a');link.href=url;link.download='pesadilla-rendimiento.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
+ $('#quality-notice').textContent='Informe preparado para descargar.';
+};
+
 
 // Filtered stereo noise, with separate envelopes for the crack and rolling echoes.
 function layer(frequency,level,start,duration=0){
@@ -209,10 +248,14 @@ function select(i){
 }
 function panel(i,fight=false){
   dialog.classList.toggle('choose-fighter',fight);
-  $('#heading').textContent=fight?'Elige a tu luchador':['Opciones','Créditos','Elige tus enemigos','Roadmap gráfico'][i];
+  $('#heading').textContent=fight?'Elige a tu luchador':['Opciones','Créditos','Elige tus enemigos','Roadmap gráfico','Controles'][i];
   dialog.querySelectorAll('section').forEach((el,j)=>el.hidden=j!==i);
+  if(i===0&&qualityDiagnostic.open)refreshQualityDiagnostic();
   if(i===3)renderVisualRoadmap();
+  if(i===4)renderControlGuide();
   dialog.showModal();
+  if(i===2){$('#roster').scrollTop=0;$('#roster').querySelector('button:not([data-enemy=all])')?.focus();}
+  if(i===4)$('#control-mode').focus();
   if(i===3){
     const roadmap=$('#visual-roadmap');roadmap.scrollTop=0;roadmap.focus();
   }
@@ -226,7 +269,8 @@ function openRoadmapView(hash){
  office.enter(true);
 }
 $('#back').onclick=()=>dialog.close();
-dialog.onclose=()=>{if(!office.active&&!club.active)items[selected].focus()};
+$('#control-help').onclick=()=>panel(4);
+dialog.onclose=()=>{if(!office.active&&!club.active){if(!$('#control-guide').hidden)$('#control-help').focus();else items[selected].focus()}};
 const choices=[...document.querySelectorAll('#roster button')]
 for(const choice of choices)choice.onclick=()=>{
  dialog.close()
