@@ -2537,7 +2537,7 @@ function bake(){
     vec3 viewP=(viewMatrix*vec4(P+vec3(0.,base,0.),1.)).xyz;
      // Diffuse incidence prevents the beam washing over backs and grazing surfaces.
      vec3 toTorch=normalize(cameraPosition-P-vec3(0.,base,0.));
-     lightColor+=torchLightAt(viewP)*(.36+.64*max(0.,dot(n,toTorch)));
+     lightColor+=torchLightAt(viewP)*(.51+.49*max(0.,dot(n,toTorch)));
     #if K==0
      // Painted walls and lacquered furniture: quiet mottling, not flat plastic.
      col*=.97+.045*grainField(uv*2.4)+.025*grain;
@@ -2771,8 +2771,8 @@ const torchGLSL=`
  // The flashlight sits just right and below the eye rather than at its centre.
  const vec3 torchOffset=vec3(.17,-.13,-.04);
  vec3 torchLight(float cone,float dist){
-  float beam=pow(cone,24.)+.25*pow(cone,92.);
-  float falloff=min(1.,4.8/(1.+dist))*(1.-.72*smoothstep(9.,23.,dist));
+  float beam=pow(cone,22.)+.30*pow(cone,83.);
+  float falloff=min(1.13,5.7/(1.+dist))*(1.-.64*smoothstep(10.,23.,dist));
   return flashlight*beam*vec3(1.,.945,.84)*falloff;
  }
  float torchLinearDepth(float z){return 1.44/max(.001,24.-z*23.94);}
@@ -2780,9 +2780,13 @@ const torchGLSL=`
   if(torchShadow<.5)return 1.;
   vec4 projected=torchProjection*vec4(viewP,1.);
   vec3 q=projected.xyz/projected.w*.5+.5;
-  if(projected.w<=0.||q.z<0.||q.z>1.||any(lessThan(q.xy,vec2(.004)))||any(greaterThan(q.xy,vec2(.996))))return 1.;
   float depth=torchLinearDepth(q.z);
-  float bias=.035+.011*depth;
+  // Receiver-plane slope compensation keeps shallow floor and ceiling angles
+  // from comparing neighbouring depth texels against their own surface.
+  float footprint=max(abs(dFdx(depth)),abs(dFdy(depth)));
+  float texelRatio=torchTexel/max(.00012,min(length(dFdx(q.xy)),length(dFdy(q.xy))));
+  float bias=.045+.011*depth+clamp(footprint*texelRatio*1.6,0.,.72);
+  if(projected.w<=0.||q.z<0.||q.z>1.||any(lessThan(q.xy,vec2(.004)))||any(greaterThan(q.xy,vec2(.996))))return 1.;
   float visible=0.;
   // The four nearby depth comparisons provide a small, soft penumbra.
   for(int j=0;j<4;j++){
@@ -2828,7 +2832,7 @@ let torchTarget,torchEye,torchDepthMaterial;
 const torchOffset=new T.Vector3(.17,-.13,-.04),torchWorldOffset=new T.Vector3();
 function updateTorchShadow(){
  uniforms.torchShadow.value=0;
- if(!torch||!renderer.capabilities.isWebGL2)return;
+ if(!torch||!renderer.capabilities.isWebGL2||new URLSearchParams(location.search).get('shadow')==='off')return;
  const resolution=qualityTier===2?256:384;
  if(!torchTarget){
   torchTarget=new T.WebGLRenderTarget(resolution,resolution,{depthBuffer:true});
