@@ -46,7 +46,7 @@ function beginFloor(index){
  atlas=document.createElement('canvas');atlas.width=1792;atlas.height=1152;
  a=atlas.getContext('2d');a.scale(51.2,51.2);a.fillStyle='white';a.fillRect(0,0,35,22.5);
 }
-const uniforms={dim:{value:0},flashlight:{value:0},pulse:{value:0},shade:{value:null}};
+const uniforms={dim:{value:0},flashlight:{value:0},pulse:{value:0},shade:{value:null},torchShadow:{value:0},torchDepth:{value:null},torchProjection:{value:new T.Matrix4()},torchTexel:{value:1/384}};
 const charcoal=0x333943,black=0x161a21,white=0xe2e3df,steel=0x939ba4,grey=0x74767a,oak=0xba8f64;
 function shadow(x,z,w,d,p=.34){
  a.fillStyle='rgba(0,0,0,'+p+')';a.shadowColor='#000';a.shadowBlur=25;a.fillRect(x-w/2,z-d/2,w,d);
@@ -1821,7 +1821,8 @@ function officeGlass(){
   }
   g.restore()
  }
- const film=new T.MeshBasicMaterial({map:new T.CanvasTexture(cn),transparent:true,depthWrite:false,side:T.DoubleSide})
+ const art=new T.CanvasTexture(cn);art.minFilter=T.LinearMipmapLinearFilter;art.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+ const film=new T.MeshBasicMaterial({map:art,opacity:.46,transparent:true,depthWrite:false,side:T.DoubleSide})
  function panel(z,w,y,h){
   box(22,y,z,.035,h,w,0xd0d8db,6)
   const geometry=new T.PlaneGeometry(w,h),uv=geometry.attributes.uv
@@ -2156,7 +2157,7 @@ function flyTo([u,h,v,a,b,fov,dark,flash,outdoor=1]){
  night=!!dark;torch=!!flash;label();lastView=''
 }
 function photo(filename){
- if(post)post.draw();else renderer.render(world,eye)
+ drawWorld();
  screen.toBlob(blob=>{
   if(!blob)return
   const link=document.createElement('a')
@@ -2458,17 +2459,17 @@ function bake(){
     float up=max(0.,n.y);
     float height=smoothstep(0.,.65,P.y);
     float brightness=.73+.15*n.y+.08*n.x+.09*n.z+.13*height;
-    brightness+=pool*(.13+.15*height);
+    brightness+=pool*(.095+.105*height);
     brightness*=mix(.45+.55*occ,1.,height);
     brightness*=.80+.20*smoothstep(.0,1.3,P.y+up*.62);
     brightness+=.09*pow(max(0.,dot(reflect(-v,n),normalize(vec3(.38,.85,.32)))),24.);
     brightness*=.91+.09*smoothstep(0.,.28,3.1-P.y);
-    vec3 lightColor=mix(vec3(.914,.918,.92),vec3(.17,.255,.375)+pool*vec3(.08,.112,.15),dim);
+    vec3 lightColor=mix(vec3(.85,.862,.875),vec3(.17,.255,.375)+pool*vec3(.08,.112,.15),dim);
     vec2 entry=P.xz-vec2(20.18,17.37);
     float edge=length(vec2(max(0.,abs(entry.x)-1.58),entry.y));
     float strip=exp(-edge*4.-max(0.,P.y)*10.)*(1.-step(.5,abs(base)));
     float stair=exp(-length((P.xz-vec2(15.55,11.5))*vec2(.85,.57)));
-    lightColor+=vec3(.83,.92,1.)*(strip*mix(2.3,.39,dim)+stair*.58);
+    lightColor+=vec3(.83,.92,1.)*(strip*mix(1.05,.29,dim)+stair*.42);
     lightColor+=vec3(.38,.387,.28)*(1.-dim)*(1.-step(.5,abs(base)))*exp(-length(P-vec3(14.32,2.67,16.43))*1.55);
     float side=min(min(P.x,35.-P.x),min(P.z,22.5-P.z));
     lightColor+=vec3(.67,.82,1.)*(pulse+.29-.23*outdoorNight)*exp(-side*.54);
@@ -2481,7 +2482,7 @@ function bake(){
      lightColor+=hall*vec3(.235,.177,.124)*(.24+exp(-dot(spot,spot)*3.))*(1.-dim);
      vec2 local=vec2(P.x-14.08,mod(P.z-12.77,1.45)-.725);
      float wash=exp(-dot(local,local)*7./max(.22,3.26-P.y))*smoothstep(1.1,2.94,P.y);
-     lightColor+=hall*vec3(.78,.68,.52)*wash*(1.-dim);
+     lightColor+=hall*vec3(.53,.49,.43)*wash*(1.-dim);
      lightColor+=vec3(.83,.74,.39)*(1.-dim)*exp(-length((P-vec3(14.28,2.69,16.45))*vec3(3.,2.,3.)));
      lightColor*=1.-.13*hall*smoothstep(.02,.84,P.y);
     }
@@ -2507,17 +2508,17 @@ function bake(){
       if(p.x<17.9||p.x>26.9)row=4.;
       vec2 d=poolRoom?vec2(p.x-31.94,abs(p.y-19.762)-.67):vec2(mod(p.x-.76,1.43)-.715,row);
       float glow=exp(-dot(d,d)*1.29)*(1.-smoothstep(2.,2.53,P.y));
-      lightColor=vec3(.079,.094,.146)+normalLight*(poolRoom?vec3(.421,.457,.485):vec3(.627,.557,.491));
-      lightColor+=normalLight*glow*(poolRoom?vec3(.55,.65,.585):vec3(.63,.509,.369));
+      lightColor=vec3(.079,.094,.146)+normalLight*(poolRoom?vec3(.421,.457,.485):vec3(.553,.526,.493));
+      lightColor+=normalLight*glow*(poolRoom?vec3(.55,.65,.585):vec3(.47,.431,.365));
       lightColor+=vec3(.364,.459,.514)*exp(-abs(p.y-22.4)*1.27)*(.21+.79*normalLight);
-      lightColor+=normalLight*vec3(.925,.756,.61)*exp(-abs(p.x-14.41)*1.32-abs(P.y-1.49));
+      lightColor+=normalLight*vec3(.63,.54,.43)*exp(-abs(p.x-14.41)*1.32-abs(P.y-1.49));
      }else if(p.y<4.35&&p.x<22.){
       lightColor+=vec3(.42,.53,.63)*(.17+.83*normalLight);
      }else if(p.x>22.||p.y<7.5){
       lightColor*=.7+.44*pool;
      }
      if(p.x>=14.&&p.y>=7.5&&p.y<17.&&p.x<=25.3){
-      lightColor=vec3(.105,.133,.18)+normalLight*(vec3(.823,.765,.703)+.16*pool);
+      lightColor=vec3(.105,.133,.18)+normalLight*(vec3(.74,.714,.675)+.12*pool);
       if(p.y>15.3)lightColor+=vec3(.06,.09,.12)*normalLight;
      }
     }
@@ -2526,14 +2527,17 @@ function bake(){
      float u=P.x<side+.01||35.-P.x<side+.01?P.z:P.x;
      float line=abs(fract((u+.48*side+.26*P.y)/.22)-.5);
      float penumbra=.04+.05*side;
-     float blind=smoothstep(.12-penumbra,.12+penumbra,line);
+     float blind=mix(smoothstep(.12-penumbra,.12+penumbra,line),.52,smoothstep(.02,.10,fwidth((u+.48*side+.26*P.y)/.22)));
      float reach=max(0.,1.-smoothstep(.12,3.7,side+P.y*.78));
      lightColor+=(1.-outdoorNight)*reach*(1.-dim)*vec3(.24,.21,.16)*(blind-.48);
      lightColor*=1.-.09*exp(-3.*max(0.,side));
     }
     vec3 viewDir=normalize(vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]));
     float cone=max(0.,dot(v,viewDir));
-    lightColor+=torchLight(cone,dist);
+    vec3 viewP=(viewMatrix*vec4(P+vec3(0.,base,0.),1.)).xyz;
+     // Diffuse incidence prevents the beam washing over backs and grazing surfaces.
+     vec3 toTorch=normalize(cameraPosition-P-vec3(0.,base,0.));
+     lightColor+=torchLightAt(viewP)*(.36+.64*max(0.,dot(n,toTorch)));
     #if K==0
      // Painted walls and lacquered furniture: quiet mottling, not flat plastic.
      col*=.97+.045*grainField(uv*2.4)+.025*grain;
@@ -2563,7 +2567,9 @@ function bake(){
      wood.y+=.021*sin(wood.x*3.2+grainField(wood*3.)*2.)+.009*sin(wood.x*7.7);
      float streak=grainField(wood*vec2(3.,25.));
      float pores=mix(grainField(wood*vec2(3.5,145.)),.5,smoothstep(.4,1.5,max(fwidth(wood.x*3.5),fwidth(wood.y*145.))));
-     col*=.75+.27*streak+.17*pores+.075*grainField(wood*vec2(.9,5.));
+     col*=.70+.29*streak+.14*pores+.075*grainField(wood*vec2(.9,5.));
+     // Warm wood remains material colour, not an emissive amber surface.
+     col=mix(col,vec3(dot(col,vec3(.299,.587,.114))),.10);
     #elif K==9
      col*=.93+.065*grain+.055*rim;
     #elif K==10
@@ -2599,7 +2605,8 @@ function bake(){
      float thread=mix(.5+.5*sin(uv.x*580.),.5,smoothstep(.4,1.5,fwidth(uv.x*580.)));
      col*=.84+.16*grainField(uv*4.)+.07*grain+.065*thread;
     #elif K==17
-     col*=.62+.42*surfaceDetail(uv,260.)+.22*grainField(uv*5.)+.13*grainField(uv*21.);
+     float nap=surfaceDetail(uv*vec2(.7,1.3),220.);
+      col*=.70+.25*nap+.18*grainField(uv*5.)+.13*grainField(uv*21.);
     #elif K==18
      vec2 plank=vec2(uv.x/.176,(uv.y+hash(vec2(floor(uv.x/.176),3.1))*2.)/1.55);
      vec2 wood=uv;
@@ -2631,7 +2638,7 @@ function bake(){
      }
      if(n.y<-.6)halo=0.;
      float stepGlow=1.-smoothstep(.0,.132,abs(mod(P.y+.197,.17)-.115));
-     rgb+=vec3(1.,.977,.93)*(.064+.93*halo+.43*stepGlow*(1.-abs(n.y)))*mix(1.,.16,dim);
+     rgb+=vec3(1.,.977,.93)*(.035+.46*halo+.19*stepGlow*(1.-abs(n.y)))*mix(1.,.16,dim);
     #endif
     #if K==13 || K==10
      vec3 r=reflect(-v,n);
@@ -2645,8 +2652,9 @@ function bake(){
      vec2 delta=mod(pt,3.)-1.5;
      // Diffuse-edged ceiling reflection on a satin floor, fading at grazing angles.
      float spec=exp(-dot(delta,delta)*(K==1?2.3:3.5))*smoothstep(.06,.30,reflected.y);
+      spec*=smoothstep(-.2,.3,pt.x)*smoothstep(-.2,.3,pt.y)*(1.-smoothstep(34.7,35.2,pt.x))*(1.-smoothstep(22.2,22.7,pt.y));
      float roughness=.72+.28*grainField(uv*9.);
-     rgb+=vec3(.98,.99,1.)*spec*roughness*(.075+rim*.24)*(.92-.75*dim);
+     rgb+=vec3(.98,.99,1.)*spec*roughness*(.045+rim*.15)*(.92-.75*dim);
     #endif
     #if K==12
      float bar=exp(-abs(P.x-6.7)*.95)*exp(-abs(mod(P.z+1.21,3.3)-1.65)*2.);
@@ -2657,11 +2665,13 @@ function bake(){
      vec3 bounce=reflect(-v,n);
      vec2 wallReflection=P.xz+bounce.xz*(3.08-P.y)/max(.02,bounce.y);
      vec2 square=abs(mod(wallReflection,3.)-1.5);
-     float panel=(1.-smoothstep(.24,.39,max(square.x,square.y)))*smoothstep(.1,.45,bounce.y);
+     float panel=(1.-smoothstep(.15,.55,max(square.x,square.y)))*smoothstep(.18,.48,bounce.y);
+      panel*=smoothstep(.1,.5,wallReflection.x)*smoothstep(.1,.5,wallReflection.y)*(1.-smoothstep(34.4,35.,wallReflection.x))*(1.-smoothstep(21.9,22.5,wallReflection.y));
+      panel*=1.-smoothstep(5.,11.,(3.08-P.y)/max(.02,bounce.y));
      float band=base>1.&&P.x>21.9&&P.x<30.1&&P.z>6.5&&P.z<15.?smoothstep(.58,.64,P.y)*(1.-smoothstep(1.73,1.79,P.y)):0.;
      float wipe=grainField(uv*vec2(5.,22.));
-     alpha=.095+.29*rim+.26*band+.18*panel+.012*wipe;
-     rgb+=vec3(.075+.45*panel+.12*band+.020*wipe)*(1.-.85*dim);
+     alpha=.042+.14*rim+.22*band+.07*panel+.008*wipe;
+     rgb=mix(rgb,vec3(.74,.81,.86),(.08+.27*panel+.10*band)*(1.-.85*dim));
     #elif K==15
      alpha=.63+.37*closeUp;
     #elif K==4
@@ -2669,29 +2679,44 @@ function bake(){
     #elif K==5
      rgb=C*1.21;
     #elif K==22
-     vec3 bounce=reflect(-v,n);
-     vec2 grid=abs(mod(P.xz+bounce.xz*(3.08-P.y)/max(.02,bounce.y),3.)-1.5);
-     float tiles=1.-smoothstep(.21,.32,max(grid.x,grid.y));
-     float horizon=smoothstep(.02,.17,bounce.y);
-     float glazing=1.-smoothstep(.36,.48,abs(fract((P.z+bounce.z*8./max(.08,bounce.x))*.68)-.5));
-     rgb=rgb*.46+(.08+.92*(1.-dim))*(vec3(.074,.079,.087)*(.27+.6*horizon+.24*glazing)+vec3(.52,.54,.56)*tiles*horizon);
+      vec3 bounce=reflect(-v,n);
+      float travel=max(0.,3.08-P.y)/max(.02,bounce.y);
+      vec2 hit=P.xz+bounce.xz*travel;
+      vec2 delta=mod(hit,3.)-1.5;
+      float mainBoard=1.-smoothstep(.06,.23,abs(P.x-22.107));
+      float hallMask=smoothstep(22.0,22.5,hit.x)*(1.-smoothstep(30.3,30.8,hit.x))*smoothstep(6.7,7.3,hit.y)*(1.-smoothstep(15.7,16.3,hit.y));
+      float officeMask=smoothstep(.1,.5,hit.x)*(1.-smoothstep(5.5,6.0,hit.x))*smoothstep(16.0,16.4,hit.y)*(1.-smoothstep(21.9,22.4,hit.y));
+      float local=mix(officeMask,hallMask,mainBoard);
+      float broad=exp(-dot(delta,delta)*1.6)*local*smoothstep(.18,.48,bounce.y)*(1.-smoothstep(3.,7.,travel));
+      float matte=grainField(uv*4.2);
+      rgb=rgb*.74+vec3(.025,.027,.03)*(.6+.4*matte)+vec3(.17,.18,.19)*broad*(1.-dim);
     #elif K==7
-     float film=grainField(uv*vec2(31.,3.));
-     alpha=.055+.29*rim+(.016+.026*dim)*film;
-     rgb=vec3(.42,.56,.64)*(.8-.52*dim)+vec3(pulse*.72);
-     vec3 bounce=reflect(-v,n);
-     vec2 square=abs(mod(P.xz+bounce.xz*(3.08-P.y)/max(.02,bounce.y),3.)-1.5);
-     float panel=(1.-smoothstep(.22,.38,max(square.x,square.y)))*smoothstep(.13,.5,bounce.y)*(1.-dim);
-     alpha+=.28*panel+.06*outdoorNight;
-     rgb+=panel*.59;
+      float film=grainField(uv*vec2(4.,1.4));
+      alpha=.035+.16*rim+(.008+.012*dim)*film;
+      rgb=vec3(.43,.56,.65)*(.67-.36*dim)+vec3(pulse*.55);
+      vec3 bounce=reflect(-v,n);
+      float travel=(3.08-P.y)/max(.02,bounce.y);
+      vec2 hit=P.xz+bounce.xz*travel;
+      vec2 square=abs(mod(hit,3.)-1.5);
+      float panel=(1.-smoothstep(.15,.58,max(square.x,square.y)))*smoothstep(.18,.48,bounce.y)*(1.-dim);
+      panel*=smoothstep(.1,.5,hit.x)*smoothstep(.1,.5,hit.y)*(1.-smoothstep(34.4,35.,hit.x))*(1.-smoothstep(21.9,22.5,hit.y))*(1.-smoothstep(5.,11.,travel));
+      alpha+=.085*panel+.025*outdoorNight;
+      rgb+=panel*.24;
     #endif
-    rgb=mix(rgb,vec3(.12,.16,.21),smoothstep(4.,38.,dist)*.44);
-    gl_FragColor=vec4(rgb+(grain-.5)*.008,alpha);
+    rgb=mix(rgb,vec3(.12,.16,.21),smoothstep(4.,38.,dist)*.36);
+    // A soft highlight shoulder preserves white/wood texture in the 8-bit target.
+     float peak=max(rgb.r,max(rgb.g,rgb.b));
+     float shoulder=peak>.78?.78+.215*(1.-exp(-(peak-.78)/.215)):peak;
+     rgb*=shoulder/max(peak,.0001);
+     gl_FragColor=vec4(rgb+(grain-.5)*.005,alpha);
    }`});
   // Keep repeated furniture in spatial batches for frustum culling.
   const chunks=new Map();
   for(const item of list){
-   const key=list.length<150?'all':Math.floor(item[0]/7)+','+Math.floor(item[2]/7);
+   const cell=k===6||k===7?4:7;
+    // Transparent panes get smaller batches by orientation and position,
+    // allowing Three to sort them back-to-front without thousands of draws.
+    const key=k===6||k===7?Math.floor(item[0]/cell)+','+Math.floor(item[2]/cell)+','+(item[3]<item[5]?0:1):list.length<150?'all':Math.floor(item[0]/cell)+','+Math.floor(item[2]/cell);
    if(!chunks.has(key))chunks.set(key,[]);
    chunks.get(key).push(item);
   }
@@ -2740,111 +2765,242 @@ const fill=new T.HemisphereLight(0xe0ebff,0xb3a59c),key=new T.DirectionalLight(0
 key.position.set(-3,5,2);rim.position.set(2,4,-4)
 // The same view-space cone for the building, actors and vehicles.
 const torchGLSL=`
- uniform float flashlight;
+ uniform float flashlight,torchShadow,torchTexel;
+ uniform sampler2D torchDepth;
+ uniform mat4 torchProjection;
+ // The flashlight sits just right and below the eye rather than at its centre.
+ const vec3 torchOffset=vec3(.17,-.13,-.04);
  vec3 torchLight(float cone,float dist){
-  // Rounded reflector, softer outer penumbra, and a gradual range fade.
-  float beam=pow(cone,20.)+.39*pow(cone,83.);
-  float falloff=min(1.2,6./(1.+dist))*(1.-.52*smoothstep(12.,28.,dist));
-  return flashlight*beam*vec3(1.,.955,.86)*falloff;
+  float beam=pow(cone,24.)+.25*pow(cone,92.);
+  float falloff=min(1.,4.8/(1.+dist))*(1.-.72*smoothstep(9.,23.,dist));
+  return flashlight*beam*vec3(1.,.945,.84)*falloff;
+ }
+ float torchLinearDepth(float z){return 1.44/max(.001,24.-z*23.94);}
+ float torchVisibility(vec3 viewP){
+  if(torchShadow<.5)return 1.;
+  vec4 projected=torchProjection*vec4(viewP,1.);
+  vec3 q=projected.xyz/projected.w*.5+.5;
+  if(projected.w<=0.||q.z<0.||q.z>1.||any(lessThan(q.xy,vec2(.004)))||any(greaterThan(q.xy,vec2(.996))))return 1.;
+  float depth=torchLinearDepth(q.z);
+  float bias=.035+.011*depth;
+  float visible=0.;
+  // The four nearby depth comparisons provide a small, soft penumbra.
+  for(int j=0;j<4;j++){
+   vec2 offset=vec2(mod(float(j),2.)-.5,floor(float(j)*.5)-.5)*torchTexel*2.;
+   float sampleDepth=torchLinearDepth(texture2D(torchDepth,q.xy+offset).r);
+   visible+=smoothstep(-.075,.045,sampleDepth-depth+bias);
+  }
+  return mix(.22,1.,visible*.25);
+ }
+ vec3 torchLightAt(vec3 viewP){
+  if(flashlight<=0.)return vec3(0.);
+  vec3 delta=viewP-torchOffset;
+  float dist=length(delta);
+  float cone=max(0.,-delta.z/max(.001,dist));
+  return torchLight(cone,dist)*torchVisibility(viewP);
  }`
+const torchMaterials=new WeakSet();
 function lightActor(actor){
  actor.traverse(o=>{
-  if(!o.material?.isMeshStandardMaterial)return
-  o.material.onBeforeCompile=shader=>{
-   shader.uniforms.flashlight=uniforms.flashlight
+  const material=o.material;
+  if(!material?.isMeshStandardMaterial||torchMaterials.has(material))return;
+  torchMaterials.add(material);
+  // Chain the face-animation material hook instead of dropping it.
+  const previous=material.onBeforeCompile,cacheId=material.customProgramCacheKey();
+  material.customProgramCacheKey=()=>cacheId+'|torch-v68';
+  material.onBeforeCompile=(shader,activeRenderer)=>{
+   previous?.call(material,shader,activeRenderer);
+   for(const name of ['flashlight','torchShadow','torchDepth','torchProjection','torchTexel'])shader.uniforms[name]=uniforms[name];
    shader.fragmentShader=torchGLSL+"\n"+shader.fragmentShader.replace('#include <opaque_fragment>',`
     if(flashlight>0.){
      vec3 V=normalize(vViewPosition);
      float incidence=max(0.,dot(normal,V));
-     vec3 beam= torchLight(max(0.,V.z),length(vViewPosition));
-     outgoingLight+=beam*(diffuseColor.rgb*(.21+.85*incidence)+vec3(.09*pow(incidence,32.)));
+     vec3 beam=torchLightAt(-vViewPosition);
+     outgoingLight+=beam*(diffuseColor.rgb*(.18+.82*incidence)+vec3(.06*pow(incidence,32.)));
     }
     #include <opaque_fragment>`).replace('#include <colorspace_fragment>',
      'gl_FragColor = sRGBTransferOETF(gl_FragColor);')
-  }
+  };
+  material.needsUpdate=true;
  })
 }
+let torchTarget,torchEye,torchDepthMaterial;
+const torchOffset=new T.Vector3(.17,-.13,-.04),torchWorldOffset=new T.Vector3();
+function updateTorchShadow(){
+ uniforms.torchShadow.value=0;
+ if(!torch||!renderer.capabilities.isWebGL2)return;
+ const resolution=qualityTier===2?256:384;
+ if(!torchTarget){
+  torchTarget=new T.WebGLRenderTarget(resolution,resolution,{depthBuffer:true});
+  torchTarget.depthTexture=new T.DepthTexture(resolution,resolution,T.UnsignedIntType);
+  torchEye=new T.PerspectiveCamera(72,1,.06,24);
+  torchDepthMaterial=new T.MeshDepthMaterial({side:T.DoubleSide});
+  uniforms.torchDepth.value=torchTarget.depthTexture;
+ }else if(torchTarget.width!==resolution)torchTarget.setSize(resolution,resolution);
+ uniforms.torchTexel.value=1/resolution;
+ eye.updateMatrixWorld(true);
+ torchWorldOffset.copy(torchOffset).applyQuaternion(eye.quaternion);
+ torchEye.position.copy(eye.position).add(torchWorldOffset);
+ torchEye.quaternion.copy(eye.quaternion);torchEye.updateMatrixWorld(true);
+ uniforms.torchProjection.value.multiplyMatrices(torchEye.projectionMatrix,torchEye.matrixWorldInverse).multiply(eye.matrixWorld);
+ // Transparent glazing, particles, decals and the sky must not cast opaque shadows.
+ const hidden=[];
+ world.traverseVisible(o=>{
+  if((o.isMesh||o.isLine||o.isPoints)&&o.material){
+   const materials=Array.isArray(o.material)?o.material:[o.material];
+   if(o.isLine||o.isPoints||materials.some(m=>m.transparent||!m.depthWrite)){o.visible=false;hidden.push(o)}
+  }
+ });
+ const target=renderer.getRenderTarget(),oldMaterial=world.overrideMaterial;
+ try{
+  world.overrideMaterial=torchDepthMaterial;
+  renderer.setRenderTarget(torchTarget);renderer.clear();renderer.render(world,torchEye);
+  uniforms.torchShadow.value=1;
+ }finally{
+  renderer.setRenderTarget(target);world.overrideMaterial=oldMaterial;
+  for(const o of hidden)o.visible=true;
+ }
+}
+function drawWorld(){updateTorchShadow();if(post)post.draw();else renderer.render(world,eye)}
 
 function makePost(){
- if(!renderer.capabilities.isWebGL2||!renderer.capabilities.maxSamples)return;
- const target=new T.WebGLRenderTarget(1,1,{samples:Math.min(4,renderer.capabilities.maxSamples)});
+ if(!renderer.capabilities.isWebGL2||new URLSearchParams(location.search).get('post')==='off')return;
+ const target=new T.WebGLRenderTarget(1,1,{samples:Math.min(2,renderer.capabilities.maxSamples||0)});
  target.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
- const plane=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,0,1);
- const mat=new T.ShaderMaterial({
-  uniforms:{colorMap:{value:target.texture},depthMap:{value:target.depthTexture},inv:{value:eye.projectionMatrixInverse},viewport:{value:new T.Vector2(1,1)}},
-  vertexShader:`varying vec2 st;
-    void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+ const aoTarget=new T.WebGLRenderTarget(1,1,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:false});
+ aoTarget.texture.generateMipmaps=false;
+ const cam=new T.OrthographicCamera(-1,1,1,-1,0,1),aoScene=new T.Scene(),finalScene=new T.Scene();
+ const vertexShader=`varying vec2 st;
+  void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`;
+ const aoMat=new T.ShaderMaterial({
+  uniforms:{depthMap:{value:target.depthTexture},inv:{value:eye.projectionMatrixInverse},viewport:{value:new T.Vector2(1,1)},sampleCount:{value:12}},
+  depthTest:false,depthWrite:false,vertexShader,
   fragmentShader:`varying vec2 st;
-   uniform sampler2D colorMap,depthMap;
+   uniform sampler2D depthMap;
    uniform mat4 inv;
    uniform vec2 viewport;
+   uniform int sampleCount;
    vec3 pointAt(vec2 q){
     float d=texture2D(depthMap,clamp(q,vec2(0.),vec2(1.))).x;
     vec4 p=inv*vec4(q*2.-1.,d*2.-1.,1.);
     return p.xyz/p.w;
    }
    void main(){
-    vec2 pixel=1./max(viewport,vec2(1.));
     vec3 p=pointAt(st);
-    // Choose the closest-depth neighbour on each axis instead of crossing
-    // a silhouette. This prevents dark outlines on furniture and actors.
+    if(-p.z>44.){gl_FragColor=vec4(1.);return;}
+    vec2 pixel=1./max(viewport,vec2(1.));
     vec3 xp=pointAt(st+vec2(pixel.x,0.))-p;
     vec3 xm=p-pointAt(st-vec2(pixel.x,0.));
     vec3 yp=pointAt(st+vec2(0.,pixel.y))-p;
     vec3 ym=p-pointAt(st-vec2(0.,pixel.y));
-    vec3 dx=abs(xp.z)<abs(xm.z)?xp:xm;
-    vec3 dy=abs(yp.z)<abs(ym.z)?yp:ym;
-    vec3 rawNormal=cross(dx,dy);
-    vec3 n=rawNormal*inversesqrt(max(dot(rawNormal,rawNormal),1.e-14));
-    vec2 scale=vec2(1./inv[0].x,1./inv[1].y)*min(.14,.28/max(.25,-p.z));
-    float occ=0.,weight=0.;
-    vec3 src=texture2D(colorMap,st).rgb,glow=vec3(0.);
-    float a=6.283185*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
-    vec2 dir=vec2(cos(a),sin(a));
-    vec2 bloomScale=vec2(viewport.y/max(viewport.x,1.),1.)*.036;
+    vec3 raw=cross(abs(xp.z)<abs(xm.z)?xp:xm,abs(yp.z)<abs(ym.z)?yp:ym);
+    vec3 n=raw*inversesqrt(max(dot(raw,raw),1.e-14));
+    vec2 scale=vec2(1./inv[0].x,1./inv[1].y)*min(.18,.30/max(.25,-p.z));
+    float phase=.22+.29*mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.);
+    vec2 dir=vec2(cos(phase),sin(phase));float occ=0.,count=0.;
     for(int j=0;j<12;j++){
+     if(j>=sampleCount)break;
      dir=mat2(-.737,.676,-.676,-.737)*dir;
-     float f=(float(j)+.65)/12.;
-     vec2 q=st+dir*scale*(.65*f*f+.35*f);
-     if(-p.z<60.&&all(greaterThan(q,vec2(0.)))&&all(lessThan(q,vec2(1.)))){
-      vec3 diff=pointAt(q)-p;
-      float d2=dot(diff,diff);
-      float range=1.-smoothstep(.12,.52,d2);
-      occ+=max(0.,dot(diff,n)-.005)*inversesqrt(.0004+d2)*range;
-      weight+=1.;
-     }
-     vec3 s=texture2D(colorMap,clamp(st+dir*f*bloomScale,vec2(0.),vec2(1.))).rgb;
-     float peak=max(s.r,max(s.g,s.b));
-     glow+=s*smoothstep(.72,1.04,peak)*(.9-.55*f);
+     float f=(float(j)+.8)/float(sampleCount);
+     vec2 q=st+dir*scale*(.48*f*f+.52*f);
+     if(any(lessThanEqual(q,vec2(0.)))||any(greaterThanEqual(q,vec2(1.))))continue;
+     vec3 diff=pointAt(q)-p;float d2=dot(diff,diff);
+     float reach=1.-smoothstep(.06,.45,d2);
+     occ+=max(0.,dot(diff,n)-.009)*inversesqrt(.0005+d2)*reach;
+     count+=1.;
     }
-    // Restrict contact shading to local geometry, leaving distance haze alone.
-    src*=1.-min(.47,occ*.15)*smoothstep(3.,7.,weight)*(1.-smoothstep(35.,60.,-p.z));
+    float visibility=1.-min(.48,occ*.16*12./max(count,1.))*(1.-smoothstep(27.,44.,-p.z));
+    gl_FragColor=vec4(vec3(visibility),1.);
+   }`
+ });
+ const finalMat=new T.ShaderMaterial({
+  uniforms:{colorMap:{value:target.texture},depthMap:{value:target.depthTexture},aoMap:{value:aoTarget.texture},aoSize:{value:new T.Vector2(1,1)},viewport:aoMat.uniforms.viewport,aoStrength:{value:new URLSearchParams(location.search).get('ao')==='off'?0:1}},
+  depthTest:false,depthWrite:false,vertexShader,
+  fragmentShader:`varying vec2 st;
+   uniform sampler2D colorMap,depthMap,aoMap;
+   uniform vec2 aoSize,viewport;
+   uniform float aoStrength;
+   float linearDepth(vec2 q){
+    float z=texture2D(depthMap,clamp(q,vec2(0.),vec2(1.))).r;
+    return 6.475/max(.035,185.-z*184.965);
+   }
+   vec3 glowAt(vec2 q){
+    vec3 col=texture2D(colorMap,clamp(q,vec2(0.),vec2(1.))).rgb;
+    float peak=max(col.r,max(col.g,col.b));
+    return col*smoothstep(.925,.995,peak);
+   }
+   void main(){
+    vec3 src=texture2D(colorMap,st).rgb;
+    if(aoStrength>.5){
+     // Depth-aware upsampling suppresses the AO sample pattern while preventing
+     // a foreground silhouette from smearing shadows into a distant surface.
+     float z=linearDepth(st),sum=0.,total=0.;
+     vec2 coord=st*aoSize-.5,base=floor(coord),f=fract(coord);
+     for(int j=0;j<4;j++){
+      vec2 k=vec2(mod(float(j),2.),floor(float(j)*.5));
+      vec2 q=clamp((base+k+.5)/aoSize,.5/aoSize,1.-.5/aoSize);
+      vec2 w=mix(1.-f,f,k);
+      float bilateral=exp(-abs(linearDepth(q)-z)*16./(1.+.07*z));
+      float weight=w.x*w.y*bilateral;
+      sum+=texture2D(aoMap,q).r*weight;total+=weight;
+     }
+     float ao=total>.001?sum/total:1.;
+     src*=mix(1.,ao,.92);
+    }
+    vec2 radius=vec2(viewport.y/max(viewport.x,1.),1.)*.014;
+    vec3 glow=glowAt(st+vec2(radius.x,0.))+glowAt(st-vec2(radius.x,0.))+glowAt(st+vec2(0.,radius.y))+glowAt(st-vec2(0.,radius.y));
     src+=glow*.022;
     float lum=dot(src,vec3(.2126,.7152,.0722));
-    // Cool reflected ambient light and slightly warm practical lamps,
-    // with an open shadow toe so blackout mode remains playable.
-    src*=mix(vec3(.94,1.,1.055),vec3(1.035,1.,.96),smoothstep(.17,.8,lum));
-    src=mix(src,src*src*(3.-2.*src),.11*smoothstep(.11,.35,lum));
-    src*=1.-.14*dot(st-.5,st-.5);
+    src*=mix(vec3(.97,1.,1.035),vec3(1.015,1.,.98),smoothstep(.17,.8,lum));
+    src*=1.-.10*dot(st-.5,st-.5);
     gl_FragColor=vec4(clamp(src,0.,1.),1.);
    }`
  });
- plane.add(new T.Mesh(new T.PlaneGeometry(2,2),mat));
- post={target,viewport:mat.uniforms.viewport.value,draw(){
+ const quad=new T.PlaneGeometry(2,2);
+ aoScene.add(new T.Mesh(quad,aoMat));finalScene.add(new T.Mesh(quad,finalMat));
+ post={target,aoTarget,resize(w,h){
+  target.setSize(w,h);const scale=qualityTier===2?.42:.5;
+  aoTarget.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)));
+  aoMat.uniforms.viewport.value.set(w,h);aoMat.uniforms.sampleCount.value=qualityTier===2?8:12;
+  finalMat.uniforms.aoSize.value.set(aoTarget.width,aoTarget.height);
+ },draw(){
   renderer.setRenderTarget(target);renderer.render(world,eye);
-  renderer.setRenderTarget(null);renderer.render(plane,cam);
+  if(finalMat.uniforms.aoStrength.value){renderer.setRenderTarget(aoTarget);renderer.render(aoScene,cam)}
+  renderer.setRenderTarget(null);renderer.render(finalScene,cam);
  }};
 }
-
-let lastView='',slowFrames=0,quality=1;
+const qualityProfiles=[1,.84,.69];
+const qualitySelect=document.createElement('select');qualitySelect.id='visual-quality';
+for(const [value,name] of [['auto','Automática'],['high','Alta'],['stable','Estable']])qualitySelect.add(new Option(name,value));
+let visualMode='auto';
+try{const saved=localStorage.getItem('pesadilla.visualQuality');if(['auto','high','stable'].includes(saved))visualMode=saved}catch{}
+qualitySelect.value=visualMode;
+const qualityLabel=document.createElement('label');qualityLabel.append('Calidad gráfica ',qualitySelect);
+document.querySelector('#light')?.closest('section')?.append(qualityLabel);
+let qualityTier=initialQuality(),lastView='',slowFrames=0;
+function initialQuality(){return visualMode==='stable'?2:visualMode==='high'?0:matchMedia('(pointer:coarse)').matches?1:0}
+const visualSamples=[],visualDrawSamples=[];
+function visualStats(){
+ const summary=a=>{const x=[...a].sort((a,b)=>a-b);return x.length?{samples:x.length,median:+x[Math.floor(x.length*.5)].toFixed(2),p95:+x[Math.min(x.length-1,Math.floor(x.length*.95))].toFixed(2)}:null};
+ return {mode:visualMode,tier:qualityTier,scale:qualityProfiles[qualityTier],rafMs:summary(visualSamples),cpuSubmitMs:summary(visualDrawSamples),
+  pixelRatio:renderer?.getPixelRatio(),canvas:[screen.width,screen.height],textureCount:renderer?.info.memory.textures,geometryCount:renderer?.info.memory.geometries};
+}
+window.visualQuality={get mode(){return visualMode},get scale(){return qualityProfiles[visualMode==='stable'?2:visualMode==='high'?0:qualityTier]},stats:visualStats};
+qualitySelect.onchange=()=>{
+ visualMode=qualitySelect.value;qualityTier=initialQuality();slowFrames=0;
+ try{localStorage.setItem('pesadilla.visualQuality',visualMode)}catch{}
+ resizeGame()
+};
+function rememberSample(a,value){if(Number.isFinite(value)&&value>=0&&value<1500){a.push(value);if(a.length>160)a.shift()}}
 function resizeGame(){
  lastView='';
  if(!renderer)return;
- renderer.setPixelRatio(quality*Math.min(devicePixelRatio,1.5,1700/Math.max(innerWidth,innerHeight)));
+ renderer.setPixelRatio(qualityProfiles[qualityTier]*Math.min(devicePixelRatio,1.5,1700/Math.max(innerWidth,innerHeight)));
  renderer.setSize(innerWidth,innerHeight,false);
- if(post){post.target.setSize(screen.width,screen.height);post.viewport.set(screen.width,screen.height)}
+ post?.resize(screen.width,screen.height);
  eye.aspect=innerWidth/innerHeight;eye.updateProjectionMatrix();
 }
+
 function label(){
  mode.textContent=night?'Encender luz':'Apagar luz';
  lamp.textContent=torch?'Apagar linterna':'Linterna';
@@ -3114,18 +3270,22 @@ function tick(t){
  // A still viewpoint doesn't need to redraw the full scene between lightning strikes.
  scenery.tick(dt);
  const view=[scenery.revision,floors.changeLog.length,feet,flyY,crouch,paco?.root.visible,manitas?.root.visible,jeque?.root.visible,eduardo?.root.visible,esteban?.root.visible,victor?.root.visible,maria?.root.visible,strongman?.root.visible,wanderer?.root.visible,chef?.root.visible,hunter?.root.visible,state,destination,carY,doorGap,openAngle,serverGap,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
- const swinging=!exploring&&combat.tick(dt,eye,[hunter,chef,wanderer,strongman,victor,maria,eduardo,esteban,jeque,manitas,paco].filter(Boolean),{x,z,l:level,feet,grounded,crouch},openAngle,passenger||inCar()||inThreshold(),night,torch,moving)
- if(!weather&&view===lastView&&!paco?.root.visible&&!manitas?.root.visible&&!jeque?.root.visible&&!eduardo?.root.visible&&!esteban?.root.visible&&!victor?.root.visible&&!maria?.root.visible&&!strongman?.root.visible&&!wanderer?.root.visible&&!chef?.root.visible&&!hunter?.root.visible&&!swinging)return;
+ const swinging=!exploring&&combat.tick(dt,eye,[hunter,chef,wanderer,strongman,victor,maria,eduardo,esteban,jeque,manitas,paco].filter(Boolean),{x,z,l:level,feet,grounded,crouch},openAngle,passenger||inCar()||inThreshold(),night,torch,moving,uniforms.pulse.value)
+ const rainFrame=raining()&&!breach.open&&t-lastRainFrame>41;
+ if(!rainFrame&&!weather&&view===lastView&&!paco?.root.visible&&!manitas?.root.visible&&!jeque?.root.visible&&!eduardo?.root.visible&&!esteban?.root.visible&&!victor?.root.visible&&!maria?.root.visible&&!strongman?.root.visible&&!wanderer?.root.visible&&!chef?.root.visible&&!hunter?.root.visible&&!swinging)return;
  if(!survival&&lastView!==view)inspectPC();
  lastView=view;
- if(post&&dt>.04)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);
- if(!exploring&&slowFrames>=18){
-  if(quality>.76){quality=.75;resizeGame()}
-  else{post.target.dispose();post=null;resizeGame()}
-  slowFrames=0;
- }
- updateOutside(t);
- if(post)post.draw();else renderer.render(world,eye);if(!exploring)combat.draw(renderer);
+ // Automatic mode steps resolution and AO sample density down, never removes the
+  // complete post process. Explorer controls do not trigger a slow-down at rest.
+  rememberSample(visualSamples,dtLift*1000);
+  if(visualMode==='auto'&&(!exploring||f||s)){
+   if(dtLift>.043)slowFrames++;else slowFrames=Math.max(0,slowFrames-2);
+   if(slowFrames>=36&&qualityTier<2){qualityTier++;slowFrames=0;resizeGame()}
+  }
+  updateOutside(t);
+  const drawStart=performance.now();
+  drawWorld();if(!exploring)combat.draw(renderer);
+  rememberSample(visualDrawSamples,performance.now()-drawStart);
 }
 function look(dx,dy){if(survival&&(horde.intro||horde.over))return;yaw-=dx*.0031;pitch=Math.max(-1.43,Math.min(1.43,pitch-dy*.0031))}
 function bind(){
@@ -3192,10 +3352,10 @@ function bind(){
 }
 // Local axes: the entrance and Calle M are at +Z. The south car park is at +X.
 // Geometry is deliberately coarse beyond the surrounding industrial estate.
-let exterior,sky,breach;
+let exterior,sky,breach,stormRain,lastRainFrame=-Infinity;
 const fleet=makeFleet(T,uniforms,torchGLSL)
 // Exterior luminance is independent of switches inside the building.
-const exteriorLighting={...uniforms,dim:{value:1},seed:{value:0}}
+const exteriorLighting={...uniforms,dim:{value:1},seed:{value:0},rainClock:{value:0}}
 uniforms.outdoorNight=exteriorLighting.dim
 function makeOutside(){
  const parked=[]
@@ -3394,44 +3554,65 @@ function makeOutside(){
   const geom=kind==='trunk'?new T.CylinderGeometry(.41,.5,1,9):kind==='ball'||kind==='foliage'?new T.SphereGeometry(.5,9,7):kind==='round'?padding():new T.BoxGeometry();
   const mat=new T.ShaderMaterial({uniforms:exteriorLighting,defines:{STYLE:({lit:1,wall:2,foliage:3,round:4})[kind]||0},
    vertexShader:`varying vec3 p,n,c;
-    void main(){p=(instanceMatrix*vec4(position,1.)).xyz;n=normalize(mat3(instanceMatrix)*normal);
+    void main(){p=(instanceMatrix*vec4(position,1.)).xyz;
+     mat3 m=mat3(instanceMatrix);n=normalize(m*(normal/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]))));
     c=instanceColor;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
    fragmentShader:`varying vec3 p,n,c;uniform float dim,pulse;
+     ${torchGLSL}
     float hash(vec2 a){vec3 f=fract(a.xyx*.1031);f+=dot(f,f.zyx+33.33);return fract((f.x+f.y)*f.z);}
-    void main(){
+    float surface(vec2 q,float scale){
+      return mix(hash(floor(q*scale)),.5,smoothstep(.35,1.5,max(fwidth(q.x*scale),fwidth(q.y*scale))));
+     }
+     float field(vec2 q){
+      vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);
+      return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+     }
+     void main(){
      vec3 v=normalize(cameraPosition-p),norm=normalize(n);
      float d=length(cameraPosition-p);
      float r=max(0.,dot(norm,normalize(vec3(-.3,.87,.39))));
-     float grain=hash(floor(p.xz*33.+p.y*49.));
+     float grain=surface(p.xz+vec2(.73,.41)*p.y,33.);
      vec3 col=c*(.64+.55*r+.079*grain);
      #if STYLE==2
-      col*=.912+.08*cos((p.x+p.z)*46.);
+      float str=(p.x+p.z)*46.;col*=.94+.045*cos(str)*(1.-smoothstep(.5,2.,fwidth(str)));
      #elif STYLE==3
       vec2 canopy=vec2(p.x+p.z*.53+p.y*.24,p.y-p.z*.67);
-      col*=.57+.48*hash(floor(canopy*34.))+.34*hash(floor(canopy*8.));
+      col*=.67+.27*surface(canopy,34.)+.25*field(canopy*8.);
      #elif STYLE==4
       col+=pow(max(0.,reflect(-v,norm).y),18.)*.28;
      #endif
      vec3 haze=mix(vec3(.74,.805,.85),vec3(.042,.077,.115),dim);
      col*=mix(vec3(1.),vec3(.123,.204,.32),dim)+pulse*vec3(.74,.89,1.);
-     if(p.y<.03){
-      float treeD=min(min(abs(p.x-2.7),abs(p.x-14.1)),min(abs(p.x-30.9),abs(p.x-36.1)));
-      col*=1.-(.4+.23*grain)*exp(-.26*(treeD*treeD+pow(abs(p.z-25.8),2.)));
-      col*=1.-.28*exp(-.72*abs(p.z-22.5));
-      vec2 lamp=vec2(mod(p.x+30.,16.)-8.,p.z-38.89);
-      col+=dim*vec3(.39,.268,.112)*exp(-dot(lamp,lamp)*.043)*(.67+.33*grain);
-       // Broad sky reflection and streaked pools of warm light on wet asphalt.
-       // Only dark, horizontal ground surfaces receive the wet sheen.
-       float wet=(1.-smoothstep(.23,.55,dot(c,vec3(.2126,.7152,.0722))))*smoothstep(.75,.99,norm.y);
-       vec3 lampDir=normalize(vec3(-lamp.x,7.2,-lamp.y));
-       float sheen=pow(max(0.,dot(reflect(-lampDir,norm),v)),14.);
-       float streak=.72+.28*hash(floor(vec2(p.x*19.,p.z*1.6)));
+     // Link practical lamps to the surface underneath them. Ground colour
+      // does not decide whether a pavement can receive light.
+      float groundMask=(1.-smoothstep(.03,.09,p.y))*smoothstep(-.75,-.45,p.y)*smoothstep(.65,.97,norm.y);
+      if(groundMask>.001){
+       float treeD=min(min(abs(p.x-2.7),abs(p.x-14.1)),min(abs(p.x-30.9),abs(p.x-36.1)));
+       col*=1.-groundMask*(.30+.13*grain)*exp(-.26*(treeD*treeD+pow(abs(p.z-25.8),2.)));
+       col*=1.-groundMask*.19*exp(-.72*abs(p.z-22.5));
+       vec2 mainLamp=vec2(mod(p.x+30.,16.)-8.,p.z-38.89);
+       vec2 sideLamp=vec2(p.x-46.6,mod(p.z+16.,16.)-8.);
+       vec2 canopyLamp=vec2(mod(p.x+1.3,4.6)-2.3,p.z-23.92);
+       float streetPool=exp(-dot(mainLamp*vec2(.37,.32),mainLamp*vec2(.37,.32)));
+       float sidePool=exp(-dot(sideLamp*vec2(.32,.43),sideLamp*vec2(.32,.43)));
+       float canopyPool=exp(-dot(canopyLamp*vec2(.66,.54),canopyLamp*vec2(.66,.54)))*smoothstep(7.,10.,p.x)*(1.-smoothstep(33.,36.,p.x));
+       float doorPool=exp(-pow((p.x-17.5)*.51,2.)-pow((p.z-23.15)*.59,2.));
+       vec3 pools=vec3(.39,.25,.115)*streetPool+vec3(.33,.25,.15)*sidePool+vec3(.46,.29,.135)*canopyPool+vec3(.34,.21,.10)*doorPool;
+       col+=dim*groundMask*pools*(.86+.14*grain);
+       float patches=field(p.xz*vec2(.23,.36))*.74+field(p.xz*.87)*.26;
+       float puddle=smoothstep(.49,.73,patches);
+       float asphalt=1.-smoothstep(.29,.70,dot(c,vec3(.2126,.7152,.0722)));
+       float wet=groundMask*(.32+.68*asphalt)*(.27+.73*puddle)*mix(.26,1.,dim);
+       col*=1.-wet*.17;
        float grazing=pow(1.-max(0.,dot(v,norm)),3.);
-       col+=dim*wet*(vec3(.10,.17,.245)*grazing*.47+vec3(.65,.39,.17)*sheen*exp(-dot(lamp,lamp)*.012)*streak*.56);
-       float canopy=exp(-pow(abs(p.z-24.1)*.52,2.)-pow(abs(mod(p.x+1.3,4.6)-2.3)*.65,2.))*step(.0,p.x)*step(p.x,35.);
-       col+=dim*wet*vec3(.21,.16,.085)*canopy;
-     }
-     #if STYLE==1
+       float sheen1=pow(max(0.,dot(reflect(-normalize(vec3(-mainLamp.x,7.2,-mainLamp.y)),norm),v)),10.);
+       float sheen2=pow(max(0.,dot(reflect(-normalize(vec3(-canopyLamp.x,3.,-canopyLamp.y)),norm),v)),8.);
+       float broken=.62+.38*field(p.xz*vec2(7.5,1.6));
+       col+=wet*(mix(vec3(.20,.24,.29),vec3(.075,.12,.19),dim)*grazing*.62+dim*broken*(vec3(.55,.35,.17)*sheen1*exp(-dot(mainLamp,mainLamp)*.013)+vec3(.60,.34,.15)*sheen2*canopyPool+.38*pools));
+      }
+      vec3 toLamp=normalize(cameraPosition-p);
+      col+=c*torchLightAt((viewMatrix*vec4(p,1.)).xyz)*(.22+.55*max(0.,dot(norm,toLamp)));
+      #if STYLE==1
       col=mix(col,vec3(1.,.794,.48),dim);
      #endif
      gl_FragColor=vec4(mix(col,haze+vec3(.42,.54,.67)*pulse,smoothstep(12.,133.,d)*.88),1.);
@@ -3473,13 +3654,56 @@ function makeOutside(){
    }`
  }));
 
- sky.renderOrder=5;exterior.add(sky);
+ sky.renderOrder=5;exterior.add(sky);makeStormRain();
 }
+function makeStormRain(){
+ // Streaks are exclusively outside the footprint and beyond the front canopy.
+ // Motion is evaluated on the GPU; no updates to thousands of vertices per frame.
+ const vertices=[],endpoints=[],seeds=[];
+ let state=7429;
+ const pick=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
+ for(let i=0;i<2200;i++){
+  const side=i%5<2?0:i%5-1;
+  const x=side===0?-12+58*pick():side===1?36.5+17*pick():side===2?-12+51*pick():-13+12*pick();
+  const z=side===0?26.35+23*pick():side===1?-8+34*pick():side===2?-11+10*pick():-3+29*pick();
+  const y=pick()*10.4,r=pick();
+  for(let j=0;j<2;j++){vertices.push(x,y,z);endpoints.push(j);seeds.push(r)}
+ }
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+ geo.setAttribute('rainEnd',new T.Float32BufferAttribute(endpoints,1));
+ geo.setAttribute('rainSeed',new T.Float32BufferAttribute(seeds,1));
+ const mat=new T.ShaderMaterial({uniforms:exteriorLighting,transparent:true,depthWrite:false,vertexShader:`
+  uniform float rainClock;
+  attribute float rainEnd,rainSeed;
+  varying float fade;
+  void main(){
+   float y=mod(position.y-rainClock*(5.2+rainSeed*6.3),10.4);
+   vec3 p=vec3(position.x+y*.025,y,position.z);
+   p+=rainEnd*vec3(.055,.19+.23*rainSeed,.008);
+   float d=distance(cameraPosition,p);
+   fade=(.55+.45*rainSeed)*(1.-smoothstep(8.,39.,d))*smoothstep(.22,.85,d)*smoothstep(0.,.25,y);
+   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+  }`,fragmentShader:`
+  uniform float dim,pulse;varying float fade;
+  void main(){gl_FragColor=vec4(vec3(.58,.73,.88)+pulse*.36,dim*fade*.53);}
+ `});
+ stormRain=new T.LineSegments(geo,mat);stormRain.frustumCulled=false;stormRain.renderOrder=4;exterior.add(stormRain);
+}
+function raining(){return !!stormRain&&exteriorLighting.dim.value>.5&&level>=0&&!passenger&&!reduce.checked}
+
 function updateOutside(t){
  exterior.userData.awning.visible=!breach.open
  exterior.visible=!passenger&&level>=0;
  sky.position.copy(eye.position);
  exteriorLighting.seed.value=(storm%999)*.041;
+ if(stormRain){
+  stormRain.visible=raining()&&!breach.open;
+  if(stormRain.visible){
+   lastRainFrame=t;exteriorLighting.rainClock.value=t*.001;
+   stormRain.geometry.setDrawRange(0,qualityTier===2?2200:4400);
+  }
+ }
 }
 
 function restart(){
@@ -3531,7 +3755,7 @@ function enter(explore=false,zombies=false,enemy='gonzalo'){
  flyY=1.61;eye.fov=72;moving=0;slowFrames=0
  game.active=true;$('main').inert=true;scene.classList.remove('haunt');
  lastView="";setLevel(0);resetLift();clear();x=17.28;z=21.51;yaw=-.135;pitch=-.046;
- exteriorLighting.dim.value=1;night=survival;torch=survival;label();quality=1;resizeGame();combat.reset()
+ exteriorLighting.dim.value=1;night=survival;torch=survival;label();qualityTier=initialQuality();visualSamples.length=visualDrawSamples.length=0;resizeGame();combat.reset()
  if(survival){
   for(const npc of [hunter,chef,wanderer,strongman,victor,maria,eduardo,esteban,jeque,manitas,paco])npc?.reset()
  }else if(exploring){
