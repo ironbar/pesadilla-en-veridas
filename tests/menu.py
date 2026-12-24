@@ -25,7 +25,12 @@ with sync_playwright() as pw:
         check('rescue survival fight developer')
         version=page.locator('#game-version')
         assert version.is_hidden()
+        repo=page.get_by_role('link',name='GitHub')
+        assert repo.is_hidden()
         choose('developer')
+        assert repo.get_attribute('href')=='https://github.com/ironbar/pesadilla-en-veridas'
+        assert repo.get_attribute('target')=='_blank'
+        repo.click(trial=True)
         assert version.is_visible() and version.text_content().removeprefix('Versión ').isdigit()
         assert version.evaluate('''el=>{
             const r=el.getBoundingClientRect()
