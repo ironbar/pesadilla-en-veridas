@@ -2706,7 +2706,10 @@ key.position.set(-3,5,2);rim.position.set(2,4,-4)
 const torchGLSL=`
  uniform float flashlight;
  vec3 torchLight(float cone,float dist){
-  return flashlight*(pow(cone,21.)+.44*pow(cone,100.))*vec3(1.,.945,.81)*min(1.2,6./(1.+dist));
+  // Rounded reflector, softer outer penumbra, and a gradual range fade.
+  float beam=pow(cone,20.)+.39*pow(cone,83.);
+  float falloff=min(1.2,6./(1.+dist))*(1.-.52*smoothstep(12.,28.,dist));
+  return flashlight*beam*vec3(1.,.955,.86)*falloff;
  }`
 function lightActor(actor){
  actor.traverse(o=>{
@@ -2732,43 +2735,66 @@ function makePost(){
  target.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
  const plane=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,0,1);
  const mat=new T.ShaderMaterial({
-  uniforms:{colorMap:{value:target.texture},depthMap:{value:target.depthTexture},inv:{value:eye.projectionMatrixInverse}},
+  uniforms:{colorMap:{value:target.texture},depthMap:{value:target.depthTexture},inv:{value:eye.projectionMatrixInverse},viewport:{value:new T.Vector2(1,1)}},
   vertexShader:`varying vec2 st;
     void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
   fragmentShader:`varying vec2 st;
    uniform sampler2D colorMap,depthMap;
    uniform mat4 inv;
+   uniform vec2 viewport;
    vec3 pointAt(vec2 q){
-    float d=texture2D(depthMap,q).x;
+    float d=texture2D(depthMap,clamp(q,vec2(0.),vec2(1.))).x;
     vec4 p=inv*vec4(q*2.-1.,d*2.-1.,1.);
     return p.xyz/p.w;
    }
    void main(){
-    vec3 p=pointAt(st),n=normalize(cross(dFdx(p),dFdy(p)));
-    vec2 scale=vec2(1./inv[0].x,1./inv[1].y)*min(.17,.34/max(.25,-p.z));
-    float occ=0.;
+    vec2 pixel=1./max(viewport,vec2(1.));
+    vec3 p=pointAt(st);
+    // Choose the closest-depth neighbour on each axis instead of crossing
+    // a silhouette. This prevents dark outlines on furniture and actors.
+    vec3 xp=pointAt(st+vec2(pixel.x,0.))-p;
+    vec3 xm=p-pointAt(st-vec2(pixel.x,0.));
+    vec3 yp=pointAt(st+vec2(0.,pixel.y))-p;
+    vec3 ym=p-pointAt(st-vec2(0.,pixel.y));
+    vec3 dx=abs(xp.z)<abs(xm.z)?xp:xm;
+    vec3 dy=abs(yp.z)<abs(ym.z)?yp:ym;
+    vec3 rawNormal=cross(dx,dy);
+    vec3 n=rawNormal*inversesqrt(max(dot(rawNormal,rawNormal),1.e-14));
+    vec2 scale=vec2(1./inv[0].x,1./inv[1].y)*min(.14,.28/max(.25,-p.z));
+    float occ=0.,weight=0.;
     vec3 src=texture2D(colorMap,st).rgb,glow=vec3(0.);
     float a=6.283185*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
     vec2 dir=vec2(cos(a),sin(a));
-    for(int j=0;j<14;j++){
+    vec2 bloomScale=vec2(viewport.y/max(viewport.x,1.),1.)*.036;
+    for(int j=0;j<12;j++){
      dir=mat2(-.737,.676,-.676,-.737)*dir;
-     float f=(float(j)+.65)/14.;
+     float f=(float(j)+.65)/12.;
      vec2 q=st+dir*scale*(.65*f*f+.35*f);
-     vec3 diff=pointAt(q)-p;
-     float d2=dot(diff,diff);
-     occ+=max(0.,dot(diff,n)-.002)*inversesqrt(.0002+d2)*max(0.,1.-d2*2.);
-     vec3 s=texture2D(colorMap,st+dir*f*vec2(.024,.04)).rgb;
-     glow+=max(vec3(0.),s-.88);
+     if(-p.z<60.&&all(greaterThan(q,vec2(0.)))&&all(lessThan(q,vec2(1.)))){
+      vec3 diff=pointAt(q)-p;
+      float d2=dot(diff,diff);
+      float range=1.-smoothstep(.12,.52,d2);
+      occ+=max(0.,dot(diff,n)-.005)*inversesqrt(.0004+d2)*range;
+      weight+=1.;
+     }
+     vec3 s=texture2D(colorMap,clamp(st+dir*f*bloomScale,vec2(0.),vec2(1.))).rgb;
+     float peak=max(s.r,max(s.g,s.b));
+     glow+=s*smoothstep(.72,1.04,peak)*(.9-.55*f);
     }
-    src*=1.-min(.57,occ*.135);
-    src+=glow*.035;
-    src=(src-.42)*1.075+.415;
-    src*=1.-.23*dot(st-.5,st-.5);
-    gl_FragColor=vec4(src,1.);
+    // Restrict contact shading to local geometry, leaving distance haze alone.
+    src*=1.-min(.47,occ*.15)*smoothstep(3.,7.,weight)*(1.-smoothstep(35.,60.,-p.z));
+    src+=glow*.022;
+    float lum=dot(src,vec3(.2126,.7152,.0722));
+    // Cool reflected ambient light and slightly warm practical lamps,
+    // with an open shadow toe so blackout mode remains playable.
+    src*=mix(vec3(.94,1.,1.055),vec3(1.035,1.,.96),smoothstep(.17,.8,lum));
+    src=mix(src,src*src*(3.-2.*src),.11*smoothstep(.11,.35,lum));
+    src*=1.-.14*dot(st-.5,st-.5);
+    gl_FragColor=vec4(clamp(src,0.,1.),1.);
    }`
  });
  plane.add(new T.Mesh(new T.PlaneGeometry(2,2),mat));
- post={target,draw(){
+ post={target,viewport:mat.uniforms.viewport.value,draw(){
   renderer.setRenderTarget(target);renderer.render(world,eye);
   renderer.setRenderTarget(null);renderer.render(plane,cam);
  }};
@@ -2780,7 +2806,7 @@ function resizeGame(){
  if(!renderer)return;
  renderer.setPixelRatio(quality*Math.min(devicePixelRatio,1.5,1700/Math.max(innerWidth,innerHeight)));
  renderer.setSize(innerWidth,innerHeight,false);
- post?.target.setSize(screen.width,screen.height);
+ if(post){post.target.setSize(screen.width,screen.height);post.viewport.set(screen.width,screen.height)}
  eye.aspect=innerWidth/innerHeight;eye.updateProjectionMatrix();
 }
 function label(){
@@ -3039,9 +3065,9 @@ function tick(t){
  if(exploring||(!survival&&adventureMs<60000&&night))uniforms.pulse.value=0;
  uniforms.pulse.value*=Math.exp(-dt*3.2);
  const flash=uniforms.pulse.value+(survival?horde.flash:0)
- fill.intensity=(night?.12:1.34)+flash
- key.intensity=night?.08:1.42
- rim.intensity=(night?.34:1.1)+flash*2
+ fill.intensity=(night?.14:1.12)+flash
+ key.intensity=night?.10:1.49
+ rim.intensity=(night?.30:.94)+flash*2
  if(!exploring&&!survival){
  const player={x,z,l:level,feet,grounded,crouch},safe=passenger||inCar()||inThreshold()
  for(const npc of floors.actors()){
@@ -3358,6 +3384,16 @@ function makeOutside(){
       col*=1.-.28*exp(-.72*abs(p.z-22.5));
       vec2 lamp=vec2(mod(p.x+30.,16.)-8.,p.z-38.89);
       col+=dim*vec3(.39,.268,.112)*exp(-dot(lamp,lamp)*.043)*(.67+.33*grain);
+       // Broad sky reflection and streaked pools of warm light on wet asphalt.
+       // Only dark, horizontal ground surfaces receive the wet sheen.
+       float wet=(1.-smoothstep(.23,.55,dot(c,vec3(.2126,.7152,.0722))))*smoothstep(.75,.99,norm.y);
+       vec3 lampDir=normalize(vec3(-lamp.x,7.2,-lamp.y));
+       float sheen=pow(max(0.,dot(reflect(-lampDir,norm),v)),14.);
+       float streak=.72+.28*hash(floor(vec2(p.x*19.,p.z*1.6)));
+       float grazing=pow(1.-max(0.,dot(v,norm)),3.);
+       col+=dim*wet*(vec3(.10,.17,.245)*grazing*.47+vec3(.65,.39,.17)*sheen*exp(-dot(lamp,lamp)*.012)*streak*.56);
+       float canopy=exp(-pow(abs(p.z-24.1)*.52,2.)-pow(abs(mod(p.x+1.3,4.6)-2.3)*.65,2.))*step(.0,p.x)*step(p.x,35.);
+       col+=dim*wet*vec3(.21,.16,.085)*canopy;
      }
      #if STYLE==1
       col=mix(col,vec3(1.,.794,.48),dim);
@@ -3386,7 +3422,9 @@ function makeOutside(){
     vec2 q=v.xz/(.15+max(0.,v.y));
     float cloud=.55*noise(q*1.7)+.28*noise(q*4.)+.13*noise(q*10.)+.06*noise(q*28.);
     vec3 overcast=mix(vec3(.815,.85,.86),vec3(.35,.495,.645),smoothstep(0.,.66,v.y));
-    vec3 col=mix(overcast+(.5-cloud)*.42,vec3(.088,.14,.204)*(1.32-cloud*1.55),dim);
+    vec3 stormSky=mix(vec3(.081,.123,.175),vec3(.034,.064,.108),smoothstep(0.,.65,v.y));
+     float layers=.69*cloud+.31*noise(q*2.7+vec2(4.5,-1.7));
+     vec3 col=mix(overcast+(.5-cloud)*.42,stormSky*(1.46-layers*1.42),dim);
     float az=atan(v.x,v.z);
     float f=fract(az*.79577472+seed)-.5;
     float y=v.y;
