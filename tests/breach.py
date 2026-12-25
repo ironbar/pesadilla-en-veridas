@@ -21,7 +21,7 @@ return game;
 
 
 def serve(route):
-    name = route.request.url.split('?')[0].split('/')[-1] or "index.html"
+    name = route.request.url[len(url):].partition('?')[0] or "index.html"
     path = root / name
     if name != "office.js":
         return route.fulfill(path=path)

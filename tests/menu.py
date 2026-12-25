@@ -29,6 +29,13 @@ with sync_playwright() as pw:
             assert page.locator('#roster button:not([data-enemy=all]):visible').evaluate_all(
                 'bs=>bs.every(b=>b.getBoundingClientRect().height>=44&&b.scrollHeight<=b.clientHeight+1)')
             assert image in page.locator('#roster [data-enemy=gonzalo]').evaluate("el=>getComputedStyle(el,':before').backgroundImage")
+            if width>850:
+                assert page.locator('#identity-preview').is_visible()
+                page.locator('#roster [data-enemy=maria]').focus()
+                assert page.locator('#identity-preview strong').text_content()=='María'
+                page.keyboard.press('ArrowDown')
+                assert page.locator('#identity-preview strong').text_content()==page.evaluate('document.activeElement.textContent')
+                assert page.locator('#identity-preview strong').text_content()!='María'
             assert page.locator('#roster').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
             assert page.locator('#back').evaluate('el=>el.getBoundingClientRect().bottom<=innerHeight')
             page.locator('#roster [data-enemy=paco]').scroll_into_view_if_needed()
@@ -39,6 +46,12 @@ with sync_playwright() as pw:
         for mode in ['adventure','survival','rescue','fight','explore']:
             page.locator('#control-mode').select_option(mode)
             assert page.locator('#control-guide dt').count()>=8
+            for device in ['desktop','touch']:
+                page.locator('[data-method='+device+']').click()
+                assert page.locator('[data-method='+device+']').get_attribute('aria-pressed')=='true'
+                assert page.locator('#guide-'+device).is_visible()
+                assert not page.locator('#guide-'+('touch' if device=='desktop' else 'desktop')).is_visible()
+                assert page.locator('#guide-'+device+' kbd:visible').count()>=4
         assert page.locator('#control-guide').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
         page.locator('#back').click();page.wait_for_selector('dialog',state='hidden')
         version=page.locator('#game-version')
@@ -59,10 +72,15 @@ with sync_playwright() as pw:
         for action,title in [('options','Opciones'),('credits','Créditos'),('roadmap','Roadmap gráfico')]:
             choose(action)
             assert page.locator('dialog[open] h2').text_content()==title
+            if action=='credits':
+                source=page.get_by_role('link',name='Modelos, autores y adaptaciones del exterior')
+                assert source.get_attribute('href').endswith('/main/docs/exterior-fotografia.md')
+                assert 'Vinish.Dev · CC BY 4.0' in source.locator('..').inner_text()
             if action=='roadmap':
                 assert page.locator('#visual-roadmap').is_visible()
                 assert page.locator('#visual-roadmap .roadmap-entry').count()==page.evaluate("VISUAL_ROADMAP.groups.reduce((n,g)=>n+g.items.length,0)")
-                assert page.locator('.roadmap-done').count()==page.evaluate("VISUAL_ROADMAP.groups.reduce((n,g)=>n+g.items.filter(i=>['done','complete','completed'].includes(i.status)).length,0)")
+                assert page.locator('.roadmap-verdict').count()==page.evaluate("Object.keys(VISUAL_ROADMAP.visualReview.items).length")
+                assert not page.locator('.roadmap-done').count(), 'Old completion pills must not replace the visual review'
                 assert page.locator('#visual-roadmap .roadmap-entry h4').first.text_content()==page.evaluate('VISUAL_ROADMAP.groups.find(g=>g.items.length).items[0].title')
                 assert page.locator('#back').evaluate('el=>el.getBoundingClientRect().bottom<=innerHeight')
                 assert page.locator('#visual-roadmap').evaluate('el=>el.scrollWidth<=el.clientWidth+1')

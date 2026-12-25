@@ -193,7 +193,9 @@ dialog[open]:has(#control-guide:not([hidden])){display:flex;flex-direction:colum
 #control-guide select{font:inherit;background:#25343e;color:#fff;border:1px solid #637883;border-radius:4px;padding:8px;max-width:64%;min-height:44px}
 #control-guide p{font-size:15px;margin:.8rem 0;color:#e0bb9d}.control-guide-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.control-guide-columns h3{margin:0;color:#f5c1a8;font:25px Bebas;letter-spacing:.04em}.control-guide-columns dl{margin:.5rem 0}.control-guide-columns dt{font-weight:600;color:#f3eee3;font-size:14px}.control-guide-columns dd{margin:0 0 .65rem;color:#c3d0d5;font-size:14px;line-height:1.4}
 dialog:has(#control-guide:not([hidden])) #back{flex:none;align-self:start;min-height:44px;margin:6px 0 0 12px}
-.roadmap-done{border-color:#6eae9c4a}.roadmap-meta .roadmap-status{background:#1d483c;color:#b8f5de}
+#visual-roadmap .roadmap-counts{font-weight:650;color:#fff4e6}
+.roadmap-meta .roadmap-verdict{font-weight:650}.roadmap-meta .roadmap-verdict-clear{background:#204739;color:#c3efdb}.roadmap-meta .roadmap-verdict-partial{background:#4b371f;color:#f8deb4}.roadmap-meta .roadmap-verdict-unverified{background:#37374b;color:#e3defc}
+.roadmap-history{margin-top:.65rem;border-top:1px solid #53616a}.roadmap-history summary{cursor:pointer;min-height:44px;align-content:center;color:#c1d9e3;font-size:.88rem}.roadmap-history summary:focus-visible{outline:2px solid #f3b4a1;outline-offset:1px}.roadmap-history dd{color:#c8cdd0}
 @media(max-width:500px){.control-guide-columns{grid-template-columns:1fr}#control-help{font-size:15px}main:has(#developer:not([hidden])) #control-help{right:calc(3% + 140px)}}
 /* Scroll whole portrait rows, rather than clipping names when the Club subtitle needs room. */
 #roster:not([hidden]){grid-auto-rows:max-content;align-content:start}
@@ -213,3 +215,58 @@ dialog[open]:has(section:not([hidden]) #quality-diagnostic){display:flex;flex-di
 dialog:has(section:not([hidden]) #quality-diagnostic) section:not([hidden]){overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;padding-right:3px}
 dialog:has(section:not([hidden]) #quality-diagnostic) #back{flex:none;min-height:44px;align-self:start;margin:6px 0 0 12px}
 #visual-quality{font:inherit;color:#f5eee4;background:#293b46;border:1px solid #6f8591;border-radius:4px;padding:8px;min-height:44px}
+/* A real cast contact sheet and an optical inspection print, rather than external likenesses. */
+#identity-preview{display:none}
+dialog[open]:is(:has(#roster:not([hidden])),:has(#control-guide:not([hidden]))){--paper:#f0dbbb;--accent:#efa66f;border:1px solid #73604d;border-top:3px solid var(--accent);border-radius:3px;background:linear-gradient(115deg,#16191b 0%,#101418 58%,#171921 100%);box-shadow:0 16px 75px #000b;padding:clamp(12px,2.2vw,28px)}
+dialog:is(:has(#roster:not([hidden])),:has(#control-guide:not([hidden]))) h2{color:#fff3dc;line-height:1;letter-spacing:.015em;font-size:clamp(33px,4.4vw,63px);padding:0 0 11px;margin:0 0 10px;border-bottom:1px solid #74695765}
+dialog:is(:has(#roster:not([hidden])),:has(#control-guide:not([hidden]))) h2:before{display:block;color:#e3b081;font:650 10px/1.3 system-ui;letter-spacing:.2em;margin-bottom:6px;content:"ARCHIVO DE TAJONAR    /    REPARTO"}
+dialog:has(#control-guide:not([hidden])) h2:before{content:"MANUAL DE CAMPO    /    TAJONAR"}
+dialog:is(:has(#roster:not([hidden])),:has(#control-guide:not([hidden]))) #back{margin:8px 0 0;align-self:start;color:#e4d7c6}
+#roster:not([hidden]){counter-reset:ficha;gap:7px;padding:3px}
+#roster button:not([data-enemy=all]){counter-increment:ficha;position:relative;padding:0 0 7px;background:#1a2024;border:1px solid #68686388;border-bottom:2px solid #69675e;color:#f0e6d5;text-transform:none;font:600 clamp(13px,1.3vw,16px)/1.15 system-ui;letter-spacing:-.02em;text-shadow:none}
+#roster button:not([data-enemy=all]):before{margin-bottom:6px}
+#roster button:not([data-enemy=all]):after{content:counter(ficha,decimal-leading-zero);position:absolute;top:3px;left:3px;padding:2px 3px;color:#eddec8;background:#101411b5;font:10px/1.1 monospace;letter-spacing:.04em}
+#roster button:not([data-enemy=all]):is(:hover,:focus-visible,:active){background:#423327;border-color:#ffc59a;outline:2px solid #ffc59a;outline-offset:-2px}
+#roster [data-enemy=all]{border:1px dashed #aa8b64;background:#262822;color:#f7d8ac;letter-spacing:.07em;padding:8px;gap:12px}
+#roster [data-enemy=all] span{font-size:13px;color:#e9dfd0}
+@media(min-width:850px) and (min-height:530px){
+ dialog[open]:has(#roster:not([hidden])){display:grid;grid-template:"title title" auto "hero grid" minmax(0,1fr) "back back" auto/ minmax(190px,.75fr) minmax(0,1.75fr);width:min(94vw,1150px);max-height:91dvh;column-gap:clamp(16px,2.2vw,29px)}
+ dialog:has(#roster:not([hidden])) h2{grid-area:title}
+ dialog:has(#roster:not([hidden])) #identity-preview{grid-area:hero;display:flex;flex-direction:column;justify-content:center;align-self:stretch;border-right:1px solid #74695765;padding-right:clamp(16px,2.2vw,29px)}
+ #identity-preview .negative{position:relative;padding:5px;border:1px solid #887965;background:#36312b}
+ #identity-preview .negative i{display:block;aspect-ratio:1;background:url(roster-survival.webp?v=69) var(--portrait,0%) center/1100% 100% no-repeat}
+ dialog.choose-fighter #identity-preview .negative i{background-image:url(roster-club.webp?v=69)}
+ #identity-preview .slate{display:grid;gap:3px;padding-top:14px}#identity-preview small{color:#d5a77e;font:11px/1.2 monospace;letter-spacing:.1em}#identity-preview strong{font:clamp(32px,3.8vw,52px)/1.1 Bebas;color:#f5e1c4}#identity-preview span{color:#d5cabd;font:13px/1.3 system-ui}
+ #roster:not([hidden]){grid-area:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+ dialog:has(#roster:not([hidden])) #back{grid-area:back;justify-self:start}
+}
+#roster button:not([data-enemy=all]):before{background-image:url(roster-survival.webp?v=69)}dialog.choose-fighter #roster button:not([data-enemy=all]):before{background-image:url(roster-club.webp?v=69)}
+#control-guide label{display:flex;gap:10px;justify-content:space-between;align-items:center;color:#ddc8ad;font:600 13px/1.2 system-ui}
+#control-guide select{font:600 15px/1.3 system-ui;background:#1c252b;border:1px solid #827563}
+#control-guide .control-goal{border-left:2px solid #e5a56e;padding:5px 12px;color:#f1ddc2;font:500 15px/1.45 system-ui}
+#control-guide .input-method{display:flex;gap:4px;padding-bottom:7px;border-bottom:1px solid #6c665e;margin-top:8px}
+#control-guide .input-method button{flex:1;min-height:44px;background:transparent;color:#c7c7c0;font:600 14px/1.15 system-ui;border:1px solid #575d61;border-radius:4px}
+#control-guide .input-method button[aria-pressed=true]{color:#fff1dc;background:#44382e;border:1px solid #c7996b;box-shadow:inset 0 -2px #e6b07f}
+#control-guide .control-guide-columns{display:block}.control-guide-columns [hidden]{display:none}
+#control-guide dl{display:grid;margin:0}
+#control-guide dl div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:10px;padding:8px 1px;align-items:center;border-bottom:1px solid #b5c3c427}
+#control-guide dl dt{display:flex;gap:3px;flex-wrap:wrap}
+#control-guide kbd{font:600 12px/1.24 system-ui;padding:3px 6px;border:1px solid #757b7c;border-bottom:2px solid #7d8587;background:#2c363a;color:#f8f2e7;border-radius:4px}
+#guide-touch kbd{border-radius:15px}
+#control-guide dl dd{margin:0;color:#e3e3da;font:14px/1.3 system-ui}
+@media(max-height:500px){dialog:is(:has(#roster:not([hidden])),:has(#control-guide:not([hidden]))) h2{font-size:30px;padding-bottom:5px;margin-bottom:4px}dialog:is(:has(#roster:not([hidden])),:has(#control-guide:not([hidden]))) h2:before{margin-bottom:2px}}
+/* With the inspection print available, two rows keep all eleven faces and names
+   in sight on common laptop screens; narrower layouts keep larger scrolling cards. */
+@media(min-width:1040px) and (min-height:530px){#roster:not([hidden]){grid-template-columns:repeat(6,minmax(0,1fr))}}
+/* A short landscape phone should show actions, not just the input pickers. */
+@media(max-height:500px) and (orientation:landscape) and (min-width:560px){
+ dialog[open]:has(#control-guide:not([hidden])){width:min(96vw,880px);max-height:96dvh;padding:8px 14px}
+ #control-guide:not([hidden]){display:grid;grid-template:"scene method" auto "goal keys" 1fr / minmax(145px,.73fr) minmax(0,1.35fr);gap:4px 15px}
+ #control-guide label{grid-area:scene;gap:4px;justify-content:start}#control-guide select{max-width:76%;font-size:13px}
+ #control-guide .control-goal{grid-area:goal;align-self:start;margin:5px 0;padding:4px 9px;font-size:13px}
+ #control-guide .input-method{grid-area:method;margin:0;padding:0;border:0}
+ #control-guide .control-guide-columns{grid-area:keys}
+ #control-guide dl div{padding:4px 1px;line-height:1.1}#control-guide dl dd{font-size:13px}
+ #control-guide kbd{font-size:11px;padding:2px 4px}
+ dialog:has(#control-guide:not([hidden])) #back{margin-top:0}
+}

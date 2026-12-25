@@ -6,7 +6,7 @@ window.loadHandyman=(()=>{
   root.scale.setScalar(.00102)
   skin.color.setHex(0xc58864)
   makePortraitHead(api,map)
-  const hair=mat(0x675a4b)
+  const hair=actorSurfaceMaps.dress(THREE,mat(0x675a4b,.72),'hair',.48)
   grid(head,hair,96,26,(u,v)=>{
    const a=Math.PI*(2*u-1),c=Math.cos(a)
    const start=104+70*Math.max(c,0)+45*Math.min(1,Math.pow(Math.max(c,0)/.55,9))-26*Math.max(0,(c-.55)/.45)

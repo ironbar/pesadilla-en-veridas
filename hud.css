@@ -86,3 +86,32 @@ body{--hud-alpha:.66}
  #club .guide,#club.touch .guide{left:var(--edge-x);right:auto;top:var(--club-score-bottom,calc(var(--edge-top) + 52px));bottom:auto;max-width:36vw;width:max-content}
  #club .club-actions{top:var(--club-score-bottom,calc(var(--edge-top) + 52px))}
 }
+/* Field kit: compact identifiers; all icon buttons retain their spoken labels and hit areas. */
+#floor header .hud-state b{padding:6px 9px;border:0;border-left:2px solid #dfb785;background:linear-gradient(90deg,rgba(13,20,23,.88),var(--surface));border-radius:0 3px 3px 0;color:#faf0da;letter-spacing:.03em}
+#floor header .hud-state b:before{content:'LOCALIZACIÓN';display:block;color:#dfbd93;font:650 8px/1.25 system-ui;letter-spacing:.16em;margin-bottom:3px}
+#floor header .hud-state span{border:0;border-bottom:1px solid #dfac69;padding:8px 9px;font:600 clamp(12px,1.3vw,16px)/1.2 system-ui;letter-spacing:0;background:var(--surface)}
+#floor header .hud-actions{gap:2px;padding:2px;border-radius:4px;border:1px solid #cecab73b;background:var(--surface)}
+#floor header .hud-actions button{background:transparent;border:0;border-radius:2px;color:#f9f0df;font:600 13px/1 system-ui;letter-spacing:0;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+#floor header .hud-actions button+button{border-left:1px solid #e9e4ca36}
+#floor header .hud-actions button[aria-pressed=true]{color:#ffe8b4;background:#b78f4147;box-shadow:inset 0 -2px #e2b47c}
+#floor header .hud-actions button:focus-visible,#floor button:focus-visible,#club button:focus-visible,#survey select:focus-visible{outline:2px solid #ffcf91;outline-offset:-2px}
+#floor header .hud-actions button:before{content:'';display:block;width:18px;height:18px;flex:none;background:currentColor;mask:var(--ico) center/contain no-repeat}
+#floor header .hud-actions button:nth-child(1){--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M9 17c0-2-3-3-3-7a6 6 0 1 1 12 0c0 4-3 5-3 7ZM9.7 20h4.6M11 22h2'/%3E%3C/svg%3E")}
+#floor header .hud-actions button:nth-child(2){--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='m14 4 6 6-4 4-3-.2-7.5 7.5-3-3 7.5-7.5-.2-3zM11 7l6 6m1-9 2-2m0 5 2-1'/%3E%3C/svg%3E")}
+#floor header .hud-actions button:nth-child(3){--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3C/svg%3E")}
+#floor header .hud-actions #floor-help{font:650 16px/1 system-ui}#floor header .hud-actions #floor-help:before{display:none}
+#floor footer small,#club .guide,#club.touch .guide{color:#f3e7d4;background:var(--surface);border:1px solid #bca58970;border-left:2px solid #dbaf78;border-radius:2px}
+@media(pointer:coarse){
+ #floor header .hud-actions button:not(#floor-help){font-size:0;gap:0;padding:0;width:44px}
+ #floor header .hud-actions{max-width:none;flex-wrap:nowrap}
+ #floor header .hud-state{max-width:none;flex:0 1 auto}
+ #floor header .hud-actions button:before{width:20px;height:20px}
+ #floor aside,#club .stick{background:radial-gradient(circle,transparent 58%,#eeead430 60%,transparent 62%),rgb(13 20 24/.38);border-color:#f1ddba91;box-shadow:inset 0 0 0 3px #1d282b56,0 1px 5px #0006}
+ #floor aside i{background:radial-gradient(circle at 32% 28%,#e0dbca 0%,#b5b4aa 50%,#757b7c 95%);opacity:.85;border:1px solid #d6ceba;box-shadow:0 1px 3px #0007}
+ #floor #jump,#floor #strike,#floor #shoot,#rescue .shoot{background:radial-gradient(circle at 30% 20%,rgb(97 107 109 / .55),transparent 82%),var(--touch-surface);border:1px solid #d6d3bf99;box-shadow:inset 0 0 0 3px #e2dac617,0 1px 5px #0006}
+ #floor #strike,#floor #shoot,#rescue .shoot{background:radial-gradient(circle at 30% 20%,rgb(153 95 60 / .55),transparent 82%),rgb(60 39 34 / var(--hud-alpha));border-color:#e0ac81b3}
+}
+@media(forced-colors:active){#floor header .hud-actions button:before{background:ButtonText;forced-color-adjust:none}}
+#floor footer .context-keys,#club .guide.context-keys,#club.touch .guide.context-keys{display:flex;flex-flow:row wrap;gap:4px 8px;align-items:center;font:500 12px/1.35 system-ui;padding:6px 8px}
+.context-keys span{white-space:nowrap;letter-spacing:0}
+#floor footer .context-keys kbd,#club .guide.context-keys kbd{font:650 11px/1.2 system-ui;background:#2c3539;color:#fff4dc;border:1px solid #8e928880;border-bottom:2px solid #a8a9949e;border-radius:3px;padding:1px 3px;margin:0;text-shadow:none}

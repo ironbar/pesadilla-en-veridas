@@ -1,4 +1,74 @@
 'use strict';
+// Shared, local photographic probes. No external requests or render targets.
+// Keep the menu light: TextureLoader starts only when a playable scene is entered.
+window.siteOptics=(()=>{
+ let maps
+ return T=>{
+  if(maps)return maps
+  const loader=new T.TextureLoader()
+  maps={}
+  for(const [name,file,surface] of [['siteSky','clouds'],['siteYard','overcast'],['siteGarage','parking'],['siteRoad','road',true],['siteSlab','concrete',true]]){
+   const t=loader.load('assets/exterior/'+file+'.webp')
+   t.wrapS=T.RepeatWrapping;t.wrapT=surface?T.RepeatWrapping:T.ClampToEdgeWrapping
+   t.anisotropy=surface?2:1;maps[name]={value:t}
+  }
+  return maps
+ }
+})()
+window.siteProbeGLSL=`
+ uniform sampler2D siteYard,siteGarage;
+ vec2 siteDir(vec3 dir){
+  return vec2(atan(dir.z,dir.x)*.15915494+.54,asin(clamp(dir.y,-1.,1.))*.31830989+.5);
+ }
+ vec3 probeLight(vec3 dir,bool indoor){
+  vec2 uv=siteDir(dir);
+  return indoor?texture2D(siteGarage,uv).rgb:texture2D(siteYard,uv).rgb;
+ }
+`
+// Two quantized mesh LODs from the original CC BY designs (see docs/exterior-fotografia.md).
+// Decode an optional model once, sharing geometry across all parked cars.
+window.sitePackedMesh=async file=>{
+ const response=await fetch('assets/exterior/'+file+'.bin.gz')
+ if(!response.ok)throw Error('Asset not available')
+ let bytes=await response.arrayBuffer()
+ if(new Uint8Array(bytes,0,2)[0]===31&&new Uint8Array(bytes,0,2)[1]===139){
+  if(typeof DecompressionStream!=='function')throw Error('Gzip not available')
+  bytes=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+ }
+ return bytes
+}
+window.siteCarModel=(()=>{
+ const pending=new Map()
+ return (T,type)=>{
+  if(type==='bike')return Promise.resolve(null)
+  if(pending.has(type))return pending.get(type)
+  const promise=window.sitePackedMesh(type+'-car').then(bytes=>{
+   const data=new DataView(bytes)
+   let cursor=0
+   function mesh(){
+    const n=data.getUint32(cursor,true),m=data.getUint32(cursor+4,true);cursor+=8
+    if(!n||n>65535||m>300000||cursor+n*14+m*2>bytes.byteLength)throw Error('Invalid vehicle mesh')
+    const p=new Float32Array(n*3),normal=new Float32Array(n*3),tone=new Float32Array(n*4)
+    for(let i=0;i<n;i++){
+     const a=cursor+i*14
+     for(let k=0;k<3;k++){
+      p[i*3+k]=data.getInt16(a+k*2,true)*.001
+      normal[i*3+k]=data.getInt8(a+6+k)/127
+      tone[i*4+k]=data.getUint8(a+9+k)/255
+     }
+     tone[i*4+3]=data.getInt8(a+12)/127
+    }
+    const idx=new Uint16Array(bytes,cursor+n*14,m);cursor+=n*14+m*2
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('normal',new T.BufferAttribute(normal,3));g.setAttribute('tone',new T.BufferAttribute(tone,4));g.setIndex(new T.BufferAttribute(idx,1))
+    g.computeBoundingSphere();return g
+   }
+   const result={high:mesh(),low:mesh()};if(cursor!==bytes.byteLength)throw Error('Invalid LOD boundary')
+   return result
+  }).catch(()=>null)
+  pending.set(type,promise);return promise
+ }
+})()
 // Metres, nose along +X. Bake each design once, then instance by paint and pose.
 window.makeFleet=function(T,uniforms,torchGLSL){
  const V=(...a)=>new T.Vector3(...a),pi=Math.PI
@@ -110,6 +180,26 @@ window.makeFleet=function(T,uniforms,torchGLSL){
     for(let i=0;i<6;i++)box(alloy,.12,.43+i*.036,s*.201,.234,.012,.024,-.13)
     bar(trim,[-.32,.7,z],[.42,.63,z],.045)
    }
+   if(high){
+    // Separate side frames, header pipes, drilled brake discs and rear spring.
+    for(const side of signs){
+     const Z=side*.216
+     for(const [a,b] of [[[.42,.84,Z],[-.19,.60,Z]],[[-.19,.60,Z],[-.36,.40,Z]],[[-.36,.40,Z],[.23,.32,Z]],[[.23,.32,Z],[.42,.84,Z]],[[-.36,.40,Z],[-.68,.74,Z]]])bar(0x343c42,a,b,.018,8)
+     for(const x of [-.71,.71]){
+      bar(0x747c80,[x,.309,side*.063],[x,.309,side*.076],.143,24)
+      for(let j=0;j<12;j++){const a=j*Math.PI/6;bar(trim,[x+.116*Math.cos(a),.309+.116*Math.sin(a),side*.077],[x+.116*Math.cos(a),.309+.116*Math.sin(a),side*.08],.009,6)}
+      soft(0x544d42,x+.113,.357,side*.083,.059,.077,.054,.11)
+     }
+     // Carbon-steel exhaust header leaving the cylinder block, not a floating pipe.
+     bar(0x8e887d,[.21,.48,side*.14],[.30,.29,side*.17],.026)
+     bar(0x8e887d,[.30,.29,side*.17],[.13,.254,side*.20],.028)
+    }
+    const turns=28;for(let i=1;i<=turns;i++){
+     const pt=k=>{let t=k/turns,a=t*Math.PI*8;return [-.57+t*.18+.032*Math.cos(a),.39+t*.27,.157+.032*Math.sin(a)]}
+     bar(0xb47c42,pt(i-1),pt(i),.009,6)
+    }
+    soft(trim,.43,1.012,0,.09,.062,.23,-.27)
+   }
    bar(alloy,[.16,.27,.2],[-.81,.518,.275],.068)
    bar(trim,[-.81,.518,.275],[-.84,.526,.276],.048)
    box(0xe9e6d6,-.9,.67,0,.023,.145,.192,.26)
@@ -151,13 +241,19 @@ window.makeFleet=function(T,uniforms,torchGLSL){
      const j=sections.findIndex(r=>r[0]>x),[X,W,Y]=sections[j-1],[A,B,C]=sections[j],u=(x-X)/(A-X)
      const z=s*(W+(B-W)*u+.002),top=Y+(C-Y)*u-.122
      const low=d<.368?.335+Math.sqrt(.368**2-d*d):.19
-     side.push([[x,low,z],[x,top,z]])
+     // Six pressed-steel shoulder sections, pinched at the sill and curved across the doors.
+     const bow=.018+.009*Math.cos(x*1.6),span=Math.max(0,top-low);
+     side.push([[x,low,z-s*.047],[x,low+span*.17,z-s*.017],[x,low+span*.44,z+s*bow],[x,low+span*.69,z+s*(bow+.009)],[x,low+span*.85,z+s*.012],[x,top,z]])
     }
     skin(paint,side)
     box(trim,0,.192,.899*s,1.89,.063,.048)
     box(paint,0,.334,.908*s,1.84,.039,.012)
-    for(const a of [-.06,.875,-.9])box(trim,a,.529,s*.91,.011,.59,.009)
-    for(const a of [-.75,.061]){soft(trim,a,.779,.915*s,.206,.042,.022);soft(alloy,a,.779,.929*s,.174,.022,.021)}
+    for(const a of [-.06,.875,-.9]){
+     const z=.909*s
+     const seam=[[a-.07,.216,z-s*.033],[a-.015,.34,z+s*.001],[a,.49,z+s*.027],[a+.013,.63,z+s*.03],[a+.02,.753,z+s*.015],[a+.02,.822,z]]
+     for(let k=1;k<seam.length;k++)bar(trim,seam[k-1],seam[k],.005,5)
+    }
+    for(const a of [-.75,.061]){soft(trim,a,.779,.921*s,.206,.042,.022);soft(alloy,a,.779,.939*s,.174,.022,.021)}
     bulb(paint,.827,1.036,s*.967,.252,.135,.22)
     soft(alloy,.697,1.039,s*.967,.019,.073,.146)
     bulb(trim,.75,1.021,s*.973,.103,.108,.211)
@@ -192,6 +288,23 @@ window.makeFleet=function(T,uniforms,torchGLSL){
     bar(paint,[back,h-.025,s*.703],[front,h-.025,s*.703],.038)
     if(!saloon)box(paint,back-.068,h+.021,s*.35,.166,.04,.70)
    }
+   // Upholstered cockpit with head restraints, instrument shelf and left-hand steering.
+   // Seen through the independent breakable panes of the three nearby garage cars.
+   if(high){
+    soft(0x27282b,nose*.77,.917,0,.42,.125,1.56)
+    for(const z of [-.401,.401]){
+     for(const x of [-.77,.27]){
+      soft(0x303235,x,.728,z,.46,.115,.43)
+      soft(0x343639,x-.195,.92,z,.116,.42,.426,.15)
+      soft(0x37383b,x-.23,1.18,z,.13,.166,.243,.12)
+     }
+    }
+    const sw=new T.TorusGeometry(.141,.018,6,20).rotateY(Math.PI/2-.23)
+    add(sw,trim,nose*.61,.997,.401)
+    for(const s of [-1,1])bar(trim,[nose*.61,.995,.40],[nose*.61,1.015,.40+s*.13],.012,5)
+    bar(trim,[nose*.64,.984,.40],[nose*.8,.86,.40],.031,7)
+    for(const z of [-.35,.35])soft(trim,front+.075,h-.113,z,.04,.113,.44,.03)
+   }
    const cabin=[[rear,.914,.817],[back,h-.035,.709],[back+.194,h,.689],[front-.24,h,.69],[front,h-.035,.707],[nose,.869,.814]]
    for(let i=1;i<cabin.length;i++){
     skin(i===1||i===5?glass:paint,cabin.slice(i-1,i+1).map(([x,y,w])=>{const row=[[x,y,-w],[x,y+.039,-w*.68],[x,y+.05,0],[x,y+.039,w*.68],[x,y,w]];return high?smoothCurve(row,2):row}))
@@ -225,7 +338,7 @@ window.makeFleet=function(T,uniforms,torchGLSL){
   for(const [name,a,n] of [['position',pos,3],['normal',norm,3],['tone',tone,4]])g.setAttribute(name,new T.Float32BufferAttribute(a,n))
   g.setIndex(indices);designs.set(key,g);return g
  }
- const mat=new T.ShaderMaterial({uniforms,side:T.DoubleSide,
+ const mat=new T.ShaderMaterial({uniforms:{...uniforms,clearPane:{value:0}},side:T.DoubleSide,
   vertexShader:`
    attribute vec4 tone;
    varying vec3 p,n,col;
@@ -240,7 +353,8 @@ window.makeFleet=function(T,uniforms,torchGLSL){
    }`,
   fragmentShader:`
    ${torchGLSL}
-   uniform float dim,pulse;
+   ${window.siteProbeGLSL}
+   uniform float dim,pulse,clearPane;
    varying vec3 p,n,col;
    varying vec3 localPos,localNormal;
    varying float gloss,height;
@@ -262,14 +376,23 @@ window.makeFleet=function(T,uniforms,torchGLSL){
      float lamp=smoothstep(.9,.985,cos(r.z*13.))*smoothstep(.28,.65,r.y);
      env=vec3(.17,.18,.19)+vec3(.36,.38,.40)*smoothstep(.17,.65,r.y)+vec3(.38,.37,.31)*lamp;
     }
+    // Image-based lighting retains broad overcast strips and recognizable garage bays.
+    vec3 photo=probeLight(r,inside);
+    vec3 imageSpec=pow(max(photo,vec3(.001)),vec3(2.15));
+    env=mix(env,imageSpec*(inside?.92:1.04),.85);
     float shine=pow(max(0.,dot(r,normalize(vec3(.25,.74,-.61)))),mix(15.,70.,gloss));
     if(gloss>.95){
      // Dark panoramic glazing: reflections strengthen toward grazing angles.
-     env*=.40+.48*fresnel;
+     env*=.55+.45*fresnel;
      env+=vec3(.12)*smoothstep(.92,.97,sin(6.*r.x+3.*r.z))*sky;
     }
     vec3 c=col*(.53+.47*max(dot(N,normalize(vec3(.33,.87,.33))),0.));
     c+=gloss*(env*(.13+.28*gloss+.48*fresnel)+shine*.49);
+    // Clearcoat reflects a second, tighter environment lobe; unpainted polymer stays matte.
+    if(gloss>.50&&gloss<.9)c=col*(.24+.61*max(dot(N,normalize(vec3(.33,.87,.33))),0.))+
+     env*(.13+.34*fresnel)+pow(imageSpec,vec3(4.))*(.13+.37*fresnel);
+    if(gloss>.95)c=vec3(.034,.062,.065)+imageSpec*(.32+.51*fresnel);
+    if(gloss>.40&&gloss<.5)c=mix(c,env*.83+col*.15,.62);
     c*=.55+.45*smoothstep(0.,.49,height);
     if(gloss<.03){
      // Rubber sidewalls have two fine moulded rings; blocks run around the tread.
@@ -285,7 +408,7 @@ window.makeFleet=function(T,uniforms,torchGLSL){
      c+=beam*(col*(.25+.7*dot(v,N))+gloss*.39*pow(max(dot(v,N),0.),44.));
     }
     vec3 fog=mix(vec3(.74,.805,.85),vec3(.042,.077,.115),dim);
-    gl_FragColor=vec4(mix(c,fog,smoothstep(12.,133.,d)*.88),1.);
+    gl_FragColor=vec4(mix(c,fog,smoothstep(12.,133.,d)*.88),mix(1.,.23+.46*fresnel,clearPane));
    }`})
  const ground=new T.PlaneGeometry(1,1).rotateX(-pi/2)
  const shade=new T.ShaderMaterial({transparent:true,depthWrite:false,
@@ -294,6 +417,7 @@ window.makeFleet=function(T,uniforms,torchGLSL){
   fragmentShader:`varying vec2 coord;
    void main(){vec2 q=coord*coord;gl_FragColor=vec4(.014,.016,.02,.75*(1.-smoothstep(.18,1.,dot(q,q))));}`})
  return (parent,placements,owners)=>{
+  Object.assign(mat.uniforms,window.siteOptics(T))
   const shadows=new T.InstancedMesh(ground,shade,placements.length)
   const dummy=new T.Object3D()
   placements.forEach(([type,x,y,z,turn],i)=>{
@@ -302,30 +426,43 @@ window.makeFleet=function(T,uniforms,torchGLSL){
    dummy.updateMatrix();shadows.setMatrixAt(i,dummy.matrix)
   })
   parent.add(shadows)
+  const paneMaterial=new T.ShaderMaterial({vertexShader:mat.vertexShader,fragmentShader:mat.fragmentShader,
+   uniforms:{...mat.uniforms,clearPane:{value:1}},side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true})
+  const shells=new Map()
+  function split(source){
+   if(shells.has(source))return shells.get(source)
+   const sides=[[],[]],indices=source.index.array,tone=source.attributes.tone
+   for(let j=0;j<indices.length;j+=3){
+    const target=sides[tone.getW(indices[j])===1?1:0];target.push(indices[j],indices[j+1],indices[j+2])
+   }
+   const result=sides.map(ix=>{
+    const g=new T.BufferGeometry()
+    for(const [name,attr] of Object.entries(source.attributes))g.setAttribute(name,attr)
+    g.setIndex(ix);return g
+   })
+   shells.set(source,result);return result
+  }
   if(owners){
-   // Garage cars have individual window panes as a group. Keep the much
-   // larger decorative exterior fleet on the original batched path.
+   // Garage windows remain independent targets of the original damage system.
    shadows.userData.shadow=true
    placements.forEach(([type,x,y,z,turn,color],i)=>{
-    const source=design(type),metal=[],windows=[]
-    const indices=source.index.array,tone=source.attributes.tone
-    for(let j=0;j<indices.length;j+=3){
-     const list=tone.getW(indices[j])===1?windows:metal
-     list.push(indices[j],indices[j+1],indices[j+2])
-    }
-    const obj=owners[i]
+    const shell=split(design(type)),obj=owners[i],members=[]
     obj.vehicle={x,z,color,shadow:[shadows,i]}
-    for(const list of [metal,windows]){
-     const geometry=new T.BufferGeometry()
-     for(const [name,attr] of Object.entries(source.attributes))geometry.setAttribute(name,attr)
-     geometry.setIndex(list)
-     const mesh=new T.InstancedMesh(geometry,mat,1)
+    for(const [layer,geometry] of shell.entries()){
+     const material=layer?paneMaterial:mat
+     const mesh=new T.InstancedMesh(geometry,material,1)
      dummy.position.set(x,y,z);dummy.scale.setScalar(1);dummy.rotation.y=turn;dummy.updateMatrix()
      mesh.setMatrixAt(0,dummy.matrix);mesh.setColorAt(0,new T.Color(color).convertLinearToSRGB())
-     mesh.owners=[obj];parent.add(mesh)
-     if(list===windows)obj.vehicle.windows=mesh
+     mesh.owners=[obj];parent.add(mesh);members.push(mesh)
+     if(layer)obj.vehicle.windows=mesh
      else obj.pieces.push([mesh,0])
     }
+    window.siteCarModel(T,type).then(imported=>{
+     if(!imported)return
+     const replacement=split(imported.high)
+     // Keep the original damage owners, instance matrices and window visibility.
+     for(let k=0;k<members.length;k++)members[k].geometry=replacement[k]
+    })
    })
    return
   }
@@ -341,19 +478,35 @@ window.makeFleet=function(T,uniforms,torchGLSL){
   }
   for(const group of groups.values()){
    const type=group[0][0],can=reachable(group[0]),low=design(type,false),high=can?design(type,true):low
-   const mesh=new T.InstancedMesh(high,mat,group.length),o=new T.Object3D()
+   const shell=can?split(high):null
+   const mesh=new T.InstancedMesh(shell?shell[0]:low,mat,group.length),o=new T.Object3D()
    group.forEach(([type,x,y,z,turn,color],i)=>{
     o.position.set(x,y,z);o.rotation.y=turn;o.updateMatrix()
     mesh.setMatrixAt(i,o.matrix);mesh.setColorAt(i,new T.Color(color).convertLinearToSRGB())
    })
    // Computing from the highest-detail geometry keeps a conservative sphere across swaps.
    mesh.computeBoundingSphere();parent.add(mesh)
-   if(can&&type!=='bike')lod.push({mesh,high,low,group,close:true})
+   let item=null
+   if(can){
+    const panes=new T.InstancedMesh(shell[1],paneMaterial,group.length)
+    panes.instanceMatrix=mesh.instanceMatrix;panes.instanceColor=mesh.instanceColor
+    panes.boundingSphere=mesh.boundingSphere.clone();parent.add(panes)
+    if(type!=='bike'){item={mesh,high:shell[0],panes,low,group,close:true};lod.push(item)}
+   }
+   window.siteCarModel(T,type).then(imported=>{
+    if(!imported)return
+    if(item){
+     const replacement=split(imported.high)
+     item.high=replacement[0];item.low=imported.low;item.panes.geometry=replacement[1]
+     item.mesh.geometry=item.close?item.high:item.low
+    }else mesh.geometry=imported.low
+   })
+
   }
   parent.userData.updateFleet=position=>{
    for(const l of lod){
     const range=l.close?12:9,close=l.group.some(([,x,y,z])=>(x-position.x)**2+(y-position.y)**2+(z-position.z)**2<range*range)
-    if(close!==l.close){l.close=close;l.mesh.geometry=close?l.high:l.low}
+    if(close!==l.close){l.close=close;l.mesh.geometry=close?l.high:l.low;l.panes.visible=close}
    }
   }
  }

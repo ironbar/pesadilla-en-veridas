@@ -13,7 +13,7 @@ window.club=(()=>{
  <div class="result" hidden><div class="tag"></div><h2></h2><button class="go"></button><button class="quit">Volver al menú</button></div>`
  const find=s=>view.querySelector(s),pad=find('.pad'),stick=find('.stick'),scores=view.querySelectorAll('section')
  let guideShown=false,guideTimer;
- function showGuide(on){guideShown=on;find('.guide').hidden=!on;find('.help').setAttribute('aria-expanded',String(on));find('.guide').textContent=compactControlTip('fight',view.classList.contains('touch'))}
+ function showGuide(on){guideShown=on;find('.guide').hidden=!on;find('.help').setAttribute('aria-expanded',String(on));renderCompactControlTip(find('.guide'),'fight',view.classList.contains('touch'))}
  function toggleGuide(){clearTimeout(guideTimer);showGuide(!guideShown)}
  find('.help').onclick=toggleGuide;
  new ResizeObserver(()=>{if(!view.hidden)view.style.setProperty('--club-score-bottom',Math.ceil(find('.score').getBoundingClientRect().bottom+7)+'px')}).observe(find('.score'));

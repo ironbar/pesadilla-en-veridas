@@ -26,7 +26,7 @@ return game;
 
 
 def serve(route):
-    name = route.request.url.split('?')[0].split('/')[-1] or "index.html"
+    name = route.request.url[len(url):].partition('?')[0] or "index.html"
     path = root / name
     if name=="hunt.js":
         code=path.read_text().replace("return {tick,reset,sync,p,root","return {patrol,backGap:()=>damage.lowest(root,true)-height(p),tick,reset,sync,p,root")

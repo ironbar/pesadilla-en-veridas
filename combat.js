@@ -385,7 +385,7 @@ window.makeAxe=function(T,hud,screen,fx,floors){
  }
  const wearMap=new T.CanvasTexture(wearCanvas);wearMap.colorSpace=T.SRGBColorSpace;wearMap.anisotropy=4
  function mesh(g,c,x,y,z,metal=0){
-  const o=new T.Mesh(g,new T.MeshStandardMaterial({color:c,metalness:metal,roughness:metal>.3?.36:.51,map:wearMap}))
+  const o=new T.Mesh(g,new T.MeshStandardMaterial({color:c,metalness:metal,roughness:metal>.3?.49:.54,map:wearMap,roughnessMap:metal>.2?fpsFinish(T,'metal-finish'):null}))
   o.position.set(x,y,z);axe.add(o);return o
  }
  function band(y,h,r,c){const o=mesh(new T.CylinderGeometry(r,r,h,20),c,0,y,0);o.scale.z=.74}
@@ -406,24 +406,10 @@ window.makeAxe=function(T,hud,screen,fx,floors){
  const hatchet=new T.Group(),bat=new T.Group()
  hatchet.add(...axe.children);axe.add(hatchet,bat)
  const profile=[[0,-.139],[.021,-.139],[.026,-.135],[.026,-.122],[.017,-.115],[.016,.12],[.019,.2],[.03,.39],[.036,.49],[.038,.64],[.037,.667],[.034,.678],[.025,.681],[0,.681]]
- const wood=document.createElement('canvas');wood.width=512;wood.height=1024
- const c=wood.getContext('2d')
- const timber=c.createLinearGradient(0,0,512,0);timber.addColorStop(0,'#a68158');timber.addColorStop(.24,'#c7a779');timber.addColorStop(.61,'#b99364');timber.addColorStop(1,'#a68158')
- c.fillStyle=timber;c.fillRect(0,0,512,1024)
- for(let i=0;i<230;i++){
-  const x=i*2.24,phase=paintRand()*6.28
-  c.strokeStyle=i%4?'#62432624':'#ecd8b948';c.lineWidth=.6+(i%8)*.21
-  c.beginPath();c.moveTo(x,0)
-  for(let y=16;y<=1024;y+=16)c.lineTo(x+8*Math.sin(y*.0045+phase)+4*Math.sin(y*.011+i*.035),y)
-  c.stroke()
- }
- for(let i=0;i<12;i++){
-  const x=paintRand()*512,y=paintRand()*1024
-  c.strokeStyle='#70503335';c.lineWidth=.7;c.beginPath();c.ellipse(x,y,1+7*paintRand(),8+30*paintRand(),.10,0,Math.PI*2);c.stroke()
- }
- const maple=new T.CanvasTexture(wood);maple.colorSpace=T.SRGBColorSpace
+ // A photographic timber grain follows the lathed UVs; the wrapped trim is separate.
+ const maple=fpsFinish(T,'oak')
  const barrel=new T.Mesh(new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),40),
-  new T.MeshStandardMaterial({map:maple,roughness:.53,metalness:.015}))
+  new T.MeshStandardMaterial({map:maple,color:0xdfbe93,roughness:.44,metalness:.015}))
  bat.add(barrel)
  function wrap(y,r,h,color){
   const ring=new T.Mesh(new T.CylinderGeometry(r,r,h,32),new T.MeshStandardMaterial({color,roughness:.53}))
@@ -436,7 +422,7 @@ window.makeAxe=function(T,hud,screen,fx,floors){
  wrap(.643,.0385,.007,0x811a14)
  const glove=makePowerGlove(T);layer.add(glove.root);glove.root.visible=false
  const axeRig=makeFPSRig(T,layer,hatchet,'axe'),batRig=makeFPSRig(T,layer,bat,'bat')
- let equipAge=.3,lastLook=new T.Quaternion(),lookReady=false,turnX=0,turnY=0
+ let lastArtRevision=-1,equipAge=.3,lastLook=new T.Quaternion(),lookReady=false,turnX=0,turnY=0
  const lookDelta=new T.Quaternion(),lookEuler=new T.Euler()
  function dress(){lookReady=false;turnX=turnY=0}
  const ui=document.createElement('div')
@@ -532,7 +518,7 @@ window.makeAxe=function(T,hud,screen,fx,floors){
   if(lowMotion)turnX=turnY=0
   const equipDip=lowMotion?0:(1-smooth(equipAge/.24))*.06,step=lowMotion?0:.006*Math.sin(walk),drift=lowMotion?0:.005*Math.cos(walk*.5)
   axe.scale.setScalar(Math.max(.47,width))
-  axe.position.set(.193*Math.min(1.7,aspect)+.055*pull-.32*Math.min(1.7,aspect)*follow+turnX*.16+drift,-.305*Math.max(.47,width)+.042*pull-.04*follow+step-equipDip,-.60+.026*pull-.022*follow)
+  axe.position.set(.193*Math.min(1.7,aspect)+.055*pull-.32*Math.min(1.7,aspect)*follow+turnX*.16+drift,-.274*Math.max(.47,width)+.042*pull-.04*follow+step-equipDip,-.60+.026*pull-.022*follow)
   axe.rotation.set(-.32-.22*pull-.31*follow+turnY,-.53+turnX,.27-.62*pull+1.12*follow+equipDip*.6,'ZYX')
   if(bat.visible){
    // A level sweep with the hands leading the barrel through the centre.
@@ -542,12 +528,12 @@ window.makeAxe=function(T,hud,screen,fx,floors){
   if(weapon===gauntlet){
    glove.root.scale.setScalar(Math.max(.58,width)*1.08)
    glove.root.position.set(.155*Math.min(1.7,aspect)+.085*pull-.10*follow+turnX*.12,-.17*Math.max(.58,width)-.08*pull+.11*follow+step-equipDip,-.61+.13*pull-.27*follow)
-   glove.root.rotation.set(-.40-.35*pull-.70*follow+turnY,-.28+.24*follow+turnX,-.21-.27*pull+.20*follow,'ZYX')
+   glove.root.rotation.set(-.23-.43*pull-.70*follow+turnY,-.57+.32*follow+turnX,-.24-.26*pull+.20*follow,'ZYX')
    glove.update(charge,pulse,.30+.22*pull+.68*follow)
   }else(weapon===blade?axeRig:batRig).solve({walk})
   lighting.update(night,torch,player,lightPulse)
-  const dirty=elapsed<.85||before<.85||enabled!==last||weapon===gauntlet&&pulse>0||equipAge<.25||Math.abs(turnX)+Math.abs(turnY)>.004
-  last=enabled;return dirty
+  const dirty=lastArtRevision!==fpsArtRevision||elapsed<.85||before<.85||enabled!==last||weapon===gauntlet&&pulse>0||equipAge<.25||Math.abs(turnX)+Math.abs(turnY)>.004
+  last=enabled;lastArtRevision=fpsArtRevision;return dirty
  }
  function draw(renderer){
   if(!enabled)return

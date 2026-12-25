@@ -49,8 +49,8 @@ window.loadDuo=(()=>{
    function lock(rows,r,d,color,phase){
     grid(head,threads[color],12,40,(u,v)=>{
      const [x,y,z,angle]=sample(rows,(rows.length-1)*v)
-     const a=2*PI*u,k=(1-v**4)*(.96+.04*sin(6*v+phase)),w=cos(a)*r*k
-     return [x+w*cos(angle)+sin(11*v+phase)*v*8,y+w*sin(angle),z+sin(a)*d*k+3*sin(8*v+phase)]
+     const a=2*PI*u,k=(1-v**2.75)*(.94+.06*sin(6*v+phase)),w=cos(a)*r*k
+     return [x+w*cos(angle)+sin(11*v+phase)*v*8,y+w*sin(angle),z+sin(a)*d*k*.72+3*sin(8*v+phase)+1.1*sin(6*a+v*5)*k]
     })
    }
    for(let i=0;i<21;i++){

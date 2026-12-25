@@ -35,7 +35,7 @@ window.testClub={
 """
 
 def serve(route):
-    name = route.request.url.split('?')[0].split('/')[-1] or "index.html"
+    name = route.request.url[len(url):].partition('?')[0] or "index.html"
     if name != "club.js":
         return route.fulfill(path=root/name)
     source = (root/name).read_text().replace('requestAnimationFrame(frame)', '0')

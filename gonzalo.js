@@ -6,7 +6,7 @@ const strong=!!variant
 let texIndex=0;
 function cloth(rgb){return mat(new THREE.Color(...rgb.map(x=>(x/255)**2.2)))}
 function mapped(p,n,h,W,H,fn,rough=.86){
- if(strong)return grid(p,p.name.startsWith('Brazo')?shirt:pants,n,h,fn)
+ if(strong)return grid(p,p.name.startsWith('Brazo')?sleeve:pants,n,h,fn)
  const image=images[texIndex++]
  // Share rigid meshes and maps across the horde. Joint deformation needs private buffers.
  const moving=/^(Brazo|Pierna)/.test(p.name)
@@ -42,13 +42,34 @@ function grid(p,m,n,h,fn,closed=true){
 }
 function sample(rows,t){let i=min(rows.length-2,Math.floor(t)),f=t-i;return rows[i].map((a,k)=>{let b=rows[i+1][k],l=rows[max(i-1,0)][k],r=rows[min(i+2,rows.length-1)][k];return mix(a,b,f*f*(3-2*f))+.5*f*(1-f)*((1-f)*(b-l)-f*(r-a))})}
 function suit(p,m,rows,wr=0,n=52){
- return grid(p,m,n,(rows.length-1)*5,(u,v)=>{let a=(2*u-1)*pi,[y,w,d,x=0,z=0]=sample(rows,v*(rows.length-1)),b=wr*(.59*sin(a*13+y*.006)+.35*sin(a*7+y*.031)+sin(y*.108+2.8*sin(3*a+y*.01))*pow(.5+.5*sin(y*.037+3*a),2));return [x+(w+b)*sin(a),y,z+(d+b)*cos(a)]})}
+ return grid(p,m,n,(rows.length-1)*5,(u,v)=>{let a=(2*u-1)*pi,[y,w,d,x=0,z=0]=sample(rows,v*(rows.length-1)),b=wr*(.59*sin(a*13+y*.006)+.35*sin(a*7+y*.031)+sin(y*.108+2.8*sin(3*a+y*.01))*pow(.5+.5*sin(y*.037+3*a),2));// Long oblique tension folds originate under the arm; looser cloth gathers
+  // above the waistband. Restrict relief to garments, never collision geometry.
+  let drape=0;
+  if(wr&&y>845&&y<1450){const side=abs(sin(a)),height=cl((y-845)/605),tension=cl(1-abs(height-.61)*2.1)*side;
+   const crease=(c,s)=>exp(-(((y-c)/s)**2));
+   drape=wr*((2.1*crease(1110+105*side,25)-1.5*crease(1143+105*side,18))*tension+
+    (1.25*crease(930+32*sin(a*2+.4),19)-.9*crease(950+32*sin(a*2+.4),13))*(1-.5*side));}
+  return [x+(w+b+drape)*sin(a),y,z+(d+b+drape)*cos(a)]})}
 let head=part('Cabeza',root,0,1496,30)
 const H=y=>(1500-y)*1.2
 const api={T,root,head,part,mat,ball,rod,grid,suit,mesh,sample,skin,black,rnd}
 const {body,neck,threads,shirt}=strong?variant.build(api):original()
-const facePose=makeFacePerformance(T,head.children.find(o=>o.isMesh&&o.material.map),variant?.id||(strong?'strong':'gonzalo'))
-if(strong)shadePortraitNeck(T,neck)
+const faceId=variant?.id||(strong?'strong':'gonzalo');
+const actorFace=fitPortraitBust(T,head.children.find(o=>o.isMesh&&o.material.map),neck,faceId);
+const facePose=makeFacePerformance(T,actorFace,faceId,skin)
+let sleeve;
+if(strong){
+ if(!neck.userData.actorProxy)shadePortraitNeck(T,neck);
+ sleeve=shirt.clone();sleeve.onBeforeCompile=shirt.onBeforeCompile;
+ actorSurfaceMaps.dress(T,shirt,variant.id==='victor'?'leather':'jersey',.52);
+ actorSurfaceMaps.dress(T,sleeve,variant.id==='victor'?'leather':'sleeve',.46);
+ actorSurfaceMaps.dress(T,pants,'trouser',.46);
+ // Dress accessory garments that previously had no textile response, leaving
+ // enamel buttons, jewelry, and skin untouched.
+ body.traverse(o=>{const m=o.material;if(o.isMesh&&m!==shirt&&m!==skin&&m?.roughness>=.73&&m.metalness<.08)actorSurfaceMaps.dress(T,m,'jersey',.30)});
+ for(const m of threads)actorSurfaceMaps.dress(T,m,'hair',.39);
+}
+skin.userData.portraitSkin=true;actorSurfaceMaps.dress(T,skin,'skin',.15);
 function original(){
 // image Y, half width, front plane, back of skull
 let rings=[[871,0,1370,1370],[862,77,1425,1310],[839,138,1452,1220],[800,180,1455,1150],[757,209,1451,1040],[720,220,1455,930],[670,231,1460,875],[620,240,1451,836],[545,248,1446,812],[490,252,1442,793],[430,260,1456,783],[352,262,1434,789],[296,255,1414,812],[254,248,1391,837],[219,238,1373,861],[164,200,1318,908],[110,142,1241,952],[83,0,1120,1120]]

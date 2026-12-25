@@ -13,11 +13,16 @@ function renderVisualRoadmap(){
   host.append(element('p','No se ha podido cargar el roadmap gráfico.'));
   return;
  }
- const count=data.groups.reduce((n,g)=>n+g.items.length,0),done=data.groups.reduce((n,g)=>n+g.items.filter(i=>['done','complete','completed'].includes(i.status)).length,0),pending=count-done;
+ const entries=data.groups.flatMap(g=>g.items),count=entries.length;
+ const review=data.visualReview, version=review?.version, assessments=review?.items||{};
+ const labels={clear:'Mejora clara',partial:'Mejora parcial',unverified:'Sin verificar en hardware'};
+ const totals={clear:0,partial:0,unverified:0};
+ for(const row of entries){const status=assessments[row.id]?.status;if(Object.hasOwn(totals,status))totals[status]++;}
  const intro=element('div',undefined,'roadmap-intro');
- intro.append(element('p',`Revisión v${data.reviewedVersion} · ${pending} ${pending===1?'mejora pendiente':'mejoras pendientes'}${done?' · '+done+' completadas':''}`,'roadmap-kicker'),
-  element('p',done?'Ordenadas por impacto visual. Las mejoras completadas se muestran con su estado y las comprobaciones previstas.':'Ordenadas por impacto visual, no por fecha. Es una propuesta: las mejoras aún no están implementadas.'),
-  element('p','P0 · primero   /   P1 · siguiente   /   P2 · pulido posterior. Esfuerzo: S · pequeño, M · medio, L · grande.','roadmap-legend'));
+ intro.append(element('p',version?`Revisión visual v${version} · ${count} elementos`:'Roadmap gráfico','roadmap-kicker'),
+  element('p',version?`${totals.clear} mejoras claras · ${totals.partial} parciales · ${totals.unverified} sin verificar en hardware.`:'Aún no hay veredicto visual.','roadmap-counts'),
+  element('p','Se valora lo que cambia al jugar, no el número de tareas programadas. Una mejora clara no significa que el resultado parezca una fotografía. Los tamaños móviles probados son emulados.'),
+  element('p',`Prioridad P0 → P2 · Esfuerzo S / M / L. El diagnóstico original (v${data.reviewedVersion}) y la implementación histórica (v${data.completedVersion}) se conservan dentro de cada ficha.`,'roadmap-legend'));
  host.append(intro);
  for(const group of data.groups){
   if(!group.items.length)continue;
@@ -30,16 +35,27 @@ function renderVisualRoadmap(){
    const entry=element('li',undefined,'roadmap-entry');
    if(item.id)entry.id='roadmap-'+item.id;
    const meta=element('div',undefined,'roadmap-meta');
-   meta.append(element('span',item.area||'Calidad visual'),element('span',`${item.effort||'—'} · Esfuerzo`),element('span',item.evidence||'Por comprobar'));
+   meta.append(element('span',item.area||'Calidad visual'),element('span',`${item.effort||'—'} · Esfuerzo`));
    const completed=['done','complete','completed'].includes(item.status);
-   if(completed){entry.classList.add('roadmap-done');meta.append(element('span','✓ Completada','roadmap-status'))}
+   const outcome=assessments[item.id],status=outcome?.status;
+   if(Object.hasOwn(labels,status)){
+    entry.dataset.visualStatus=status;
+    meta.append(element('span',labels[status],'roadmap-verdict roadmap-verdict-'+status));
+   }else meta.append(element('span','Sin evaluar','roadmap-verdict'));
    entry.append(meta,element('h4',item.title),element('p',item.location,'roadmap-location'));
-   const details=element('dl');
+   if(outcome){
+    const proof=element('dl',undefined,'roadmap-proof');
+    proof.append(element('dt','Qué se ve'),element('dd',outcome.observed),element('dt','Qué falta'),element('dd',outcome.remaining));
+    entry.append(proof);
+   }
+   const history=element('details',undefined,'roadmap-history'),details=element('dl');
+   history.append(element('summary',`Diagnóstico e historial hasta v${data.completedVersion}`));
+   details.append(element('dt','Fuente del hallazgo original'),element('dd',item.evidence||'Por comprobar'));
    for(const [label,value] of [['Hallazgo',item.problem],['Mejora propuesta',item.improvement],['Cómo comprobarlo',item.acceptance]]){
     details.append(element('dt',label),element('dd',value));
    }
-   if(completed&&typeof item.implementation==='string'&&item.implementation.trim())details.append(element('dt','Implementado en v68'),element('dd',item.implementation));
-   entry.append(details);
+   if(completed&&typeof item.implementation==='string'&&item.implementation.trim())details.append(element('dt',`Implementación descrita en v${data.completedVersion} (nota histórica)`),element('dd',item.implementation));
+   history.append(details);entry.append(history);
    // Only existing in-game camera bookmarks, never arbitrary navigation.
    const view=(item.view||'').match(/^(?:index\.html)?(#vista=-?[\d.,-]+)$/);
    if(view){
@@ -52,5 +68,5 @@ function renderVisualRoadmap(){
   }
   block.append(list);host.append(block);
  }
- if(!count)host.append(element('p','No hay mejoras pendientes.'));
+ if(!count)host.append(element('p','No hay elementos en el roadmap.'));
 }

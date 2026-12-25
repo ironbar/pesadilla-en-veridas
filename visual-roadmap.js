@@ -412,3 +412,155 @@ window.VISUAL_ROADMAP = {
   ],
   "completedVersion": 68
 };
+
+// Auditoría visual v69: independiente del estado histórico de implementación de arriba.
+window.VISUAL_ROADMAP.visualReview = {
+  "version": 69,
+  "items": {
+    "primera-persona-manos": {
+      "status": "partial",
+      "observed": "Al entrar en Aventura la muñeca ya continúa el antebrazo. En la última comparación a cámara fija el pulgar se separa, los otros dedos flexionan de forma distinta y la manga entra en cuadro; también permanece correcta la continuidad de la muñeca de apoyo.",
+      "remaining": "La piel y el relieve de los nudillos conservan aspecto digital; no se ha certificado cada postura en movimiento ni un teléfono físico."
+    },
+    "guantelete": {
+      "status": "clear",
+      "observed": "En idéntico encuadre el metal devuelve reflejos del entorno, se distinguen biseles y gemas y el conjunto deja de parecer plástico mate. Se compararon imágenes de carga 0, 3 y 6 en luz y oscuridad.",
+      "remaining": "A tamaño de partida algunas gemas se solapan y el dorado resulta muy pulido. Las imágenes por estado no prueban todas las transiciones ni que la silueta resulte fotográfica."
+    },
+    "oclusiones-estables": {
+      "status": "partial",
+      "observed": "A 72° en la oficina se lee la sombra bajo mesas y sillas; no se aprecia una trama de puntos en la vista quieta.",
+      "remaining": "En dos imágenes quietas del perfil Estable la diferencia absoluta media RGB es 0,0004/255; sólo el 0,00561 % de los píxeles cambia más de dos niveles por canal. No descarta centelleo al girar: verificar un recorrido continuo."
+    },
+    "exposicion-texturas": {
+      "status": "partial",
+      "observed": "Se conserva la veta de la encimera y se distinguen juntas en la baldosa; las luminarias están separadas de los techos.",
+      "remaining": "El comedor mantiene grandes superficies anaranjadas y las mesas blancas reciben luces casi idénticas. Evitar uniformidad de rugosidad antes de subir exposición."
+    },
+    "movimiento-primera-persona": {
+      "status": "partial",
+      "observed": "Existen poses diferenciadas y pruebas de continuidad del modelo de animación para distintas fases. Una pose estática de estudio no equivale a mirar el movimiento al jugar.",
+      "remaining": "No se verificó independientemente una secuencia continua por cada objeto y por cada pantalla. No dar por resuelto el balanceo o los contactos entre mano y vestuario a mitad del gesto."
+    },
+    "linterna-sombras": {
+      "status": "partial",
+      "observed": "El encendido ilumina claramente cara y pecho de un personaje, y por separado el frente del mostrador. No parece un aumento global de exposición.",
+      "remaining": "Comprobar todas las oclusiones en movimiento; un actor inmóvil no valida todas las combinaciones de distancia y materiales."
+    },
+    "exterior-tormenta": {
+      "status": "clear",
+      "observed": "Tres instantes del juego muestran lluvia exterior y separación entre día y noche. En la comparación final se distinguen las gotas y los reflejos de farolas se rompen sobre el asfalto en vez de verse como una mancha continua.",
+      "remaining": "La noche sigue muy oscura y algunos brillos parecen trazos desenfocados. No se comprobó cada ventana ni una tormenta entera, ni que llueva correctamente en todas las calidades."
+    },
+    "cristaleras": {
+      "status": "partial",
+      "observed": "Desde el lado mostrado se distingue mejor la habitación tras la mampara y se reduce la dominante gris; continúan legibles los montantes.",
+      "remaining": "Cambio pequeño a distancia. Contrastar ambos lados en movimiento y en ángulo rasante; aún predominan marcos geométricos uniformes."
+    },
+    "personajes-rostros": {
+      "status": "partial",
+      "observed": "Revisados los once de frente, a tres cuartos y de perfil. Seis reciben busto nuevo; en Eduardo y el Jeque se recuperan ojos y sonrisa tras la segunda corrección. Mandíbula y nuca se leen mejor en los bustos nuevos.",
+      "remaining": "No son cabezas escaneadas. El Forzudo conserva un cuello cilíndrico con un límite diagonal y también se ve una unión en Ciego y cocinero. El pelo de María sigue dividido en bandas."
+    },
+    "personajes-club-brazos": {
+      "status": "partial",
+      "observed": "Guardia y bloqueo presentan siluetas distintas y no salta una esfera articular en los fotogramas vistos.",
+      "remaining": "En el fotograma corregido el codo ya se reconoce y no queda hiperextendido. Aun así hombro y antebrazo son lisos y poco musculados; mejorar pliegues que reaccionen a la pose."
+    },
+    "personajes-expresiones": {
+      "status": "partial",
+      "observed": "Se distingue la intención de una pose o gesto, sobre todo por la posición de cabeza y brazos.",
+      "remaining": "Las caras pequeñas no permiten atribuir el cambio a párpados, labios o mejillas. Añadir comparación frontal neutral–acción–reacción con luces y cámara fijas."
+    },
+    "mobiliario-oficina": {
+      "status": "clear",
+      "observed": "En el encuadre final, alfombrillas, botellas, plantas pequeñas, lámpara y sillas giradas individualizan puestos que en v68 eran copias. La disposición original de las mesas sigue intacta.",
+      "remaining": "Muchos monitores conservan la misma forma y grandes superficies blancas se ven demasiado uniformes. La mejora se aprecia más desde el puesto que desde el fondo de la sala."
+    },
+    "plantas-y-arboles": {
+      "status": "clear",
+      "observed": "La planta interior gana nervaduras y una maceta de terracota. Las nuevas copas tienen huecos y, en el árbol próximo, el volumen de tronco y ramas ya se lee delante de la fachada.",
+      "remaining": "Las hojas se agrupan en siluetas demasiado parecidas y se ven verdes muy uniformes; la escena exterior no parece una foto. No se verificó ausencia de centelleo en todo el recorrido."
+    },
+    "pizarra": {
+      "status": "partial",
+      "observed": "El segundo acabado, visto al entrar por el menú real de la integrada, ya no hace de espejo: se ve un brillo muy tenue y amplio, sin sillas recortadas. El rotulador, reabrir y deshacer se comprobaron por separado.",
+      "remaining": "Desde el punto de revisión el reflejo es discreto (luminancia media de la captura 21,6/255, rango 13–31) y destacan las marcas circulares demasiado regulares. Es plausible como pizarra mate; el salto frente a v68 es sutil."
+    },
+    "cocina-fregaderos": {
+      "status": "clear",
+      "observed": "El A/B cercano distingue cubetas profundas, sendos bordes, grifería curva y escurridor de acero; la evidencia favorece el modelado y no sólo un cambio de color.",
+      "remaining": "El canto de la encimera y el encuentro con el alicatado siguen muy limpios y duros. Un objeto convincente no convierte en foto toda la cocina."
+    },
+    "personajes-ropa": {
+      "status": "partial",
+      "observed": "Los materiales diferencian tela clara, chaquetas y pantalones, pero los cuerpos distantes conservan formas de maniquí.",
+      "remaining": "Hacen falta pliegues que cambien con codo/hombro y revisión de cuello y puño en movimiento, no más ruido en el mapa de color."
+    },
+    "rescate-cinematica": {
+      "status": "partial",
+      "observed": "En la misma habitación y el mismo instante, el plano pasa de dos figuras al acercamiento a María; el giro, el cambio de postura y la reacción se distinguen sin leer el subtítulo.",
+      "remaining": "El encuadre comunica más que la animación facial: se nota la masa de pelo dividida en mechones rígidos y expresiones poco variables. Es una mejora de puesta en escena, no una interpretación fotorrealista."
+    },
+    "luz-primera-persona": {
+      "status": "partial",
+      "observed": "En las parejas de estudio el dorado refleja las fuentes y deja ver las gemas en oscuridad, en lugar de limitarse a cambiar todo el color.",
+      "remaining": "Las vistas comparables de la piel aún se leen uniformes y con poco volumen. Revisar separadamente sombras entre dedos y tejido, a la distancia real de juego."
+    },
+    "salon-actos": {
+      "status": "partial",
+      "observed": "El respaldo, el hueco de la silla y los brazos se reconocen; la mesa final gana veta visible, módulos y objetos frente a la gran superficie lisa anterior.",
+      "remaining": "Las sillas con idéntico amarillo y orientación se siguen leyendo como patrón seriado. Revisar la textura menos uniforme desde la vista general."
+    },
+    "billar-y-objetos": {
+      "status": "clear",
+      "observed": "Las troneras, bandas de madera y paño menos saturado definen mejor una mesa real frente a la forma negra y brillante anterior.",
+      "remaining": "Se conserva cierta falta de detalle en el borde y en la sala circundante. No es una comprobación independiente de la simulación física."
+    },
+    "garaje-y-vehiculos": {
+      "status": "partial",
+      "observed": "El coche gana capó y ventanillas curvos, reflejos de pintura y un habitáculo visible frente a la silueta angulosa y el parabrisas opaco de v68. Hay varias carrocerías en el plano general.",
+      "remaining": "Los interiores claros parecen iluminados por igual; faros y motos aún se leen sintéticos. El coche gana más que la moto, que no queda bien evaluada desde el ángulo donde tapa una columna."
+    },
+    "publico-club": {
+      "status": "partial",
+      "observed": "El contraste final con v68 muestra un aplauso reconocible y poses distintas entre espectadores; el suelo se comprobó en las muestras del Club.",
+      "remaining": "Dos instantes no prueban por sí solos tres reacciones distintas en diez segundos. Grabar la grada con cámara fija y comparar las manos por persona."
+    },
+    "caidas-y-transiciones": {
+      "status": "partial",
+      "observed": "En los cuatro fotogramas laterales el personaje flexiona rodillas, baja el torso y termina de lado; el contacto final no flota de forma evidente.",
+      "remaining": "Sólo se ha visto la caída de un personaje en esa secuencia. Siguen rígidos antebrazos y manos. Verificar varias tallas y el desplazamiento lateral durante toda la transición."
+    },
+    "retratos-roster": {
+      "status": "clear",
+      "observed": "A 360×740 y en horizontal el buscador visual del reparto se lee: nombre y rostro en tarjetas, botón Volver y blancos táctiles de al menos 44 px. Los once personajes caben en la galería a 1180×720.",
+      "remaining": "El cambio es de presentación; no confundirlo con retratos fotográficos ni con ver once a la vez en un móvil horizontal."
+    },
+    "perfiles-de-calidad": {
+      "status": "unverified",
+      "observed": "Las pruebas con calidad configurable y WebGL por software demuestran el funcionamiento del perfil y de su telemetría, no la fluidez real.",
+      "remaining": "Medir mediana y p95 de fotogramas y memoria en móvil y escritorio físicos sobre el mismo recorrido. Un navegador redimensionado no equivale al Galaxy S22."
+    },
+    "hud-responsive": {
+      "status": "clear",
+      "observed": "El centro queda libre; se revisaron las capturas vertical y horizontal. La prueba de interfaz cubre 43 nombres de estancia en cuatro resoluciones y los objetivos táctiles del tamaño mínimo.",
+      "remaining": "Prueba de disposición, no de comodidad bajo dedos en un teléfono físico ni de realismo visual."
+    },
+    "ayudas-controles": {
+      "status": "clear",
+      "observed": "En lugar de una indicación genérica aparecen ayudas según modo y tipo de control; se puede volver al juego y reabrir la ayuda.",
+      "remaining": "La ayuda superpuesta interrumpe temporalmente la escena. El realismo fotográfico no es una métrica apropiada para un manual de controles."
+    },
+    "objetos-primera-persona": {
+      "status": "partial",
+      "observed": "En el mismo visor hay madera veteada y cambios legibles de acabado, sobre todo en el metal fantástico del guantelete. Las siluetas de los objetos cotidianos se identifican.",
+      "remaining": "La luz y el material por sí solos no quitan algunos contornos muy angulosos y bordes idénticamente nítidos. Separar acabado del objeto de la anatomía que lo sujeta."
+    },
+    "explorador-vista-limpia": {
+      "status": "clear",
+      "observed": "Se ocultan panel, cuadrícula y controles, se mantienen encuadre y FOV al volver. El PNG exportado coincide con la vista limpia a resolución igualada (error absoluto medio inferior a 0,08/255 en dos tamaños).",
+      "remaining": "En móvil se ha simulado el toque; puede variar la ergonomía del gesto en un teléfono real. Es una mejora de captura, no del render."
+    }
+  }
+};

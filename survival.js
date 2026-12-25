@@ -440,17 +440,8 @@ function shotgun(T){
  const material=(color,metalness=.1,roughness=.45)=>new T.MeshStandardMaterial({color,metalness,roughness})
  const blue=material(0x39414a,.46,.44),iron=material(0x272b31,.35,.55),silver=material(0x8c939b,.57,.40)
  const rubber=material(0x101218),leather=material(0x302a29),brass=material(0xe4ac51,.58),red=material(0xa32a1e)
- const cn=document.createElement('canvas');cn.width=512;cn.height=128
- const ctx=cn.getContext('2d'),wood=ctx.createLinearGradient(0,0,0,128)
- wood.addColorStop(0,'#5b3d2c');wood.addColorStop(.38,'#8e6241');wood.addColorStop(.68,'#78513b');wood.addColorStop(1,'#5b3d2c')
- ctx.fillStyle=wood;ctx.fillRect(0,0,512,128)
- let seed=35;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- for(let i=0;i<210;i++){
-  const y=rand()*135
-  ctx.strokeStyle=i%3?'#27170f32':'#d7b18b25';ctx.lineWidth=.5+rand()*.9;ctx.beginPath()
-  ctx.moveTo(0,y);ctx.bezierCurveTo(160,y-15*rand(),370,y+12*rand(),512,y);ctx.stroke()
- }
- const walnut=material(0xffffff,.02,.57);walnut.map=new T.CanvasTexture(cn);walnut.map.colorSpace=T.SRGBColorSpace;walnut.map.anisotropy=4
+ const walnut=material(0x986942,.02,.48);walnut.map=fpsFinish(T,'oak')
+ for(const m of [blue,iron,silver,brass])m.roughnessMap=fpsFinish(T,'metal-finish')
  function mesh(geo,mat,x,y,z,parent=gun){
   const m=new T.Mesh(geo,mat);parent.add(m);m.position.set(x,y,z);return m
  }

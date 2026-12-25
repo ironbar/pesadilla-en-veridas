@@ -14,7 +14,7 @@ window.loadWind=(()=>{
     -8*bump(34,124,20,10)+4*bump(34,128,16,5)+3*bump(34,119,15,4)+5*bump(38,142,24,10)
     +6*bump(45,99,23,17)+3*bump(0,64,27,8)-1*bump(0,57,29,5)+3*bump(0,51,27,8)
     +4*bump(0,33,28,12)-2*bump(57,72,16,20))
-   return [x,max(y,10+.002*x*x)+max(0,54-y)*.48*(1-c)*min(1,y/20),z]
+   return [x,max(y,9+.0015*x*x)+(1-min(1,y/92))*(12+24*max(0,-c)+11*(1-c*c)),z]
   })
   const uv=face.geometry.attributes.uv
   for(let j=0;j<=72;j++)for(let i=0;i<=88;i++)uv.setY(j*89+i,sample(rows,j/9)[0])
@@ -29,7 +29,7 @@ window.loadWind=(()=>{
    for(let j=0;j<=32;j++)hg.lineTo(x+curve*j/32+4*Math.sin(j/9+phase),j*8);
    hg.stroke();
   }
-  const hairMap=new T.CanvasTexture(hairCanvas);hairMap.colorSpace=T.SRGBColorSpace;hairMap.anisotropy=8;dark.map=hairMap;
+  const hairMap=new T.CanvasTexture(hairCanvas);hairMap.colorSpace=T.SRGBColorSpace;hairMap.anisotropy=8;actorSurfaceMaps.dress(T,dark,'hair',.48);
 
   const shade=[]
   function scalp(a,t){
@@ -37,7 +37,7 @@ window.loadWind=(()=>{
    return [(82+k)*sin(t)*sin(a),133+(117+k)*cos(t),-15+(106+k)*sin(t)*cos(a)]
   }
   grid(head,dark,96,32,(u,v)=>{
-   const a=PI*(2*u-1),t=(1-v)*(.78+(old?-.28:0)+1.08*(1-cos(a))*.5+.35*sin(a)**6)
+   const a=PI*(2*u-1),t=(1-v)*(.78+(old?-.28:0)+1.08*(1-cos(a))*.5+.35*sin(a)**6+.035*sin(29*a+.4)+.011*sin(59*a+1.8))
    const tone=.79+.11*sin(18*a+5.4*t+2.7*sin(a*3+t*4))+.09*sin(47*a+13*t)
    shade.push(tone,tone,tone);return scalp(a,t)
   }).geometry.setAttribute('color',new T.Float32BufferAttribute(shade,3))
@@ -61,24 +61,50 @@ window.loadWind=(()=>{
   }
   const weave=new T.CanvasTexture(textile);weave.wrapS=weave.wrapT=T.RepeatWrapping;weave.repeat.set(3,4);weave.anisotropy=4;
   shirt.bumpMap=weave;shirt.bumpScale=.0006;linen.bumpMap=weave;linen.bumpScale=.0003;
+  const cotton=weave.clone();cotton.colorSpace=T.SRGBColorSpace;cotton.repeat.set(2,2);
+  linen.map=cotton;linen.color.setHex(old?0xc0cdd2:0xd9e2e4);
 
   const torso=[[846,190,136],[912,186,128],[1020,171,116],[1240,191,126],[1360,202,119],[1408,176,103],[1427,107,81],[1435,58,51]]
   suit(body,shirt,torso,3)
-  suit(body,linen,[[1418,84,108],[1462,64,76],[1470,55,59]])
+  suit(body,linen,[[1420,81,91],[1456,63,68],[1467,53,56]])
   function panel(material,rows){
    grid(body,material,12,24,(u,v)=>{
     const [x,y,z,X,Y,Z]=sample(rows,(rows.length-1)*v)
     return [x+(X-x)*u,y+(Y-y)*u,z+(Z-z)*u+4*sin(PI*u)+2.2*sin(PI*v)*sin(2*PI*u)]
    },false)
   }
-  const bottom=old?1070:1295
-  panel(linen,[[0,bottom,140,0,bottom,140],[-69,1376,141,69,1376,141],[-90,1442,124,90,1442,124]])
-  for(const s of [-1,1]){
-   panel(linen,[[s*12,1446,138,s*40,1375,151],[s*31,1474,75,s*91,1441,104],[s*55,1485,0,s*92,1430,0]])
-   if(old)panel(mat(0x646a48),[[0,1066,145,s*2,1066,146],[s*42,1292,144,s*127,1334,103],[s*58,1396,134,s*98,1376,121],[s*69,1461,65,s*137,1418,78]])
-   else rod(body,mat(0x214882),[0,1294,150],[s*87,1434,133],7)
+  // The shirt front actually rests on the underlying sweater, not on a
+  // second flat plane several centimetres in front of it. Follow the
+  // local elliptical torso cross-section at each vertex.
+  function chest(x,y){
+   const j=torso.findIndex((r,i)=>i>0&&y<r[0]),k=j<0?torso.length-2:Math.max(0,j-1),lo=torso[k],hi=torso[k+1],f=Math.max(0,Math.min(1,(y-lo[0])/(hi[0]-lo[0])));
+   const w=lo[1]+(hi[1]-lo[1])*f,d=lo[2]+(hi[2]-lo[2])*f;
+   return d*Math.sqrt(Math.max(.02,1-(x/w)**2));
   }
-  for(const y of [1364,1400])ball(body,mat(0x697f99),0,y,y===1364?148:142,4,4,3)
+  const bottom=old?1124:1354,buttonColour=mat(0x747c7b,.43);
+  grid(body,linen,18,24,(u,v)=>{
+   const y=bottom+(1442-bottom)*v,w=1+69*v**.83,x=(u*2-1)*w;
+   return [x,y,chest(x,y)+3.6+1.6*sin(PI*u)*sin(2.4*PI*v)];
+  },false);
+  for(const s of [-1,1]){
+   // Eased band, a curved fold line and a tapered point rather than two
+   // angular, hovering white blades.
+   grid(body,linen,16,24,(u,v)=>{
+    const a=v*1.52;
+    const hx=s*(22+38*sin(a)),hy=1452+8*sin(a),hz=56*cos(a)+32;
+    const lx=s*(49+37*sin(a)),ly=1397+38*v,lz=chest(lx,ly)+6;
+    const roll=3.0*Math.sin(Math.PI*u)*(.4+.6*Math.sin(Math.PI*v));
+    return [hx+(lx-hx)*u,hy+(ly-hy)*u,hz+(lz-hz)*u+roll];
+   },false);
+   if(old)panel(mat(0x576147),[[0,1085,chest(0,1085)+4,s*2,1085,chest(s*2,1085)+5],[s*42,1292,chest(s*42,1292)+4,s*126,1334,chest(s*126,1334)+5],[s*58,1396,chest(s*58,1396)+5,s*98,1376,chest(s*98,1376)+6],[s*62,1454,68,s*130,1418,72]]);
+   else {
+    const coords=[];
+    for(let i=0;i<=10;i++){const f=i/10,x=s*(1+67*f**.83),y=bottom+(1433-bottom)*f;coords.push(new T.Vector3(x,y,chest(x,y)+5))}
+    const rib=actorSurfaceMaps.dress(T,mat(0x254979),'jersey',.23);
+    const edge=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(coords),24,2.7,6,false),rib);body.add(edge);
+   }
+  }
+  for(const y of (old?[1276,1343,1392]:[1390]))ball(body,buttonColour,0,y,chest(0,y)+5,2.5,2.5,1.3);
   if(old)for(const y of [944,1050])ball(body,mat(0x292a21),0,y,120,11,11,5)
   return {neck,body,shirt,threads}
  }

@@ -120,9 +120,10 @@ document.onvisibilitychange=()=>{
 };
 enable();
 // Draw the discharge in scene coordinates, keeping it above the roof.
-let w,h,drops,ripples,next=1500,strike=-5000,bolt,last=0,haunt=8000;
+let w,h,drops,ripples,sceneFrame,next=1500,strike=-5000,bolt,last=0,haunt=8000;
 function resize(){
   w=canvas.width=innerWidth; h=canvas.height=innerHeight;
+  const r=scene.getBoundingClientRect();sceneFrame={x:r.left,y:r.top,w:r.width,h:r.height};
   // Separate focal planes; closer droplets move faster and streak farther.
   const count=Math.floor(Math.min(1700,w*h/780));
   drops=[.38,.68,1].map((z,i)=>Array.from({length:Math.round(count*[.5,.34,.16][i])},()=>({x:random()*w,y:random()*h,z:z*(.85+.3*random())})));
@@ -189,6 +190,15 @@ async function prepareVisitor(){
  }catch(e){console.warn(e);haunt=performance.now()+30000}
  finally{preparing=false}
 }
+// Practical lamps in the reference photograph, independent of screen crop.
+const weatherPools=[[.266,.796,.055,.14],[.358,.824,.050,.15],[.487,.776,.061,.17],[.626,.809,.048,.12]];
+function exposure(px,py){
+  const u=(px-sceneFrame.x)/sceneFrame.w,v=(py-sceneFrame.y)/sceneFrame.h;
+  if(v<.52||u<.12||u>.77)return 0;
+  let b=0;
+  for(const [a,h,rx,ry] of weatherPools){const x=(u-a)/rx,y=(v-h)/ry,d=x*x+y*y;if(d<5)b=Math.max(b,Math.exp(-d))}
+  return b
+}
 function frame(t){
   if(window.club?.active||window.office?.active){requestAnimationFrame(frame);return}
   requestAnimationFrame(frame);
@@ -218,26 +228,33 @@ function frame(t){
   }
   if(reduce.checked)return;
   const wind=.14+.045*Math.sin(t*.0007);
+  const F=sceneFrame;
   drops.forEach((plane,i)=>{
-    ctx.beginPath();
+    const streaks=[new Path2D(),new Path2D(),new Path2D()];
     for(const d of plane){
-      const len=5+d.z*d.z*32;
+      const len=3+d.z*d.z*22;
       d.y+=dt*d.z*1.35;d.x-=dt*d.z*wind*1.35;
       if(d.y>h+40){d.y=-random()*35;d.x=random()*w}
       if(d.x<-40)d.x+=w+40;
-      ctx.moveTo(d.x,d.y);ctx.lineTo(d.x+len*wind,d.y-len);
+      const b=exposure(d.x,d.y),path=streaks[b>.48?2:b>.14?1:0];
+      path.moveTo(d.x,d.y);path.lineTo(d.x+len*wind,d.y-len);
     }
-    ctx.strokeStyle=['#bdddf71e','#bdddf739','#bdddf74d'][i];
-    ctx.lineWidth=[.45,.75,1.15][i];ctx.stroke();
+    ctx.lineWidth=[.42,.64,.91][i];
+    for(let b=0;b<3;b++){
+      ctx.strokeStyle=b===2?'rgba(234,207,166,'+(.21+i*.085)+')':b===1?'rgba(202,214,220,'+(.12+i*.045)+')':'rgba(170,192,209,'+(.065+i*.023)+')';
+      ctx.stroke(streaks[b])
+    }
   });
   // Small expanding drops on the wet pavement, rather than random flicker.
   ctx.lineWidth=.65;
   for(const r of ripples){
     r.age+=dt/560;
     if(r.age>=1){r.age-=1;r.x=random()*w;r.depth=random()}
-    const y=h*(.84+.16*r.depth),radius=(1+6*r.age)*(.45+.55*r.depth);
+    const u=(r.x-F.x)/F.w;
+    const y=F.y+F.h*(.788+.073*u+(.20-.053*u)*r.depth),radius=(1+7*r.age)*(.37+.72*r.depth);
+    if(y<0||y>h)continue;const lit=exposure(r.x,y);
     ctx.beginPath();ctx.ellipse(r.x,y,radius,Math.max(.15,radius*.14),0,0,Math.PI*2);
-    ctx.strokeStyle=`rgba(202,231,255,${.22*(1-r.age)})`;ctx.stroke();
+    ctx.strokeStyle=`rgba(${lit>.30?'242,214,167':'183,208,223'},${(.10+.26*lit)*(1-r.age)})`;ctx.stroke();
   }
 }
 requestAnimationFrame(frame);
@@ -254,7 +271,7 @@ function panel(i,fight=false){
   if(i===3)renderVisualRoadmap();
   if(i===4)renderControlGuide();
   dialog.showModal();
-  if(i===2){$('#roster').scrollTop=0;$('#roster').querySelector('button:not([data-enemy=all])')?.focus();}
+  if(i===2){$('#roster').scrollTop=0;const b=rosterSubjects[0];previewSubject(b);b.focus({preventScroll:true});}
   if(i===4)$('#control-mode').focus();
   if(i===3){
     const roadmap=$('#visual-roadmap');roadmap.scrollTop=0;roadmap.focus();
@@ -272,6 +289,21 @@ $('#back').onclick=()=>dialog.close();
 $('#control-help').onclick=()=>panel(4);
 dialog.onclose=()=>{if(!office.active&&!club.active){if(!$('#control-guide').hidden)$('#control-help').focus();else items[selected].focus()}};
 const choices=[...document.querySelectorAll('#roster button')]
+// A contact sheet alongside a legible portrait. Hover/focus previews; activation still starts immediately.
+const rosterSubjects=choices.filter(b=>b.dataset.enemy!=='all');
+const preview=document.createElement('aside');preview.id='identity-preview';preview.setAttribute('aria-hidden','true');
+preview.innerHTML='<div class="negative"><i></i></div><div class="slate"><small></small><strong></strong><span></span></div>';
+$('#roster').before(preview);
+function previewSubject(b){
+ const n=rosterSubjects.indexOf(b);if(n<0)return;
+ preview.style.setProperty('--portrait',n*10+'%');
+ preview.querySelector('small').textContent='FICHA '+String(n+1).padStart(2,'0')+' / '+String(rosterSubjects.length).padStart(2,'0');
+ preview.querySelector('strong').textContent=b.textContent;
+ preview.querySelector('span').textContent=dialog.classList.contains('choose-fighter')?'Club de la lucha  ·  Competidor':'Supervivencia  ·  Adversario';
+}
+for(const b of rosterSubjects){
+ b.addEventListener('focus',()=>previewSubject(b));b.addEventListener('pointerenter',()=>previewSubject(b));
+}
 for(const choice of choices)choice.onclick=()=>{
  dialog.close()
  if(dialog.classList.contains('choose-fighter'))club.enter(choice.dataset.enemy)
@@ -280,8 +312,14 @@ for(const choice of choices)choice.onclick=()=>{
 dialog.onkeydown=e=>{
  if($('#roster').hidden||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return
  e.preventDefault()
- const list=[...choices.filter(b=>b.offsetWidth),$('#back')]
- list[(list.indexOf(document.activeElement)+(['ArrowDown','ArrowRight'].includes(e.key)?1:-1)+list.length)%list.length].focus()
+ const list=[...choices.filter(b=>b.offsetWidth),$('#back')],current=document.activeElement,idx=list.indexOf(current);
+ const n=list.length,delta=['ArrowDown','ArrowRight'].includes(e.key)?1:-1;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'||idx<0){list[(idx+delta+n)%n].focus();return}
+ const box=b=>{const r=b.getBoundingClientRect();return {b,x:r.left+r.width/2,y:r.top+r.height/2}};
+ const origin=box(current),rows=list.filter(b=>b!==current).map(box).filter(q=>(q.y-origin.y)*delta>2);
+ rows.sort((a,b)=>Math.abs(a.y-origin.y)-Math.abs(b.y-origin.y)||Math.abs(a.x-origin.x)-Math.abs(b.x-origin.x));
+ // Row-first navigation on the visual contact sheet, including the shared/random row.
+ (rows[0]?.b??list[delta>0?0:n-1]).focus();
 }
 function finish(){
   timers.forEach(clearTimeout);timers=[];

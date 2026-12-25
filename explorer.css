@@ -42,3 +42,30 @@
  #floor.exploring #survey select,#floor.exploring #survey button{font-size:15px;padding:5px 6px}
  #floor.exploring #survey input{width:64px}
 }
+/* Director's viewfinder: guides are HTML-only; the export always uses the WebGL canvas. */
+#survey-thirds{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to right,transparent calc(33.333% - .5px),#f6edd775 calc(33.333% - .5px) calc(33.333% + .5px),transparent calc(33.333% + .5px) calc(66.667% - .5px),#f6edd775 calc(66.667% - .5px) calc(66.667% + .5px),transparent calc(66.667% + .5px)),linear-gradient(to bottom,transparent calc(33.333% - .5px),#f6edd775 calc(33.333% - .5px) calc(33.333% + .5px),transparent calc(33.333% + .5px) calc(66.667% - .5px),#f6edd775 calc(66.667% - .5px) calc(66.667% + .5px),transparent calc(66.667% + .5px))}
+#floor:not(.exploring) #survey-thirds,#floor.clean #survey-thirds{display:none}
+#floor.exploring.clean #survey-restore:not([hidden]){opacity:0;border:0;box-shadow:none;background:transparent}
+#floor.exploring.clean #survey-restore:focus-visible{opacity:1;background:#19262d;color:#fff4db;outline:2px solid #e8b17e}
+#floor.exploring:not(.clean) #survey{background:#10191df0;border:1px solid #7d7869;border-top:2px solid #c49770;border-radius:4px;padding:5px;max-width:calc(100vw - 16px);box-shadow:0 2px 12px #07090766}
+#floor.exploring #survey select,#floor.exploring #survey button{background:#273135;color:#f6efdb;border-radius:3px;border:1px solid #72756c;font:600 13px/1.05 system-ui;letter-spacing:0;padding:7px 10px}
+#floor.exploring #survey select:hover,#floor.exploring #survey button:is(:hover,:focus-visible){background:#423b31;border-color:#e0bb90}
+#floor #survey .survey-zone{display:flex;align-items:flex-start;justify-content:center;flex-direction:column;gap:0;position:relative}
+#survey .survey-zone span{position:absolute;top:3px;left:8px;color:#edc098;font:700 8px/1 system-ui;letter-spacing:.1em;text-transform:uppercase;pointer-events:none}
+#floor.exploring #survey select{padding:10px 4px 0;max-width:min(36vw,170px);text-indent:2px}
+#floor.exploring #survey [data-shot]{background:#e2c29c;color:#241e17;border-color:#edcea8}
+#floor.exploring #survey [data-clean]{background:#34413e;border-color:#9caa93}
+#floor.exploring #survey [aria-pressed=true],#floor.exploring #survey [aria-expanded=true]{background:#534431;color:#fff3dd;border-color:#daa66e}
+#survey-secondary{align-items:center;justify-content:center;max-width:520px;flex-basis:100%;margin-top:2px;padding:5px 0 0;border-top:1px solid #aaa8a455}
+#survey-secondary .lens{height:44px;padding:0 6px;gap:4px;font:11px/1.1 monospace;color:#e3cba6}
+#survey-secondary .lens strong{color:#fff3df;font-size:13px;font-variant-numeric:tabular-nums}
+#floor.exploring #survey-secondary small{display:block;width:100%;margin:1px 0 3px;padding:0;color:#d1d1c9;background:transparent;font:12px/1.2 system-ui}
+#survey-secondary output{color:#dfcfb9;font-size:10px}
+@media(min-width:700px){#floor.exploring:not(.clean) #survey{max-width:min(520px,calc(100vw - 16px))}}
+@media(pointer:coarse){#floor.exploring #survey{gap:4px}#floor.exploring #survey select,#floor.exploring #survey button{padding:6px;font-size:12px}#floor.exploring #survey select{padding:10px 2px 0;max-width:clamp(97px,29vw,140px)}
+ #floor.exploring:has(#survey-secondary:not([hidden])) aside{bottom:calc(max(7px,env(safe-area-inset-bottom)) + 196px)}}
+@media(pointer:coarse) and (orientation:landscape){#floor.exploring:has(#survey-secondary:not([hidden])) aside{bottom:max(9px,env(safe-area-inset-bottom))}#floor.exploring:has(#survey-secondary:not([hidden])) #survey{max-width:min(520px,calc(100vw - 200px))}}
+@media(pointer:coarse){#floor.exploring:not(.clean) aside,#floor.exploring:has(#survey-secondary:not([hidden])) aside{bottom:calc(max(7px,env(safe-area-inset-bottom)) + var(--survey-height,68px) + 8px)}}
+@media(pointer:coarse) and (orientation:landscape) and (min-width:520px){#floor.exploring:not(.clean) aside,#floor.exploring:has(#survey-secondary:not([hidden])) aside{bottom:max(9px,env(safe-area-inset-bottom))}}
+#floor.exploring #survey [data-clean]::after{content:"H para volver";display:block;margin-top:3px;color:#dedfcf;font:500 10px/1 system-ui}
+@media(pointer:coarse){#floor.exploring #survey [data-clean]::after{content:"Toca para volver"}}

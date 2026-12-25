@@ -30,22 +30,38 @@ function makeExplorer(root, go, capture, nudge){
  ]
  const panel=document.createElement('div')
  panel.id='survey'
- panel.innerHTML=`<select aria-label="Ir a una zona"><option value="">Ir a…</option></select>
- <button data-clean aria-label="Ocultar los controles del explorador">Vista limpia</button><button data-shot>Foto</button>
- <button data-more aria-controls="survey-secondary" aria-expanded="false">Más</button>
- <div id="survey-secondary" hidden><label>FOV <input type="range" min="35" max="100" aria-label="Campo de visión vertical"></label>
- <button data-sun>Día exterior</button><button data-link>Copiar vista</button><output></output></div>
+ panel.innerHTML=`<label class="survey-zone"><span>Localización</span><select aria-label="Ir a una zona"><option value="">Ir a una zona…</option></select></label>
+ <button data-clean title="Ocultar todo · H o un toque para volver" aria-label="Vista limpia; H o un toque sin arrastrar para volver">Vista limpia</button><button data-shot aria-label="Descargar foto sin controles">Foto</button>
+ <button data-more aria-controls="survey-secondary" aria-expanded="false">Ajustes</button>
+ <div id="survey-secondary" hidden><label class="lens">FOV <strong data-focal>72°</strong><input type="range" min="35" max="100" aria-label="Campo de visión vertical"></label>
+ <button data-grid aria-pressed="false">Tercios</button><button data-sun>Día exterior</button><button data-link>Copiar vista</button><output></output>
+ <small>Vista limpia: un toque o H para volver. La foto se guarda sin interfaz.</small></div>
  <div class="vertical"><button aria-label="Subir">▲</button><button aria-label="Bajar">▼</button></div>`
- root.append(panel)
+ root.append(panel);
+ new ResizeObserver(()=>{if(panel.offsetHeight)root.style.setProperty('--survey-height',panel.offsetHeight+'px')}).observe(panel);
+ const overlay=document.createElement('div');overlay.id='survey-thirds';overlay.hidden=true;overlay.setAttribute('aria-hidden','true');root.append(overlay);
+ const grid=panel.querySelector('[data-grid]');grid.onclick=()=>{overlay.hidden=!overlay.hidden;grid.setAttribute('aria-pressed',String(!overlay.hidden))};
  const restore=document.createElement('button');restore.id='survey-restore';restore.textContent='Mostrar controles';restore.setAttribute('aria-label','Mostrar controles del explorador');restore.hidden=true;root.append(restore)
  const more=panel.querySelector('[data-more]'),secondary=panel.querySelector('#survey-secondary');
- more.onclick=()=>{secondary.hidden=!secondary.hidden;more.setAttribute('aria-expanded',String(!secondary.hidden));more.textContent=secondary.hidden?'Más':'Menos'};
- if(matchMedia('(pointer:fine)').matches)more.click();
- function setClean(on){root.classList.toggle('clean',on);restore.hidden=!on;if(on)nudge('clean')}
+ more.onclick=()=>{secondary.hidden=!secondary.hidden;more.setAttribute('aria-expanded',String(!secondary.hidden));more.textContent=secondary.hidden?'Ajustes':'Cerrar'};
+ let tap=null;
+ function setClean(on){
+  const was=root.classList.contains('clean');
+  root.classList.toggle('clean',on);restore.hidden=!on;tap=null;
+  if(on){nudge('clean');if(document.activeElement===panel.querySelector('[data-clean]'))document.activeElement.blur()}
+  else if(was&&root.classList.contains('exploring'))panel.querySelector('[data-clean]').focus({preventScroll:true});
+ }
  panel.querySelector('[data-clean]').onclick=()=>setClean(true);restore.onclick=()=>setClean(false);
+ // A still tap anywhere restores chrome. Looking around by dragging never does.
+ root.addEventListener('pointerdown',e=>{tap=root.classList.contains('clean')&&e.isPrimary&&e.button===0?{id:e.pointerId,x:e.clientX,y:e.clientY}:null},true);
+ root.addEventListener('pointermove',e=>{if(tap?.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>8)tap=null},true);
+ root.addEventListener('pointercancel',()=>tap=null,true);
+ root.addEventListener('pointerup',e=>{if(tap?.id===e.pointerId){tap=null;setClean(false)}},true);
 
- const list=panel.querySelector('select'),zoom=panel.querySelector('input'),out=panel.querySelector('output')
- views.forEach(([name,,y],i)=>list.add(new Option((y<0?'−1':y>3?'01':'00')+' · '+name,i)))
+ const list=panel.querySelector('select'),zoom=panel.querySelector('input'),out=panel.querySelector('output'),lens=panel.querySelector('[data-focal]')
+ const groups=new Map();
+ for(const [key,name] of [[0,'00 / Planta baja'],[1,'01 / Primera planta'],[-1,'−1 / Sótano']]){const group=document.createElement('optgroup');group.label=name;list.append(group);groups.set(key,group)}
+ views.forEach(([name,,y],i)=>groups.get(y<0?-1:y>3?1:0).append(new Option(name,i)))
  list.onchange=()=>{
   if(list.value==='')return
   go([...views[list.value].slice(1),72,0,0,pose?.[8]??1])
@@ -79,6 +95,7 @@ function makeExplorer(root, go, capture, nudge){
   const text='X '+x.toFixed(2)+'   Y '+y.toFixed(2)+'   Z '+z.toFixed(2)+'   ·   Giro '+degrees(yaw)+'°   Inclinación '+degrees(pitch)+'°   ·   '+fov+'°'
   if(out.textContent!==text)out.textContent=text
   if(+zoom.value!==fov)zoom.value=fov
+  const field=Math.round(fov)+'°';if(lens.textContent!==field)lens.textContent=field
  }
  function fromURL(){
   if(!location.hash.startsWith('#vista='))return

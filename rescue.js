@@ -75,7 +75,7 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
  let ticket=0,built,active=false,site,last=-1,hostage,boss,awake=false
  // Light the two actors like a security-camera shot instead of blowing out the
  // rear wall with the player's flashlight. Detach when the film ends.
- const filmKey=new T.DirectionalLight(0xffe6ca,1.56),filmFill=new T.DirectionalLight(0xa6c8ed,.72),filmRim=new T.DirectionalLight(0xffd2a1,.56)
+ const filmKey=new T.DirectionalLight(0xffdebc,1.74),filmFill=new T.DirectionalLight(0xabcae7,.51),filmRim=new T.DirectionalLight(0xffe3c3,1.14)
  let filmLighting=null;
  function filmLight(y){
   if(!filmLighting){
@@ -208,7 +208,10 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
   const captiveRig=hostage.model;
   captiveRig.facePose?.(film,{effort:.28+threat*.12,alarm:anxious,speech:film<2.3?.83:0,look:-.48*recoil+.25*scan,direct:true});
   const brace=recoil*(1-.18*settle),guard=threat*.32+brace;
-  captiveRig.actingArms?.([-.32-.72*guard,-.39-.58*guard,.22+.13*brace,.17,.1],[-.12-.45*brace,-.28-.77*brace,-.19-.11*brace,.33,-.18]);
+  // Release the initial brace after her reaction; keep her hands below her
+  // face in the reaction shot rather than freezing in a symmetric guard.
+  const release=smooth((film-2.63)/1.44),breath=Math.sin(4.5*film)*.018;
+  captiveRig.actingArms?.([-.23-.41*guard+.29*release+breath,-.31-.53*guard+.16*release,.12+.12*brace,.12,.08],[-.08-.32*brace+.24*release,-.22-.48*brace+.36*release,-.10-.09*brace,.19,-.12]);
   hostage.root.rotation.set(.035+.12*brace-.08*settle,hostage.root.rotation.y,-.045*brace+.02*Math.sin(film*4));
   // Victor advances and raises the accessory in a different, deliberate beat.
   set(boss,-.58*(1-catchUp),1.04+.21*threat+.14*close,Math.sin(catchUp*Math.PI),.39*threat+.095*settle,.13+.14*close);
@@ -216,9 +219,24 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
   boss.root.rotation.z=.026*Math.sin(film*2.7)*threat;
   if(!awake&&film>2.25){awake=true;fx('victor',0)}
   const width=Math.max(1,1/eye.aspect);
-  eye.fov=52;eye.updateProjectionMatrix();
-  eye.position.set(site.x+(2.44-1.10*close)*Math.min(1.5,width),y+1.67-.08*close,site.z-.24-.52*close);
-  eye.lookAt(site.x-.2,y+1.22+.32*close,site.z-.12-.14*close);
+  // Two editorial shots rather than an arbitrary digital zoom: establish the
+  // room and both figures, then cut to María listening. Keep the existing
+  // optical axis and use the actual posed skull, not an assumed actor height.
+  const target=new T.Vector3(),reverse=film>=2.78;
+  if(!reverse){
+   const push=smooth(film/2.78);
+   eye.position.set(site.x+(2.62-.32*push)*Math.min(1.45,width),y+1.55+.10*push,site.z-.29-.22*push);
+   eye.fov=47;eye.lookAt(site.x-.18,y+1.22+.09*push,site.z-.10);
+  }else{
+   const turn=smooth((film-2.78)/3.2),skull=hostage.root.getObjectByName('Cabeza');
+   hostage.root.updateMatrixWorld(true);
+   if(skull){skull.localToWorld(target.set(0,104,17))}else target.set(hostage.root.position.x,y+1.62,hostage.root.position.z);
+   // A narrow lens keeps the actor's face undistorted. Pull out a little on
+   // the last line to reconnect the close-up with the surrounding room.
+   eye.position.set(target.x+(.99+.27*turn)*Math.min(1.38,width),target.y+.044,target.z-.30+.09*turn);
+   eye.fov=36+4*turn;eye.lookAt(target.x-.085,target.y-.060-.08*turn,target.z-.075);
+  }
+  eye.updateProjectionMatrix();
   get('.caption').textContent=film<2.3?'María · ¿Hay alguien ahí?':film<4.8?'Víctor · ¡Quietecita! De aquí no sales.':'Encuentra a María. Sácala de aquí.'
  }
  // Pool one short-lived visual cue per guard. Depth testing hides it behind walls.
@@ -337,6 +355,7 @@ function makeSuppressedPistol(T){
  const lighting=makeFPSLighting(T,scene)
  const mat=(color,roughness=.55,metalness=.1)=>new T.MeshStandardMaterial({color,roughness,metalness})
  const steel=mat(0x414951,.41,.42),frame=mat(0x272b31,.55,.27),rubber=mat(0x1d2226,.81,0),brass=mat(0x987b56,.45,.39)
+ for(const m of [steel,frame,brass])m.roughnessMap=fpsFinish(T,'metal-finish')
  const dot=new T.MeshBasicMaterial({color:0xbaffd0})
  function add(parent,geo,m,x,y,z){
   const part=new T.Mesh(geo,m);part.position.set(x,y,z);parent.add(part);return part
@@ -369,8 +388,8 @@ function makeSuppressedPistol(T){
    const kick=reduce?0:(cool/.265)**3,dip=reduce?0:Math.max(0,Math.sin(Math.PI*load/1.35))
    const width=Math.min(1,aspect),sway=reduce?0:.004*Math.sin(walk)
    hand.scale.setScalar(Math.max(.65,width))
-   hand.position.set(.153*width+sway,-.134-.048*dip+(reduce?0:.006*Math.sin(walk)),-.153+.027*kick-.06*(1-width))
-   hand.rotation.set(.072+.088*kick,.153*width+sway*.55,.27*dip)
+   hand.position.set(.207*width+sway,-.126-.048*dip+(reduce?0:.006*Math.sin(walk)),-.153+.027*kick-.06*(1-width))
+   hand.rotation.set(.072+.088*kick,.218*width+sway*.55,-.075+.27*dip)
    slide.position.z=kick*.038;rig.solve({relax:dip,walk});lighting.update(night,torch,player,lightPulse,kick*.25)
   },
   draw(renderer){

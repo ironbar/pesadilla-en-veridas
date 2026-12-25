@@ -1,202 +1,125 @@
 'use strict';
-let fpsSkinTexture;
-// View-model art shared by Adventure, Survival and Rescue. All positions live in
-// the miniature camera scene, not the game simulation. A continuous skin mesh
-// extends from shoulder through wrist and palm; fingers use per-prop silhouettes.
-window.makeFPSRig=function(T,scene,prop,kind,supportProp=null){
- const V=(...a)=>new T.Vector3(...a), group=new T.Group();scene.add(group)
- const warm=new T.Color(0xd3aa94)
- // A single, low-contrast surface for palms, digits and arms avoids photo-map seams.
- const tex=new Uint8Array(128*128*4)
- let seed=3391;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- for(let y=0;y<128;y++)for(let x=0;x<128;x++){
-  const i=(y*128+x)*4,n=rand(),m=.91+.047*Math.sin(x*.21)*Math.sin(y*.13)+.026*Math.cos(x*.47+y*.29)+.055*n
-  tex[i]=Math.round(255*Math.min(1,m+.012*n));tex[i+1]=Math.round(250*Math.min(1,m));tex[i+2]=Math.round(247*Math.min(1,m-.008*n));tex[i+3]=255
+// Art-only FPS rig. The single continuous HM08 surface retains webbing,
+// separate nail beds, anatomical wrist and original per-finger skin weights.
+// Poses are baked offline. A two-transform GPU blend anchors the forearm to
+// the view, without rebuilding six dynamic meshes or normals in each frame.
+const fpsAnatomyData=fetch('fps-anatomy.bin?v=69').then(r=>{if(!r.ok)throw Error('FPS anatomy '+r.status);return r.arrayBuffer()});
+let fpsViewData,fpsDermis,fpsArtRevision=0;
+function fpsViewAsset(T,buf){
+ if(fpsViewData)return fpsViewData;
+ const dv=new DataView(buf);let idx=0;const u32=()=>{const v=dv.getUint32(idx,true);idx+=4;return v};
+ const count=u32(),n=u32(),index=Array.from(new Uint16Array(buf,idx,n));idx+=n*2;
+ const uv=new Float32Array(count*2);for(let i=0;i<uv.length;i++,idx+=2)uv[i]=dv.getUint16(idx,true)/65535;
+ const blend=new Float32Array(count),length=new Float32Array(count);for(let i=0;i<count;i++)blend[i]=dv.getUint8(idx++)/255;for(let i=0;i<count;i++)length[i]=dv.getUint8(idx++)/255;
+ const poses={};
+ for(const [name,left] of [['axe',0],['bat',0],['pistol',0],['pistol-support',1],['shotgun',0],['shotgun-support',1]]){
+  const readVec=()=>{const a=[];for(let j=0;j<3;j++,idx+=4)a.push(dv.getFloat32(idx,true));return new T.Vector3(...a)};
+  const wrist=readVec(),elbow=readVec(),pos=new Float32Array(count*3);
+  for(let i=0;i<pos.length;i++,idx+=2)pos[i]=dv.getInt16(idx,true)*.0001;
+  const shadow=new Float32Array(count);for(let i=0;i<count;i++)shadow[i]=dv.getUint8(idx++)/255;
+  const ix=index.slice();if(left)for(let i=0;i<n;i+=3)[ix[i+1],ix[i+2]]=[ix[i+2],ix[i+1]];
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('uv',new T.BufferAttribute(uv,2));g.setAttribute('armBlend',new T.BufferAttribute(blend,1));g.setAttribute('armLength',new T.BufferAttribute(length,1));g.setAttribute('skinCavity',new T.BufferAttribute(shadow,1));g.setIndex(ix);g.computeVertexNormals();
+  // Reunite split normals only when UV boundaries duplicate a surface point.
+  const normal=g.attributes.normal,acc=new Map(),tmp=new T.Vector3();
+  for(let i=0;i<count;i++){const k=[pos[i*3],pos[i*3+1],pos[i*3+2]].join(',');if(!acc.has(k))acc.set(k,[]);acc.get(k).push(i)}
+  for(const ids of acc.values()){if(ids.length<2)continue;tmp.set(0,0,0);for(const i of ids){tmp.x+=normal.getX(i);tmp.y+=normal.getY(i);tmp.z+=normal.getZ(i)}tmp.normalize();for(const i of ids)normal.setXYZ(i,tmp.x,tmp.y,tmp.z)}
+  poses[name]={g,wrist,elbow,axis:elbow.clone().sub(wrist).normalize()};
  }
- if(!fpsSkinTexture){
-  const t=new T.DataTexture(tex,128,128);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;fpsSkinTexture=t
-  // Reuse a small detail crop from the game's original arm texture. Equalise
-  // its broad lighting and mirror the crop into a seamless tile, so palm,
-  // wrist and fingers share a natural skin surface without hard atlas bands.
-  fetch('limbs.json').then(r=>r.json()).then(async data=>{
-   const im=new Image();im.src=data[2];await im.decode()
-   const cn=document.createElement('canvas');cn.width=cn.height=64
-   const c=cn.getContext('2d');c.drawImage(im,im.width*.08,im.height*.09,im.width*.31,im.height*.22,0,0,64,64)
-   const image=c.getImageData(0,0,64,64).data
-   const lum=(x,y)=>(image[(y*64+x)*4]*.299+image[(y*64+x)*4+1]*.587+image[(y*64+x)*4+2]*.114)
-   for(let y=0;y<128;y++)for(let x=0;x<128;x++){
-    const u=x<64?x:127-x,v=y<64?y:127-y,local=lum(u,v)
-    let avg=0
-    for(let j=-4;j<=4;j+=2)for(let k=-4;k<=4;k+=2)avg+=lum(Math.max(0,Math.min(63,u+k)),Math.max(0,Math.min(63,v+j)))
-    avg/=25
-    const detail=Math.max(-.060,Math.min(.048,(local-avg)/200))
-    const i=(y*128+x)*4,m=.93+detail+.017*Math.sin(u*.15)*Math.cos(v*.11)+.027*rand()
-    tex[i]=Math.round(255*Math.max(.72,Math.min(1,m+.016)));tex[i+1]=Math.round(252*Math.max(.72,Math.min(1,m)));tex[i+2]=Math.round(248*Math.max(.72,Math.min(1,m-.008)));tex[i+3]=255
-   }
-   t.needsUpdate=true
-  }).catch(()=>{}) // Procedural skin is the fully working offline fallback.
- }
- const map=fpsSkinTexture
- const skin=new T.MeshStandardMaterial({color:warm,map,bumpMap:map,bumpScale:.000075,roughness:.76,metalness:0,vertexColors:true})
- const cloth=new T.MeshStandardMaterial({color:0x303b4b,roughness:.92,vertexColors:true})
- const nail=new T.MeshStandardMaterial({color:0xd9b39f,roughness:.58,metalness:0})
- const clamp=(a,b,c)=>Math.max(b,Math.min(c,a))
- const mm=p=>V(...p).multiplyScalar(.001)
- const geometry=(rows,sides)=> {
-  const geo=new T.BufferGeometry(),p=new Float32Array((rows+1)*(sides+1)*3),c=new Float32Array(p.length),uv=[],idx=[]
-  for(let j=0;j<=rows;j++)for(let k=0;k<=sides;k++){
-   uv.push(k/sides,j/rows*1.65)
-   const i=j*(sides+1)+k
-   if(j<rows&&k<sides)idx.push(i,i+1,i+sides+1,i+1,i+sides+2,i+sides+1)
-  }
-  geo.setAttribute('position',new T.BufferAttribute(p,3).setUsage(T.DynamicDrawUsage))
-  geo.setAttribute('color',new T.BufferAttribute(c,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx)
-  geo.userData={rows,sides};return geo
- }
- function shape(geo,points,radii,guide,style='arm'){
-  const {rows,sides}=geo.userData,p=geo.attributes.position,col=geo.attributes.color
-  const curve=new T.CatmullRomCurve3(points,false,'centripetal')
-  const x=V(),y=V(),v=V(),centre=V(),tangent=V()
-  for(let j=0;j<=rows;j++){
-   const u=j/rows;curve.getPoint(u,centre);curve.getTangent(u,tangent)
-   x.copy(guide).addScaledVector(tangent,-guide.dot(tangent))
-   if(x.lengthSq()<.001){x.set(1,0,0).addScaledVector(tangent,-tangent.x);if(x.lengthSq()<.001)x.set(0,0,1).addScaledVector(tangent,-tangent.z)}
-   x.normalize();y.crossVectors(tangent,x).normalize()
-   const r=u*(radii.length-1),k=Math.min(radii.length-2,Math.floor(r)),f=r-k
-   const smooth=f*f*(3-2*f),a=T.MathUtils.lerp(radii[k][0],radii[k+1][0],smooth),b=T.MathUtils.lerp(radii[k][1],radii[k+1][1],smooth)
-   for(let h=0;h<=sides;h++){
-    const theta=h/sides*Math.PI*2,index=j*(sides+1)+h,cs=Math.cos(theta),sn=Math.sin(theta)
-    const tendon=Math.exp(-(((u-.68)/.16)**2))*Math.max(0,-sn)**4*(.020+.020*Math.exp(-(((cs-.33)/.22)**2))+.016*Math.exp(-(((cs+.36)/.20)**2)))
-    const detail=style==='cloth'?1+.041*Math.sin(u*44+theta*2)+.022*Math.cos(theta*5-u*26):
-     style==='finger'?1+.03*Math.sin(theta*3)*Math.sin(u*Math.PI):1+.012*Math.sin(theta*3+u*4)+.007*Math.cos(u*21+theta)+tendon
-    v.copy(centre).addScaledVector(x,cs*a*detail).addScaledVector(y,sn*b*detail)
-    p.setXYZ(index,v.x,v.y,v.z)
-    let shade=1
-    if(style==='finger'){
-      // Softer knuckles and short folds rather than a stack of sausages.
-      shade=.96+.035*Math.cos(theta)+.022*Math.sin(u*7)
-      shade-=.065*Math.exp(-(((u-.38)/.035)**2))+.045*Math.exp(-(((u-.65)/.035)**2))
-    }else if(style==='cloth')shade=.86+.11*Math.cos(theta*4+u*30)+.045*Math.sin(theta*6-u*18)
-    else shade=.979+.029*Math.cos(theta*2+u*4)-.035*Math.exp(-(((u-.75)/.024)**2))*(1+sn)*.5+.030*tendon
-    col.setXYZ(index,shade,shade*.988,shade*.975)
-   }
-  }
-  p.needsUpdate=col.needsUpdate=true;geo.computeVertexNormals()
-  // The repeated seam ring shares its smooth normal with its other edge.
-  const norm=geo.attributes.normal
-  for(let j=0;j<=rows;j++){const a=j*(sides+1),b=a+sides;v.fromBufferAttribute(norm,a).add(V().fromBufferAttribute(norm,b)).normalize();norm.setXYZ(a,v.x,v.y,v.z);norm.setXYZ(b,v.x,v.y,v.z)}
-  norm.needsUpdate=true;geo.computeBoundingSphere()
- }
- function mesh(parent,g,m){const o=new T.Mesh(g,m);parent.add(o);return o}
- function digit(parent,points,r,guide,nailNormal){
-  const pos=points.map(mm),g=geometry(26,16)
-  const radii=[[.76,.70],[1,.90],[.94,.83],[.85,.75],[.79,.65],[.63,.52],[.18,.16],[.008,.008]].map(([x,y])=>[x*r*.001,y*r*.001])
-  shape(g,pos,radii,V(...guide),'finger');mesh(parent,g,skin)
-  if(nailNormal){
-   // Nail is an inset patch taken from the digit's own surface: no floating caps.
-   const rows=g.userData.rows,sides=g.userData.sides,normal=V(...nailNormal).normalize(),p=g.attributes.position,n=g.attributes.normal
-   const vertices=[],indices=[],v=V(),nn=V()
-   const start=Math.floor(rows*.69),end=Math.floor(rows*.91),columns=5
-   for(let j=start;j<=end;j++){
-    let middle=0,best=-2
-    for(let k=0;k<sides;k++){const d=nn.fromBufferAttribute(n,j*(sides+1)+k).dot(normal);if(d>best){best=d;middle=k}}
-    const taper=1-Math.abs((j-start)/(end-start)*2-1)*.34
-    for(let h=0;h<columns;h++){
-     const k=(middle+Math.round((h-2)*taper)+sides)%sides,i=j*(sides+1)+k
-     v.fromBufferAttribute(p,i).addScaledVector(nn.fromBufferAttribute(n,i),.00022)
-     vertices.push(v.x,v.y,v.z)
-     if(j<end&&h<columns-1){const a=(j-start)*columns+h;indices.push(a,a+1,a+columns,a+1,a+columns+1,a+columns)}
-    }
-   }
-   const ng=new T.BufferGeometry();ng.setAttribute('position',new T.Float32BufferAttribute(vertices,3));ng.setIndex(indices);ng.computeVertexNormals();mesh(parent,ng,nail)
-
-  }
- }
- const arms=[]
- function makeLimb(parent,side,spec){
-  const hand=new T.Group();parent.add(hand)
-  const skinGeo=geometry(42,24),sleeveGeo=geometry(18,24)
-  const arm=mesh(group,skinGeo,skin),sleeve=mesh(group,sleeveGeo,cloth)
-  // The hand's palm is formed by the last rings of the same mesh as its arm.
-  // Fingers begin below the palm surface and emerge along its knuckle line.
-  for(const d of spec.digits)digit(hand,d[0],d[1],spec.guide,d[2])
-  const worldGuide=V(),scaleV=V(),rot=new T.Quaternion(),w=V(),p0=V(),p1=V(),p2=V(),p3=V();let lastRelax=-1,lastWalk=-1;const lastMatrix=new T.Matrix4();lastMatrix.elements.fill(Infinity)
-  arms.push({hand,arm,sleeve,solve(relax=0,walk=0){
-   const f=spec.relax?.some(v=>v!==0)?clamp(relax,0,1):0
-   parent.updateWorldMatrix(true,false)
-   if(Math.abs(f-lastRelax)<.0008&&Math.abs(walk-lastWalk)<.0008&&parent.matrixWorld.elements.every((v,i)=>Math.abs(v-lastMatrix.elements[i])<.00008))return
-   lastRelax=f;lastWalk=walk;lastMatrix.copy(parent.matrixWorld)
-   hand.position.set(spec.relax?.[0]*f||0,spec.relax?.[1]*f||0,spec.relax?.[2]*f||0)
-   hand.rotation.set(0,side*f*.09,side*f*.05);hand.updateMatrixWorld(true)
-   hand.getWorldQuaternion(rot);hand.getWorldScale(scaleV);const scale=scaleV.y;worldGuide.set(...spec.guide).applyQuaternion(rot).normalize()
-   const world=p=>hand.localToWorld(mm(p))
-   w.copy(world(spec.wrist));p0.copy(world(spec.palm[0]));p1.copy(world(spec.palm[1]));p2.copy(world(spec.palm[2]));p3.copy(world(spec.palm[3]))
-   const shoulder=V(side*.285*scale,-.39*scale,.13),elbow=V(side*.235*scale,(-.42+.008*Math.sin(walk))*scale,-.027)
-   // Keep the forearm's proportions stable as the grip advances or retracts.
-   const move=w.clone().sub(elbow)
-   elbow.addScaledVector(move,.08)
-   const length=w.distanceTo(elbow)
-   if(length>.42*scale)elbow.lerp(w,(length-.42*scale)/length)
-   const upper=shoulder.clone().lerp(elbow,.45),muscle=elbow.clone().lerp(w,.28),taper=elbow.clone().lerp(w,.76)
-   shape(skinGeo,[shoulder,upper,elbow,muscle,taper,w,p0,p1,p2,p3],
-    [[.044,.051],[.050,.052],[.042,.043],[.046,.041],[.035,.028],[.030,.025],[.033,.024],[.043,.025],[.040,.021],[.005,.004]].map(r=>r.map(v=>v*scale)),worldGuide)
-   const cuff=elbow.clone().lerp(w,.18),lip=elbow.clone().lerp(w,.21)
-   shape(sleeveGeo,[shoulder,upper,elbow,cuff,lip],[[.049,.055],[.055,.058],[.047,.048],[.047,.044],[.046,.043]].map(r=>r.map(v=>v*scale)),worldGuide,'cloth')
-  }})
- }
- function axeSpec(bat){
-  const radius=bat?21:24,dy=bat?-9:0
-  const digits=[]
-  for(let i=0;i<4;i++){
-   const y=[91,70,50,31][i]+dy,reach=[8,13,9,3][i],r=[11.2,11.1,10.2,9.1][i],k=radius
-   digits.push([[[37,y-6,-4],[29,y,-14],[17,y,-k],[0,y,-k],[-19,y-2,-k*.68],[-k,y-4,2],[-k*.64,y-6,k*.68],[0,y-6,k],[reach,y-5,k*.91],[17,y-5,k*.88],[23,y-5,k*.73]],r,[0,0,1]])
-  }
-  const thumb=bat?[[40,54,10],[34,62,24],[21,66,29],[1,69,30],[-16,67,24],[-23,60,14]]:[[40,57,9],[33,71,26],[20,77,31],[1,78,32],[-18,76,25],[-29,68,15]]
-  digits.push([thumb,10.7,[0,0,1]])
-  return {wrist:bat?[78,31,16]:[77,45,19],palm:[[63,55+dy,17],[48,60+dy,11],[37,62+dy,-1],[24,64+dy,-9]],guide:[0,1,0],digits,relax:[0,0,0]}
- }
- function rearSpec(shot){
-  const z=shot?-88:-365,ys=[-83,-105,-129]
-  const digits=ys.map((y,i)=>[[[43,y+8,z+13],[36,y,z-15],[14,y-3,z-29],[-6,y-2,z-30],[-24,y+1,z-19],[-30,y+4,z-5],[-25,y+5,z+9]],10.6-i*.55,[0,0,-1]])
-  digits.push([[[44,-66,z+4],[37,-64,z-18],[27,-65,z-39],[12,-65,z-50],[-2,-67,z-46]],9.5,[0,1,0]])
-  digits.push([[[43,-91,z+44],[28,-85,z+43],[10,-80,z+37],[-8,-73,z+24],[-22,-68,z+10]],10.7,[0,0,1]])
-  return {wrist:[65,-145,z+58],palm:[[55,-128,z+37],[43,-109,z+21],[36,-99,z+8],[30,-96,z-1]],guide:[0,1,0],digits,relax:[0,0,0]}
- }
- function supportSpec(shot){
-  if(shot){
-   const digits=[]
-   for(let i=0;i<4;i++){
-    const z=-548+i*22
-    digits.push([[[-36,-83,z+5],[-40,-96,z],[-24,-99,z],[2,-93,z],[25,-72,z],[38,-45,z],[33,-26-i*4,z]],10.2-i*.45,[1,0,0]])
-   }
-   digits.push([[[-43,-99,-479],[-43,-80,-487],[-44,-61,-503],[-38,-43,-519]],10.6,[-1,0,0]])
-   return {wrist:[-57,-145,-433],palm:[[-49,-126,-452],[-36,-106,-479],[-19,-88,-508],[-12,-83,-528]],guide:[0,0,1],digits,relax:[-.022,-.055,.012]}
-  }
-  const digits=[]
-  for(let i=0;i<4;i++){const y=-88-i*18;digits.push([[[-53,y+7,-378],[-47,y,-401],[-22,y,-420],[3,y,-423],[25,y,-408],[42,y+2,-386],[43,y+4,-374]],10.1-i*.45,[0,0,-1]])}
-  digits.push([[[-56,-116,-344],[-53,-97,-355],[-48,-83,-379],[-42,-72,-401]],10.0,[-1,0,0]])
-  return {wrist:[-76,-154,-318],palm:[[-65,-140,-340],[-53,-121,-361],[-46,-111,-379],[-39,-110,-389]],guide:[0,1,0],digits,relax:[-.012,-.037,.018]}
- }
- if(kind==='axe'||kind==='bat')makeLimb(prop,1,axeSpec(kind==='bat'))
- else{
-  const shot=kind==='shotgun';makeLimb(prop,1,rearSpec(shot));makeLimb(supportProp||prop,-1,supportSpec(shot))
- }
- return {group,solve({relax=0,walk=0}={}){for(const a of arms)a.solve(relax,walk)},setVisible(v){group.visible=v;for(const a of arms)a.hand.visible=v}}
+ fpsViewData=poses;return poses;
 }
+// Measured photographic finishes, loaded once and shared across all three view scenes.
+const fpsFinishTextures={};
+window.fpsFinish=function(T,id){
+ if(fpsFinishTextures[id])return fpsFinishTextures[id];
+ const tex=new T.TextureLoader().load('fps-'+id+'.webp?v=69',()=>{fpsArtRevision++});tex.anisotropy=4;
+ tex.wrapS=tex.wrapT=T.RepeatWrapping;if(id==='oak')tex.colorSpace=T.SRGBColorSpace;
+ return fpsFinishTextures[id]=tex;
+};
+let fpsCapture;
+function fpsEnvironment(T){
+ if(!fpsCapture)fpsCapture=fetch('fps-studio.f16?v=69').then(r=>{if(!r.ok)throw Error('Studio capture '+r.status);return r.arrayBuffer()}).then(b=>{
+  const t=new T.DataTexture(new Uint16Array(b),256,128,T.RGBAFormat,T.HalfFloatType);
+  t.mapping=T.EquirectangularReflectionMapping;t.colorSpace=T.LinearSRGBColorSpace;t.minFilter=t.magFilter=T.LinearFilter;t.needsUpdate=true;return t
+ }).catch(e=>{console.warn(e);return null});
+ return fpsCapture
+}
+window.makeFPSRig=function(T,scene,prop,kind,supportProp=null){
+ const group=new T.Group();scene.add(group);const limbs=[];let visible=true,lastState={};
+ if(!fpsDermis){fpsDermis=new T.TextureLoader().load('fps-dermis.webp?v=69',()=>{fpsArtRevision++});fpsDermis.colorSpace=T.SRGBColorSpace;fpsDermis.anisotropy=4;}
+ function attach(parent,spec,side){
+  const holder=new T.Group();parent.add(holder);holder.visible=visible;
+  const U={armWrist:{value:spec.wrist},armAxis:{value:spec.axis},armQ:{value:new T.Quaternion()},armScale:{value:1},sleeveWeave:{value:fpsFinish(T,'weave')}};
+  const mat=new T.MeshPhysicalMaterial({color:0xffffff,map:fpsDermis,bumpMap:fpsFinish(T,'dermis-relief'),bumpScale:.00021,roughnessMap:fpsFinish(T,'dermis-relief'),roughness:.81,metalness:0,sheen:.12,sheenColor:0xedb59e,sheenRoughness:.78});
+  mat.onBeforeCompile=s=>{
+   Object.assign(s.uniforms,U);
+   s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
+    attribute float skinCavity;varying float vSkinCavity;attribute float armBlend;attribute float armLength;uniform vec3 armWrist,armAxis;uniform vec4 armQ;uniform float armScale;varying float vArmT;
+    vec3 rotateAt(vec3 v,float t){vec4 q=normalize(mix(vec4(0.,0.,0.,1.),armQ,t));return v+2.0*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
+    vec3 rotateForearm(vec3 v){return rotateAt(v,max(armBlend,smoothstep(.002,.080,armLength)));}`)
+   .replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
+     objectNormal=normalize(rotateForearm(objectNormal+armAxis*dot(objectNormal,armAxis)*(1./mix(1.,max(.1,armScale),armBlend)-1.)));`)
+   .replace('#include <begin_vertex>',`#include <begin_vertex>
+    vArmT=armLength;vSkinCavity=skinCavity;vec3 fromWrist=position-armWrist;float along=dot(fromWrist,armAxis);
+    vec3 radial=fromWrist-armAxis*along;float sleeve=smoothstep(.57,.60,armLength);
+    float fold=sin(armLength*96.0+radial.x*91.0+radial.z*47.0);radial*=1.0+.085*smoothstep(.03,.34,armLength)+sleeve*(.11+.045*fold);
+    float junction=smoothstep(.002,.080,armLength);
+    vec3 centre=rotateAt(armAxis*along,junction)*mix(1.,armScale,junction);
+    transformed=armWrist+rotateAt(radial,max(armBlend,junction))+centre;`);
+   s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nvarying float vArmT;varying float vSkinCavity;uniform sampler2D sleeveWeave;`).replace('#include <map_fragment>',`#include <map_fragment>
+    diffuseColor.rgb*=1.-vec3(.39,.46,.49)*vSkinCavity;
+    float cuff=smoothstep(.572,.580,vArmT);
+    float weft=.52+.46*texture2D(sleeveWeave,vMapUv*3.25).g+.06*sin(vArmT*185.+vMapUv.x*30.);
+    float seam=1.-.41*exp(-pow((vArmT-.587)/.007,2.))-.18*exp(-pow((vArmT-.619)/.004,2.));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.034,.049,.066)*weft*seam,cuff);`);
+  };mat.customProgramCacheKey=()=> 'hm08-fps-v1';
+  const m=new T.Mesh(spec.g,mat);m.name='Mano anatómica';m.frustumCulled=false;holder.add(m);
+  const dest=new T.Vector3(),world=new T.Vector3(),scale=new T.Vector3(),dir=new T.Vector3(),start=new T.Vector3();
+  function update(state={}){
+   const f=side<0?Math.max(0,Math.min(1,state.relax||0)):0;
+   holder.position.set(side<0?(kind==='shotgun'?-.021:-.012)*f:0,side<0?-.042*f:0,side<0?.012*f:0);holder.rotation.set(0,side*f*.085,side*f*.052);
+   if(kind==='axe'||kind==='bat')holder.rotation.y+=kind==='axe'?2.43:2.22;
+   holder.updateWorldMatrix(true,false);holder.getWorldScale(scale);
+   world.set(side*((kind==='axe'||kind==='bat')?.44:.235)*scale.y,(-.39+.006*Math.sin(state.walk||0))*scale.y,.045);
+   dest.copy(world);holder.worldToLocal(dest);dir.copy(dest).sub(spec.wrist);let distance=dir.length();dir.normalize();U.armQ.value.setFromUnitVectors(spec.axis,dir);
+   // The model only needs to reach beyond the lower frame edge, not the
+   // player's shoulder behind the camera. Preserve the authored proportions.
+   start.copy(spec.wrist).applyMatrix4(holder.matrixWorld);
+   const from=start.y-.70*start.z,to=world.y-.70*world.z;
+   const fraction=from>0&&to<0?Math.min(1,from/(from-to)+.07):from<=0?.60:1;
+   U.armScale.value=Math.max(1.0,Math.min(2.25,distance*fraction/spec.elbow.distanceTo(spec.wrist)));
+  }
+  limbs.push({holder,update});update(lastState);fpsArtRevision++
+ }
+ fpsAnatomyData.then(buf=>{const poses=fpsViewAsset(T,buf);attach(prop,poses[kind],1);if(kind==='pistol'||kind==='shotgun')attach(supportProp||prop,poses[kind+'-support'],-1)}).catch(e=>console.warn('FPS anatomy could not load:',e));
+ return {group,solve(state={}){lastState=state;for(const arm of limbs)arm.update(state)},setVisible(v){visible=v;group.visible=v;for(const arm of limbs)arm.holder.visible=v}}
+}
+
 // Small shared camera-local light rig. Its brightness/tint follows the actual
 // floor and flashlight state rather than permanently illuminating the hands.
 window.makeFPSLighting=function(T,scene){
  const hemi=new T.HemisphereLight(0xd2e1ee,0x89766c,1.05),key=new T.DirectionalLight(0xffe6ce,1.3),edge=new T.DirectionalLight(0xc0d7ef,.58),torch=new T.PointLight(0xfff0d7,0,2.1,2)
  key.position.set(-2.2,3.8,.9);edge.position.set(1.7,1.3,-1.7);torch.position.set(-.06,.02,-.08)
  scene.add(hemi,key,edge,torch)
+ let exposure=1,bindDirty=true;
+ fpsEnvironment(T).then(t=>{scene.environment=t;bindDirty=true;fpsArtRevision++})
+ // Updating only on a lighting transition keeps the per-frame path allocation-free.
+ function reflections(target){
+  if(!bindDirty && Math.abs(exposure-target)<.06)return;exposure=target;bindDirty=false;
+  scene.traverse(o=>{const m=o.material;if(!m)return;
+   for(const a of Array.isArray(m)?m:[m])if(a.isMeshStandardMaterial){
+    a.envMapIntensity=target*(a.metalness>.38?1.18:.45)
+   }
+  })
+ }
  function update(night=false,flashlight=false,player={},pulse=0,burst=0){
   const basement=player?.l<0,warm=basement&&player?.z>16
   hemi.color.set(night?0x7690ae:basement?0xd4e1dd:0xdfebf5)
   hemi.groundColor.set(night?0x344354:0xa49282)
   key.color.set(night?0x92b0d7:warm?0xffdcb1:0xfff1de)
   edge.color.set(night?0x87a9d8:0xc2d6e5)
-  hemi.intensity=(night?.14:1.23)+pulse*.32
-  key.intensity=(night?.16:1.48)+pulse*.72
+  reflections((night?(flashlight?.24:.065):basement?.83:1.15)+pulse*.15)
+  hemi.intensity=(night?.14:.90)+pulse*.32
+  key.intensity=(night?.16:1.37)+pulse*.72
   edge.intensity=(night?.19:.64)+pulse*.52
   torch.intensity=night&&flashlight?.30:0
   if(burst>0){key.color.lerp(new T.Color(0xffb060),Math.min(1,burst));key.intensity+=burst*.85}
