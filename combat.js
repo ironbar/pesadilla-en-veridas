@@ -528,6 +528,10 @@ window.makeAxe=function(T,hud,screen,fx,floors){
   if(weapon===gauntlet){
    glove.root.scale.setScalar(Math.max(.58,width)*1.08)
    glove.root.position.set(.155*Math.min(1.7,aspect)+.085*pull-.10*follow+turnX*.12,-.17*Math.max(.58,width)-.08*pull+.11*follow+step-equipDip,-.61+.13*pull-.27*follow)
+   // The armored thumb projects farther sideways than the bare fingers.
+   // In portrait, inset this view mesh only; the camera and game space do not move.
+   const portrait=1-T.MathUtils.smoothstep(aspect,.50,.92)
+   glove.root.position.x-=portrait*(.048+.086*Math.max(0,pull))
    glove.root.rotation.set(-.23-.43*pull-.70*follow+turnY,-.57+.32*follow+turnX,-.24-.26*pull+.20*follow,'ZYX')
    glove.update(charge,pulse,.30+.22*pull+.68*follow)
   }else(weapon===blade?axeRig:batRig).solve({walk})

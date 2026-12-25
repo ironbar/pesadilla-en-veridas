@@ -96,7 +96,7 @@ window.makeRing=async function(canvas){
  // rounded elbow path. The sampled source cross sections preserve silhouette,
  // shirt pattern and skin/sleeve transition; no separate shoulder/elbow balls.
  const gaussian=(v,s)=>Math.exp(-(v*v)/(s*s)),smooth=t=>{t=clamp(t);return t*t*(3-2*t)}
- const gloveColors=[0x145f73,0x9a382a],gloveMaterial=gloveColors.map(color=>actorSurfaceMaps.dress(T,new T.MeshPhysicalMaterial({color,roughness:.40,metalness:0,clearcoat:.22,clearcoatRoughness:.44}),'leather',.57))
+ const gloveColors=[0x145f73,0x9a382a],gloveMaterial=gloveColors.map(color=>actorSurfaceMaps.dress(T,new T.MeshPhysicalMaterial({color,roughness:.53,metalness:0,clearcoat:.15,clearcoatRoughness:.49}),'leather',.57))
  const gloveSeam=gloveColors.map(color=>mat(new T.Color(color).multiplyScalar(.50))),tapeMat=actorSurfaceMaps.dress(T,mat(0xc3b49a),'jersey',.28)
  const bodySize={strong:1.19,chef:1.13,maria:.86,blind:1,jeque:1,manitas:1,gonzalo:.98,eduardo:.97,esteban:1,paco:1.04,victor:1.04}
  function tube(parent,material,points,r=2){
@@ -106,7 +106,7 @@ window.makeRing=async function(canvas){
  // integrated curved thumb pocket, cuffs and stitching (no spherical fists).
  function mitt(parent,s,size){
   const hand=new T.Group();hand.scale.setScalar(size);parent.add(hand)
-  const profile=[[-71,41,38],[-63,46,42],[-41,51,48],[-26,59,53],[-4,70,56],[17,76,57],[40,68,53],[60,47,39],[70,12,11],[71,0,0]]
+  const profile=[[-94,39,34],[-87,44,38],[-63,45,39],[-43,49,43],[-29,56,48],[-8,67,52],[17,73,55],[39,71,55],[57,63,50],[73,45,36],[83,18,14],[85,0,0]]
   function loft(target,rows,material){
    const pts=[],uv=[],idx=[],N=28,H=36
    for(let j=0;j<=H;j++){
@@ -125,44 +125,18 @@ window.makeRing=async function(canvas){
   }
   const shell=loft(hand,profile.map(([z,w,h])=>[z,w*(1-.055*gaussian(z-1,31)),h*(1+.045*gaussian(z-31,22)),0,3.8*gaussian(z-28,28)]),gloveMaterial[0])
   // Thumb profile lives partly inside the shell and curves back into its palm.
-  const thumb=loft(hand,[[-30,8,11,-s*44,-8],[-18,25,24,-s*50,-17],[5,26,27,-s*60,-15],[30,20,23,-s*65,-8],[40,14,15,-s*54,-2],[44,0,0,-s*45,0]],gloveMaterial[0])
+  const thumb=loft(hand,[[-39,6,8,-s*36,-12],[-21,20,19,-s*46,-19],[0,26,24,-s*57,-19],[19,24,24,-s*61,-14],[35,18,19,-s*58,-7],[47,11,13,-s*49,-2],[50,0,0,-s*41,0]],gloveMaterial[0])
   const seam=tube(hand,gloveSeam[0],[[-s*48,-33,-32],[-s*63,-37,-6],[-s*66,-36,20],[-s*44,-38,43],[0,-40,48],[s*45,-38,40]],2.5)
   const welt=tube(hand,gloveSeam[0],[[-s*54,25,-20],[-s*57,37,8],[-s*43,45,35],[0,51,44],[s*43,45,35],[s*57,37,8]],1.8)
-  const cuff=add(hand,new T.CylinderGeometry(48,44,32,28),gloveSeam[0],0,0,-55);cuff.rotation.x=PI/2;cuff.scale.z=.91
+  const cuff=add(hand,new T.CylinderGeometry(46,43,38,28),gloveSeam[0],0,0,-70);cuff.rotation.x=PI/2;cuff.scale.z=.91
   // The fastening follows the padded cuff instead of hovering as a box.
-  const strap=add(hand,new T.CylinderGeometry(48.6,47.5,23,36,1,true,PI*.04,PI*1.67),gloveMaterial[0],0,0,-55);strap.rotation.x=PI/2;strap.scale.z=.92
-  const tag=add(hand,new T.BoxGeometry(25,2,14),tapeMat,0,46,-55)
-  const stitches=[]
-  for(const z of [-65,-44])for(let i=-5;i<=5;i++)stitches.push(add(hand,new T.BoxGeometry(2,1.3,4),tapeMat,i*5,45,z))
+  const strap=add(hand,new T.CylinderGeometry(47,45,32,36,1,true,PI*.04,PI*1.67),gloveMaterial[0],0,0,-70);strap.rotation.x=PI/2;strap.scale.z=.92
+  const tag=add(hand,new T.BoxGeometry(22,1.3,13),tapeMat,0,41.2,-68)
+  // Embroidered cuff seam: tangent to the curved leather, one draw call instead of 22 floating boxes.
+  const stitches=new T.InstancedMesh(new T.CapsuleGeometry(.8,2.1,2,4),tapeMat,22),stitchPose=new T.Object3D();hand.add(stitches);let stitchIndex=0;
+  for(const z of [-83,-57])for(let i=-5;i<=5;i++){const x=i*5,a=Math.asin(x/46);stitchPose.position.set(x,41.4*Math.cos(a)+.70,z);stitchPose.rotation.set(.85,0,-a*.5);stitchPose.updateMatrix();stitches.setMatrixAt(stitchIndex++,stitchPose.matrix)}
+  stitches.instanceMatrix.needsUpdate=true
   return {hand,paint(role){shell.material=thumb.material=strap.material=gloveMaterial[role];seam.material=welt.material=cuff.material=gloveSeam[role]}}
- }
- function bareHand(parent,s,size,skin){
-  const hand=new T.Group();hand.scale.setScalar(size);parent.add(hand)
-  // The spectator's hand is compact and relaxed instead of a box with four
-  // identical hoses. Individual lengths, knuckle arc, thumb pad, tapered
-  // fingertips and a hollow palm all share a single draw call per actor.
-  const xyz=[],uv=[],idx=[];
-  function oval(rows,rings=14,sides=18){
-   const path=new T.CatmullRomCurve3(rows.map(v=>vec(v[0],v[1],v[2]))),offset=xyz.length/3;
-   for(let j=0;j<=rings;j++){
-    const t=j/rings,k=Math.min(rows.length-2,Math.floor(t*(rows.length-1))),f=t*(rows.length-1)-k;
-    const rx=rows[k][3]+(rows[k+1][3]-rows[k][3])*smooth(f),ry=rows[k][4]+(rows[k+1][4]-rows[k][4])*smooth(f);
-    const center=path.getPoint(t),tangent=path.getTangent(t).normalize(),side=vec(1,0,0).addScaledVector(tangent,-tangent.x).normalize(),up=vec().crossVectors(tangent,side).normalize();
-    for(let i=0;i<=sides;i++){
-     const a=2*PI*i/sides,w=sin(a)*rx,h=cos(a)*ry,v=center.clone().addScaledVector(side,w).addScaledVector(up,h);
-     xyz.push(v.x,v.y,v.z);uv.push(i/sides,t);
-     if(i<sides&&j<rings){const n=offset+j*(sides+1)+i;idx.push(n,n+sides+1,n+1,n+1,n+sides+1,n+sides+2)}
-    }
-   }
-  }
-  oval([[0,0,-66,18,16],[0,0,-55,24,17],[0,1,-35,27,17],[s*2,3,-15,34,19],[s*2,2,7,40,20],[s,4,22,39,16],[0,7,30,27,8],[0,7,33,1,.8]],19,24);
-  for(let i=0;i<4;i++){
-   const x=s*(-27+i*18),rad=[9.4,9.7,9,7.3][i],len=[52,57,51,39][i],lift=[1.5,4,1,-3][i];
-   oval([[x,6+lift,15,rad*.85,rad*.80],[x,10+lift,27,rad,rad],[x+s*(i-1)*1.5,11+lift,20+len*.48,rad*.86,rad*.79],[x+s*(i-1)*2,4+lift,23+len*.66,rad*.83,rad*.78],[x+s*(i-1),-6+lift,22+len*.69,rad*.69,rad*.62],[x,-12+lift,18+len*.60,rad*.43,rad*.39],[x,-13+lift,15+len*.57,1,1]],15,14);
-  }
-  oval([[-s*17,-3,-26,15,10],[-s*31,-6,-12,16,12],[-s*40,-8,0,13,11],[-s*47,-5,10,10,9],[-s*45,-2,23,9,8],[-s*39,-1,31,7.8,6.6],[-s*34,-1,34,1,1]],19,16);
-  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();add(hand,geo,skin);
-  return hand
  }
  function ringProfile(source){
   const {columns:N,rows:H}=source.userData.rings,P=source.geometry.attributes.position
@@ -182,20 +156,17 @@ window.makeRing=async function(canvas){
   // Source coordinates are in millimetres. Some rigs have a spine pivot;
   // attach shoulder to that pose instead of its pre-animation root location.
   const socket=vec(),shoulder=vec(),elbow=vec(),hand=vec(),wrist=vec(),direction=vec(),bend=vec(),axis=vec(0,0,1)
-  const skinSrc=main.distal.getObjectByName('Mano')||main.distal
-  let sourceSkin;skinSrc.traverse(o=>{if(!sourceSkin&&o.isMesh&&!o.userData.decoration&&o.material&&(o.material.userData.portraitSkin||!o.material.map))sourceSkin=o.material})
-  const skin=sourceSkin?sourceSkin.clone():mat(0xb6785a);skin.side=T.DoubleSide;skin.roughness=.72
-  const glove=mitt(root,s,size),bare=bareHand(root,s,size,skin)
+  const glove=mitt(root,s,size),bare=actorHandArt.club(T,root,s,size,id)
   // Anatomical UVs, winding and radial profile are taken from the actor's
   // actual sleeves. Forearm and shirt meet in an overlapping cuff on Ciego.
   function makeSkin(source,profile,start,end){
-   const N=24,H=30,pts=new Float32Array((N+1)*(H+1)*3),uv=[],idx=[]
+   const N=24,H=38,pts=new Float32Array((N+1)*(H+1)*3),uv=[],idx=[]
    for(let j=0;j<=H;j++)for(let i=0;i<=N;i++){
     uv.push(i/N,1-j/H);const k=j*(N+1)+i
     if(i<N&&j<H)idx.push(k,k+1,k+N+1,k+N+1,k+1,k+N+2)
    }
    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pts,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx)
-   const cloth=source.material.clone();cloth.vertexColors=source===main.surface;cloth.side=T.DoubleSide
+   const cloth=(source.userData.handProxySource||source.material).clone();cloth.vertexColors=source===main.surface;cloth.side=T.DoubleSide
    if(cloth.vertexColors){
     const tones=[];
     for(let j=0;j<=H;j++)for(let i=0;i<=N;i++){
@@ -222,7 +193,7 @@ window.makeRing=async function(canvas){
       const a=i/N*PI*2,r=profile[k].offsets[i],q=profile[k+1].offsets[i],x=r[0]+(q[0]-r[0])*f,z=r[1]+(q[1]-r[1])*f,y=r[2]+(q[2]-r[2])*f
       // Creases concentrate on the bent elbow and compressed cuff; broad
       // outer sleeve stays smooth. Source profile already supplies the folds.
-      const clothFold=source===main.surface?(2.5+5*bent*gaussian(at-.5,.16))*sin(at*77+sin(a*3)*2.1)*gaussian(at-.52,.25)+2*sin(a*7+at*12)*gaussian(t-.92,.09):0
+      const clothFold=source===main.surface?(1.3+2.55*bent*gaussian(at-.52,.13))*sin(at*77+sin(a*3)*2.1)*gaussian(at-.52,.25)+2*sin(a*7+at*12)*gaussian(t-.92,.09):0
       const n=(j*(N+1)+i)*3,rad=Math.hypot(x,z);
       let xx=x,zz=z;
       if(source===main.surface){
@@ -250,7 +221,10 @@ window.makeRing=async function(canvas){
    }
    return draw
   }
-  const lofts=fore?[makeSkin(main.surface,shape,0,.53),makeSkin(fore.surface,ringProfile(fore.surface),.42,1)]:[makeSkin(main.surface,shape,0,1)]
+  // The short-sleeve hem is open. Leave its original skin elbow underneath,
+  // starting with a full-width ring rather than the near-zero end of the source cap.
+  const fp=fore?ringProfile(fore.surface):null;
+  const lofts=fore?[makeSkin(main.surface,shape,0,.54),makeSkin(fore.surface,fp.slice(Math.floor(fp.length*.10)),.40,1)]:[makeSkin(main.surface,shape,0,1)]
   return (x,y,z,role,settle=0)=>{
    shoulder.copy(shoulderHome);if(spine){shoulder.y-=940;spine.localToWorld(shoulder);root.worldToLocal(shoulder)}
    // The sleeve begins under the collar, caps the moving shoulder, and
@@ -269,19 +243,21 @@ window.makeRing=async function(canvas){
    const along=Math.min(upper,(upper*upper-lower*lower+len*len)/(2*Math.max(1,len)));
    elbow.copy(shoulder).addScaledVector(direction,along).addScaledVector(bend,Math.sqrt(Math.max(0,upper*upper-along*along)));
    wrist.copy(hand).lerp(elbow,role===2?.12:.17);
-   const before=vec().lerpVectors(shoulder,elbow,.86),after=vec().lerpVectors(elbow,wrist,.18);
+   const before=vec().lerpVectors(shoulder,elbow,.76),after=vec().lerpVectors(elbow,wrist,.28);
    const path=(t,out)=>{
     if(t<.12){const f=t/.12;return out.lerpVectors(socket,shoulder,smooth(f))}
-    if(t<.47)return out.lerpVectors(shoulder,before,(t-.12)/.35);
-    if(t>.63)return out.lerpVectors(after,wrist,(t-.63)/.37);
-    const f=(t-.47)/.16;return out.copy(before).multiplyScalar((1-f)**2).addScaledVector(elbow,2*f*(1-f)).addScaledVector(after,f*f)
+    if(t<.43)return out.lerpVectors(shoulder,before,(t-.12)/.31);
+    if(t>.68)return out.lerpVectors(after,wrist,(t-.68)/.32);
+    const f=(t-.43)/.25;return out.copy(before).multiplyScalar((1-f)**2).addScaledVector(elbow,2*f*(1-f)).addScaledVector(after,f*f)
    }
    const bent=1-vec().subVectors(elbow,shoulder).normalize().dot(vec().subVectors(wrist,elbow).normalize())
    lofts.forEach(draw=>draw(path,bent))
    direction.subVectors(hand,wrist).normalize()
    const o=role===2?bare:glove.hand
    bare.visible=role===2;glove.hand.visible=role!==2;o.position.copy(hand);o.quaternion.setFromUnitVectors(axis,direction)
-   if(role!==2)glove.paint(role)
+   // Palm rolls about the forearm, not a world-space hinge at the wrist.
+   if(role===2){const open=smooth((164-Math.abs(x))/115),character=order.indexOf(id)%4;o.rotateZ(s*(.12+.05*character+.23*open));bare.userData.handExpression((.44+.09*character)*(1-open),.64*open)}
+   else {o.rotateZ(s*.12);glove.paint(role)}
   }
  }
  const cast=actors.map(({root,pose,anatomy,rest,kneel,facePose},i)=>{

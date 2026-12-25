@@ -369,5 +369,6 @@ function actingArms(left,right){
   sides[i].hand.rotation.x=p[3]||0;sides[i].hand.rotation.z=p[4]||0;
  }
 }
-return {root,pose,facePose,actingArms,anatomy,rest,kneel,strong:strong&&!variant.id,id:variant?.id}
+const animateHand=true?actorHandArt.install(T,variant?.id||(strong?'strong':'gonzalo'),anatomy):null;
+return {root,pose:(...args)=>{pose(...args);animateHand?.(args[0],args[1],args[2])},facePose,actingArms,anatomy,rest,kneel,strong:strong&&!variant.id,id:variant?.id}
 }

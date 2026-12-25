@@ -20,3 +20,11 @@ The low-poly, continuous head/neck (not an individual person's scan) is a delibe
 - [CC0 legal text](https://creativecommons.org/publicdomain/zero/1.0/legalcode)
 
 To regenerate: download the pinned OBJ and run `python tools/prepare-anatomical-bust.py /path/to/base.obj` from repository root.
+
+## Hands and forearms (v70)
+
+The eleven characters' visible hand surfaces use the same pinned **MakeHuman HM08 CC0** neutral body as the head shell. The original skeleton and authored skinning weights are from that project's `data/rigs/default.mhskel` and `default_weights.mhw`. The two UV islands are in the same layout as the game's first-person hand and reuse its skin maps at runtime; no private images or additional likenesses are used. The chef's work gloves and Club padded gloves instead have their own non-skin finish.
+
+`assets/actors/hand-poses.js` contains one shared index buffer, UVs and ten offline joint-weighted poses (3 neutral/expressive, 7 carrying). Each full hand/forearm has 3,668 triangles; long sleeves omit the hidden forearm triangles. Fine fingertip topology, nail beds and interdigital webs come from the connected surface, not overlapping tubes. The open upper forearm always ends *inside* a sleeve. Left hands mirror the model with reversed winding and corrected normals. Only artists' meshes and shader transforms change. Original prop anchors, invisible hit proxies and gameplay animation remain in place.
+
+To regenerate: `python3 tools/bake-actor-hands.py DIRECTORY_WITH_THE_THREE_CC0_SOURCE_FILES`. The small `tools/actor-hand-uv.npz` pins the atlas correspondence independently of any later first-person mesh changes. The renderer does not require Python or a network asset provider.

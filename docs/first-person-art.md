@@ -13,6 +13,20 @@ These are local derivatives, not a dependency on an external CDN. None of these 
 
 The supplied MakeHuman mesh, skeleton, weights and system material were dedicated to the public domain/CC0, including in the files' own headers (Data Collection AB, Joel Palmius and Jonas Hauquier, 2020–2021). Poly Haven [releases assets under CC0](https://polyhaven.com/license). [CC0 1.0 terms](https://creativecommons.org/publicdomain/zero/1.0/).
 
-## Rebuilding and validation
+## v70 · Hand and arm artwork
 
-With the four original files (listed by the tool's help) in one directory and NumPy, SciPy and Pillow installed, run `python tools/rebake-fps-anatomy.py SOURCE_DIRECTORY --out OUTPUT_DIRECTORY`. This reconstructs the six-pose binary and the cropped skin atlas locally. Run `python tests/fps-assets.py` from the checkout to validate buffer layout, topology/index bounds, skin and occlusion ranges, HDR and texture file headers.
+The new poses still use the connected HM08 cage, not primitive fingers. The cage and joint pivots are sculpted together, including the arch across the knuckles, thenar pad and cupping on the little-finger side. Per-finger transforms use dual-quaternion skinning to preserve volume. The left supporting hand has its own orientation. A small, separately baked finger/web corrective (`fps-hand-settle.bin`) settles after an equip/pose transition and varies slightly while walking. The distal pads stay planted. There are no new input bindings or game-rule changes.
+
+A separate fabric mesh, fitted to sampled sections of each forearm, provides a rolled edge, an actual inside return and an overlapping sleeve. Forearm rotation is distributed over its length; exposed skin is no longer stretched as far as 2.25×. [Registered photographic skin and scan-derived material credits](hand-skin-sources.md) supersede the legacy **texture** rows above.
+
+### Rebuild
+
+With the three MakeHuman files listed in the tool help, NumPy and SciPy installed:
+
+```sh
+python tools/rebake-fps-anatomy.py SOURCE_DIRECTORY --reference fps-anatomy.bin --out OUTPUT_DIRECTORY
+python tests/fps-assets.py
+node tests/fps-rig.cjs
+```
+
+The previous or current binary supplies the established face-varying UV layout; it does not supply the new shapes. This writes the anatomy and signed XYZ corrective binaries, not the skin photographs. The latter have their own registration pipeline in the credits. The tests verify six surfaces, asset layout, bounds, limiting stretch, motion field, cuff geometry, normal maps and the day/night light interface. They do not measure photographic fidelity or real handset performance.

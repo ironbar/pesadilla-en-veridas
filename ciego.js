@@ -256,7 +256,8 @@ function rest(u){
  fore.rotation.x=-1.07+.88*u
  for(const {node,arm} of limbs)node.rotation.x+=(arm?.21:.052)*u
 }
-return {root,pose,facePose,rest,anatomy,blind:true}
+const animateHand=!grip?actorHandArt.install(T,'blind',anatomy):null;
+return {root,pose:(...args)=>{pose(...args);animateHand?.(args[0],args[1],args[2])},facePose,rest,anatomy,blind:true}
 }
 
 // Use El Ciego's actual palms, digit lofts, watch, forearms and sleeves.

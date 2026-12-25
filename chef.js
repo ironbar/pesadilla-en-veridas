@@ -227,5 +227,6 @@ function rest(u){
   o.rotation.x+=(arm?(side<0?.34:.26):.082)*u
  }
 }
-return {root,pose,facePose,anatomy,kitchen:true,rest}
+const animateHand=true?actorHandArt.install(T,'chef',anatomy):null;
+return {root,pose:(...args)=>{pose(...args);animateHand?.(args[0],args[1],args[2])},facePose,anatomy,kitchen:true,rest}
 }
