@@ -135,6 +135,15 @@ window.fpsNeutralSkinMap=function(T){
  if(!fpsDermis){fpsDermis=new T.TextureLoader().load('fps-dermis.webp?v=70',()=>{fpsArtRevision++});fpsDermis.colorSpace=T.SRGBColorSpace;fpsDermis.anisotropy=4;}
  return fpsDermis;
 };
+// Avatar-only proximal direction; the hand and external transforms are
+// untouched. Smoothly bound the graphical forearm swing for all human skins.
+function fpsArmArtTurn(q){
+ const limit=24*Math.PI/360,blend=4*Math.PI/360,w=Math.min(1,Math.abs(q.w)),a=Math.acos(w),lo=limit-blend,hi=limit+blend;
+ if(a<=lo)return q;
+ let half=limit;if(a<hi){const x=(a-lo)/(hi-lo);half=lo+(hi-lo)*(x-x*x*x+.5*x*x*x*x);}
+ const k=Math.sin(half)/Math.max(1.e-7,Math.sin(a))*(q.w<0?-1:1);
+ return q.set(q.x*k,q.y*k,q.z*k,Math.cos(half));
+}
 window.makeFPSRig=function(T,scene,prop,kind,supportProp=null){
  const group=new T.Group();scene.add(group);const limbs=[];let visible=true,lastState={},shownAt=-1000;
  fpsNeutralSkinMap(T);
@@ -222,7 +231,7 @@ window.makeFPSRig=function(T,scene,prop,kind,supportProp=null){
     // is visible. Avoid stray skin islands poking through a fabric fold.
     if(vArmT>.255)discard;
     diffuseColor.rgb*=1.-vec3(.21,.25,.27)*vSkinCavity;`);
-  };mat.customProgramCacheKey=()=> 'hm08-fps-v75-cuff';
+  };mat.customProgramCacheKey=()=> 'hm08-fps-v77-armline';
   HumanSkin.finish(mat);
   const m=new T.Mesh(spec.g,mat);m.name='Mano anatómica';m.frustumCulled=false;holder.add(m);HumanSkin.bindSurfaceProbe(T,m);
   const knit=fpsFinish(T,'weave'),cloth=HumanSkin.cloth(T,{weave:knit,color:0x455665});
@@ -230,7 +239,7 @@ window.makeFPSRig=function(T,scene,prop,kind,supportProp=null){
    float rib=1.-smoothstep(.316,.340,vArmT);float knitR=.90+.10*cos(vMapUv.x*155.);
    float stitches=smoothstep(.55,.79,cos(vMapUv.x*144.))*exp(-pow((vArmT-.331)/.008,2.));
    diffuseColor.rgb*=mix(1.,knitR,rib)*(1.+.27*stitches);
-  `)};cloth.customProgramCacheKey=()=> 'fps-tailored-cuff-v75';
+  `)};cloth.customProgramCacheKey=()=> 'fps-tailored-cuff-v77-armline';
   const cm=new T.Mesh(fpsCuff(T,spec),cloth);cm.name='Manga con dobladillo';cm.frustumCulled=false;holder.add(cm);HumanSkin.bindSurfaceProbe(T,cm);
   // Two authored silhouettes for the compact prop: show the nearer hand's
   // knuckle arch and the other hand as a separate lower mass. The world
@@ -247,7 +256,7 @@ window.makeFPSRig=function(T,scene,prop,kind,supportProp=null){
    if(span){holder.rotation.y+=span.r;holder.position.x+=span.x;holder.position.y+=span.y;holder.position.z+=span.z}
    holder.updateWorldMatrix(true,false);holder.getWorldScale(scale);
    world.set(side*((kind==='axe'||kind==='bat')?.44:.235)*scale.y,(-.39+.006*Math.sin(state.walk||0))*scale.y,.045);
-   dest.copy(world);holder.worldToLocal(dest);dir.copy(dest).sub(spec.wrist);let distance=dir.length();dir.normalize();U.armQ.value.setFromUnitVectors(spec.axis,dir);
+   dest.copy(world);holder.worldToLocal(dest);dir.copy(dest).sub(spec.wrist);let distance=dir.length();dir.normalize();fpsArmArtTurn(U.armQ.value.setFromUnitVectors(spec.axis,dir));
    // The model only needs to reach beyond the lower frame edge, not the
    // player's shoulder behind the camera. Preserve the authored proportions.
    start.copy(spec.wrist).applyMatrix4(holder.matrixWorld);

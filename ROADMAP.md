@@ -6,6 +6,8 @@ Un juego de terror cómico para compartir con excompañeros. Lo importante es re
 
 [Roadmap de animaciones v71: diagnóstico, prioridades y pruebas](docs/roadmap-animaciones-v71.md)
 
+[v77: continuidad de la postura visual del brazo, base V75](docs/postura-antebrazo-v77.md)
+
 [v75: mangas y antebrazos de la vista principal; pulsación civil y pruebas de anatomía](docs/avatar-v75.md)
 
 ## Estado de la versión 46
