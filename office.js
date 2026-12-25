@@ -2348,7 +2348,7 @@ function flyTo([u,h,v,a,b,fov,dark,flash,outdoor=1]){
  night=!!dark;torch=!!flash;label();lastView=''
 }
 function photo(filename){
- drawWorld();
+ drawWorld(true);
  screen.toBlob(blob=>{
   if(!blob)return
   const link=document.createElement('a')
@@ -2364,7 +2364,7 @@ const survey=makeExplorer(root,flyTo,photo,(control,value)=>{
    if(exploring)survey.setAvatar(avatarStudy,status);
    lastView='';
   });
-  explorationAvatar?.setMode(value);lastView='';return;
+  explorationAvatar?.setMode(value,{reduceMotion:reduce.checked});lastView='';return;
  }
  if(control==='clean'){clear();return}
  if(control==='sun'){exteriorLighting.dim.value=1-exteriorLighting.dim.value;lastView=''}
@@ -3434,12 +3434,17 @@ function updateTorchShadow(){
  }
 }
 let lastTransportRevision=-1;
-function drawWorld(){
+const avatarSamplePoint=new T.Vector3(),avatarProbe={},avatarLightContext={probe:null,viewQuaternion:null,night:false};
+function drawWorld(capture=false){
  if(lastTransportRevision!==scenery.revision){lastTransportRevision=scenery.revision;photometry.refresh()}
  updateTorchShadow();photometry.reflect(renderer,world,eye,qualityTier,level,mainBoard,officeBoard);
  if(post)post.draw();else renderer.render(world,eye)
+ // Read the committed light field below the eye. The sample is independent
+ // of what is displayed in the camera-local avatar layer.
+ avatarSamplePoint.set(eye.position.x,eye.position.y-level*rise-.25,eye.position.z);
+ avatarLightContext.probe=photometry.sampleAt(level,avatarSamplePoint,avatarProbe);avatarLightContext.viewQuaternion=eye.quaternion;avatarLightContext.night=night;
  if(exploring&&avatarStudy!=='off')try{
-  explorationAvatar?.draw(renderer,{night,torch,level,sceneLights:{fill:fill.intensity,key:key.intensity,rim:rim.intensity}})
+  explorationAvatar?.draw(renderer,{night,torch,level,capture,reduceMotion:reduce.checked,worldView:{pitch,fov:eye.fov,position:eye.position},viewQuaternion:eye.quaternion,probe:avatarLightContext.probe,sceneLights:{fill:fill.intensity,key:key.intensity,rim:rim.intensity,skyColor:fill.color,groundColor:fill.groundColor,keyColor:key.color,rimColor:rim.color,keyDirection:key.position,rimDirection:rim.position}})
  }catch(err){console.warn('Explorer avatar render disabled',err);avatarStudy='off';explorationAvatar?.setMode('off');survey.setAvatar('off','error')}
 }
 
@@ -3939,7 +3944,7 @@ function tick(t){
  const view=[scenery.revision,floors.changeLog.length,feet,flyY,crouch,paco?.root.visible,manitas?.root.visible,jeque?.root.visible,eduardo?.root.visible,esteban?.root.visible,victor?.root.visible,maria?.root.visible,strongman?.root.visible,wanderer?.root.visible,chef?.root.visible,hunter?.root.visible,state,destination,carY,doorGap,openAngle,serverGap,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
  const swinging=!exploring&&combat.tick(dt,eye,[hunter,chef,wanderer,strongman,victor,maria,eduardo,esteban,jeque,manitas,paco].filter(Boolean),{x,z,l:level,feet,grounded,crouch},openAngle,passenger||inCar()||inThreshold(),night,torch,moving,uniforms.pulse.value)
  const rainFrame=raining()&&!breach.open&&t-lastRainFrame>41;
- if(!rainFrame&&!weather&&view===lastView&&!paco?.root.visible&&!manitas?.root.visible&&!jeque?.root.visible&&!eduardo?.root.visible&&!esteban?.root.visible&&!victor?.root.visible&&!maria?.root.visible&&!strongman?.root.visible&&!wanderer?.root.visible&&!chef?.root.visible&&!hunter?.root.visible&&!swinging)return;
+ if(!(exploring&&explorationAvatar?.needsFrame())&&!rainFrame&&!weather&&view===lastView&&!paco?.root.visible&&!manitas?.root.visible&&!jeque?.root.visible&&!eduardo?.root.visible&&!esteban?.root.visible&&!victor?.root.visible&&!maria?.root.visible&&!strongman?.root.visible&&!wanderer?.root.visible&&!chef?.root.visible&&!hunter?.root.visible&&!swinging)return;
  if(!survival&&lastView!==view)inspectPC();
  lastView=view;
  // Automatic mode steps resolution and AO sample density down, never removes the
@@ -3952,7 +3957,7 @@ function tick(t){
   }
   updateOutside(t);
   const drawStart=performance.now();
-  drawWorld();if(!exploring)combat.draw(renderer);
+  drawWorld();if(!exploring)HumanSkin.withSurfaceProbe(T,avatarLightContext,()=>combat.draw(renderer));
   sampleVisualMeasurement(dtLift*1000,performance.now()-drawStart,renderer,screen,qualityTier,qualityProfiles[qualityTier]);
 }
 function look(dx,dy){if(survival&&(horde.intro||horde.over))return;yaw-=dx*.0031;pitch=Math.max(-1.43,Math.min(1.43,pitch-dy*.0031))}

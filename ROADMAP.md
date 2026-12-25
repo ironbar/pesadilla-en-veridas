@@ -144,3 +144,12 @@ Estas vistas son aproximaciones para repetir la comparación. Los tiempos se cue
 - [ ] Integración visual de otras vistas: las pruebas en esta iteración no alcanzaron la lectura anatómica requerida; no se sustituyeron las superficies originales de esas vistas.
 
 [Alcance y atribuciones del estudio](docs/exploration-avatar-v73.md).
+
+## V74 · Cuerpo de exploración y sombreado compartido
+
+- [x] Reposo parcial con manos asimétricas bajas y brazos unidos a la prenda: la presentación depende de dónde mira el Explorador, no de una mano flotante ante la cámara.
+- [x] Cambio visual breve entre las inspecciones y el descanso; movimiento sutil de las manos al desplazarse, respetando el ajuste de movimiento reducido.
+- [x] Lectura del campo de luz del edificio para el avatar y corrección de sombreado de piel y tejido de las superficies ya existentes.
+- [ ] Mejora integral de las poses de los demás modos: la v74 conserva sus posiciones, siluetas y transformaciones previas. El nuevo reposo parcial no es un cuerpo completo ni demuestra fotorrealismo del juego entero.
+
+[Alcance, pruebas y autoría v74](docs/avatar-v74.md).

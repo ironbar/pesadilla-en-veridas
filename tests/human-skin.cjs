@@ -17,4 +17,14 @@ const before=a.onBeforeCompile;a.onBeforeCompile=function(sh){before.call(this,s
 finish(a);const aa=s();a.onBeforeCompile(aa);assert.match(aa.vertexShader,/own rig patch/);assert.equal(aa.fragmentShader.split('void RE_Direct_Hand(').length,2);assert.match(a.customProgramCacheKey(),/^rig-A\|hand-/);
 b.onBeforeCompile=function(sh){sh.vertexShader+='\n// standalone vertex patch';};b.customProgramCacheKey=()=>'rig-B';
 finish(b);const bb=s();b.onBeforeCompile(bb);assert.match(bb.fragmentShader,/void RE_Direct_Hand\(/);assert.match(bb.vertexShader,/standalone vertex patch/);
-console.log('human-skin: material maps, non-emission, sleeve opt-out, nail opt-out, hook chaining/replacement and cache isolation OK.');
+// The room-probe frame may shade only materials that explicitly opt in.
+const rigMat=make(T,{map,relief,normal}),ordinary=new T.MeshStandardMaterial(),mesh=new T.Mesh(new T.BoxGeometry(.1,.1,.1),rigMat);
+window.HumanSkin.bindSurfaceProbe(T,mesh);const sk=s();rigMat.onBeforeCompile(sk);assert.match(sk.fragmentShader,/avatarProbeExposure/);
+mesh.onBeforeRender();assert.equal(sk.uniforms.avatarProbeExposure.value,1);
+const room={probe:{irradiance:.018,visibility:.073,flowX:-.45,flowZ:-.32},viewQuaternion:new T.Quaternion(),night:false};
+window.HumanSkin.withSurfaceProbe(T,room,()=>{mesh.onBeforeRender();assert(sk.uniforms.avatarProbeExposure.value<.85);assert.equal(ordinary.color.getHex(),0xffffff)});
+mesh.onBeforeRender();assert.equal(sk.uniforms.avatarProbeExposure.value,1);
+try{window.HumanSkin.withSurfaceProbe(T,room,()=>{throw Error('test unwind')})}catch(e){assert.equal(e.message,'test unwind')}
+mesh.onBeforeRender();assert.equal(sk.uniforms.avatarProbeExposure.value,1);
+const garment=window.HumanSkin.cloth(T,{weave:relief});assert(garment.isMeshPhysicalMaterial&&garment.sheen>0&&garment.bumpScale<.001);
+console.log('human-skin: material maps, non-emission, sleeve opt-out, nail opt-out, hook chaining/replacement cache isolation, scoped room light and cloth material OK.');

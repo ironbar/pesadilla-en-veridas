@@ -3,7 +3,7 @@
 // in world space. Unlike a screen-space shadow, it stays put when the camera moves.
 window.createOfficePhotometry=function(T,wake){
  const W=138,H=90,S=9,cx=35/W,cz=22.5/H,cy=3.12/S;
- const textures=new Map(),volumes=[],loader=new T.TextureLoader();
+ const textures=new Map(),volumes=[],probeVolumes=new Map(),loader=new T.TextureLoader();
  const rgba=(r,g,b,a)=>{const t=new T.DataTexture(new Uint8Array([r,g,b,a]),1,1);t.needsUpdate=true;return t};
  const neutral=rgba(128,128,128,255),surf=rgba(128,128,170,255);
  function tex(file,initial){
@@ -112,7 +112,21 @@ window.createOfficePhotometry=function(T,wake){
    let index=0;const soon=f=>setTimeout(f,20);
    const part=()=>{if(index===0)rebuildGrid();slice(index++);if(index<S)soon(part);else {density=null;pending=false;texture.needsUpdate=true;wake();refresh()}};soon(part)
   }
-  volumes.push(refresh);return {irradiance:{value:texture}}
+  // Expose the same committed probe data read-only for camera-local human art.
+  // A pending incremental rebake is not a coherent snapshot.
+  const sample=(point,out={})=>{
+   if(pending||!point||![point.x,point.y,point.z].every(Number.isFinite)||point.x<0||point.x>35||point.z<0||point.z>22.5||point.y<0||point.y>3.12)return null;
+   const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+   const u=clamp(point.x/cx-.5,0,W-1),v=clamp(point.z/cz-.5,0,H-1),t=clamp(point.y/cy-.5,0,S-1);
+   const i=Math.floor(u),j=Math.floor(v),k=Math.floor(t),ii=Math.min(W-1,i+1),jj=Math.min(H-1,j+1),kk=Math.min(S-1,k+1);
+   const fx=u-i,fy=v-j,fz=t-k;let r=0,g=0,b=0,a=0;
+   for(let z=0;z<2;z++)for(let y=0;y<2;y++)for(let x=0;x<2;x++){
+    const weight=(x?fx:1-fx)*(y?fy:1-fy)*(z?fz:1-fz)/255,off=4*((z?kk:k)*W*H+(y?jj:j)*W+(x?ii:i));
+    r+=weight*pixels[off];g+=weight*pixels[off+1];b+=weight*pixels[off+2];a+=weight*pixels[off+3];
+   }
+   out.visibility=r;out.flowX=g*2-1;out.flowZ=b*2-1;out.irradiance=a;return out
+  };
+  probeVolumes.set(l,sample);volumes.push(refresh);return {irradiance:{value:texture}}
  }
  const black=rgba(7,8,10,255);
  const board={boardMap:{value:black},boardVP:{value:new T.Matrix4()},boardSide:{value:0}};
@@ -147,5 +161,5 @@ window.createOfficePhotometry=function(T,wake){
   try{renderer.setRenderTarget(rt);renderer.clear();renderer.render(world,mirror)}finally{renderer.setRenderTarget(previous)}
   board.boardMap.value=rt.texture;board.boardSide.value=vertical?1:2
  }
- return {maps,volume,board,reflect,refresh:()=>volumes.forEach(f=>f())}
+ return {maps,volume,board,reflect,sampleAt:(level,point,out)=>probeVolumes.get(level)?.(point,out)||null,refresh:()=>volumes.forEach(f=>f())}
 }

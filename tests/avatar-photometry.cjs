@@ -1,0 +1,27 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const T=require(path.join(__dirname,'..','three.min.js'));const context={window:{},setTimeout,Date,Math,console};
+vm.createContext(context);
+for(const f of ['photometry.js','avatar-photometry.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',f),'utf8'),context);
+const photometry=context.window.createOfficePhotometry(T,()=>{});
+const outside=new T.Vector3(-1,1.3,1),inside=new T.Vector3(12.1,1.3,7.1);
+assert.equal(photometry.sampleAt(0,inside),null);
+photometry.volume({'box:4':[[12,2.95,7,.42,.12,.48]]},0);
+const p=photometry.sampleAt(0,inside),p2=photometry.sampleAt(0,new T.Vector3(12.1001,1.3,7.1)),far=photometry.sampleAt(0,new T.Vector3(26,3,20));
+assert(p.irradiance>far.irradiance,'probe is brighter near actual fixture');
+for(const k of Object.keys(p)){assert(Number.isFinite(p[k]),k);assert(Math.abs(p[k]-p2[k])<.001,'trilinear continuity '+k);}
+assert.equal(photometry.sampleAt(0,outside),null);assert.equal(photometry.sampleAt(-1,inside),null);
+const hemi=new T.HemisphereLight(),key=new T.DirectionalLight(),edge=new T.DirectionalLight();
+const lamps={hemi,key,edge},mat={envMapIntensity:0},mats=[[mat,.4]],update=context.window.createAvatarIllumination(T),q=new T.Quaternion(),a=new T.Vector3(),b=new T.Vector3();
+const day={night:false,viewQuaternion:q,probe:p,sceneLights:{fill:1.12,key:1.49,rim:.94,keyDirection:new T.Vector3(-3,5,2),rimDirection:new T.Vector3(2,4,-4)}};
+const initial=update(lamps,mats,day);a.copy(key.position);const beforeEnv=mat.envMapIntensity;assert(initial.indoor);
+q.setFromAxisAngle(new T.Vector3(0,1,0),Math.PI/2);update(lamps,mats,day);b.copy(key.position).applyQuaternion(q);assert(a.distanceTo(b)<1e-6,'light world direction follows view rotation');
+assert(Math.abs(hemi.position.length()-1)<1e-7);
+q.setFromAxisAngle(new T.Vector3(1,0,0),-.9);update(lamps,mats,day);const up=hemi.position.clone().applyQuaternion(q);assert(up.distanceTo(new T.Vector3(0,1,0))<1e-6,'hemisphere remains world upright');
+const dark=update(lamps,mats,{...day,night:true,sceneLights:{...day.sceneLights,fill:.14,key:.10,rim:.30}});
+assert(dark.hemi<initial.hemi*.30&&dark.key<initial.key*.30&&dark.rim<initial.rim*.40,'lighting follows dark scene');
+assert(mat.envMapIntensity<beforeEnv*.25);
+const stale=update(lamps,mats,{...day,night:true,sceneLights:{...day.sceneLights,fill:.14,key:1.49,rim:.30}});
+assert(stale.key<initial.key*.30,'stale daylight key cannot illuminate a dark room');
+assert.equal(photometry.sampleAt(0,new T.Vector3(NaN,1,1)),null);
+const noProbe=update(lamps,mats,{...day,probe:null});assert(!noProbe.indoor&&Number.isFinite(noProbe.key));
+console.log(JSON.stringify({ok:true,bright:p,far,day:initial,dark,fallback:noProbe},null,2));

@@ -94,6 +94,9 @@ function fpsCuff(T,spec){
   color.push(tone,tone,tone);if(j+1<rows.length&&k<N){const n=j*(N+1)+k;ix.push(n,n+1,n+N+1,n+1,n+N+2,n+N+1)}
  }
  const geo=new T.BufferGeometry();geo.setIndex(ix);geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setAttribute('color',new T.Float32BufferAttribute(color,3));geo.setAttribute('armLength',new T.Float32BufferAttribute(length,1));geo.setAttribute('armBlend',new T.Float32BufferAttribute(length.map(t=>Math.min(1,t/.65)),1));geo.setAttribute('skinCavity',new T.Float32BufferAttribute(length.map(()=>0),1));geo.setAttribute('handSettle',new T.Float32BufferAttribute(new Float32Array(length.length*3),3));geo.computeVertexNormals();
+ // Weld the duplicated UV seam's lighting normals without welding UVs.
+ const normals=geo.attributes.normal,nv=new T.Vector3(),nn=new T.Vector3();
+ for(let j=0;j<rows.length;j++){const a=j*(N+1),b=a+N;nv.fromBufferAttribute(normals,a).add(nn.fromBufferAttribute(normals,b)).normalize();normals.setXYZ(a,nv.x,nv.y,nv.z);normals.setXYZ(b,nv.x,nv.y,nv.z)}
  return spec.cuff=geo;
 }
 window.makeFPSRig=function(T,scene,prop,kind,supportProp=null){
@@ -101,30 +104,48 @@ window.makeFPSRig=function(T,scene,prop,kind,supportProp=null){
  if(!fpsDermis){fpsDermis=new T.TextureLoader().load('fps-dermis.webp?v=70',()=>{fpsArtRevision++});fpsDermis.colorSpace=T.SRGBColorSpace;fpsDermis.anisotropy=4;}
  function attach(parent,spec,side){
   const holder=new T.Group();parent.add(holder);holder.visible=visible;
-  const U={fingerEase:{value:0},armWrist:{value:spec.wrist},armAxis:{value:spec.axis},armQ:{value:new T.Quaternion()},armScale:{value:1},sleeveWeave:{value:fpsFinish(T,'weave')}};
+  const U={fingerEase:{value:0},armWrist:{value:spec.wrist},armAxis:{value:spec.axis},armQ:{value:new T.Quaternion()},armScale:{value:1},armMetres:{value:spec.wrist.distanceTo(spec.elbow)},sleeveWeave:{value:fpsFinish(T,'weave')}};
   const mat=HumanSkin.make(T,{map:fpsDermis,relief:fpsFinish(T,'dermis-relief'),normal:fpsFinish(T,'hand-normal')});
   function deform(s){
    Object.assign(s.uniforms,U);
    s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
-    attribute vec3 handSettle;uniform float fingerEase;attribute float skinCavity;varying float vSkinCavity;attribute float armBlend;attribute float armLength;uniform vec3 armWrist,armAxis;uniform vec4 armQ;uniform float armScale;varying float vArmT;
+    attribute vec3 handSettle;uniform float fingerEase;attribute float skinCavity;varying float vSkinCavity;attribute float armBlend;attribute float armLength;uniform vec3 armWrist,armAxis;uniform vec4 armQ;uniform float armScale,armMetres;varying float vArmT;
     vec3 rotateAt(vec3 v,float t){vec4 q=normalize(mix(vec4(0.,0.,0.,1.),armQ,t));return v+2.0*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
     // Treat the forearm as a continuous curve starting tangent to the hand.
     // Rotating the radius-vector to the endpoint at each vertex produced
     // an S kink, especially in the shorter side of an asymmetric view.
     float turnAt(float t){return 1.-exp(-max(0.,t)*6.);}
-    vec3 rotateForearm(vec3 v){return rotateAt(v,turnAt(armLength));}`)
+    vec3 rotateForearm(vec3 v){return rotateAt(v,turnAt(armLength));}
+    // This is the v72 surface map, factored into a function. Positions of all
+    // six baked poses are unchanged, including the wrist and hand.
+    vec3 armSurface(vec3 p,float t){
+      vec3 fromWrist=p-armWrist;float along=dot(fromWrist,armAxis);
+      vec3 radial=fromWrist-armAxis*along;radial*=1.0+.03*smoothstep(.03,.34,t);
+      float junction=turnAt(t);
+      float meanTurn=t>.0001 ? 1.-junction/(6.*t) : 0.;
+      vec3 centre=mix(armAxis,rotateAt(armAxis,1.),meanTurn)*along*mix(1.,armScale,meanTurn);
+      return armWrist+rotateAt(radial,junction)+centre;
+    }
+    // The old shader rotated normals as if the deformed wrist were rigid.
+    // Differentiate the same curved surface in two tangent directions so the
+    // skin and the folded fabric shade continuously under any existing pose.
+    vec3 curvedArmNormal(vec3 p,vec3 n){
+      if(armLength<.002)return n;
+      float eps=.00045;
+      vec3 u=normalize(cross(n,abs(n.y)>.80?vec3(1.,0.,0.):vec3(0.,1.,0.)));
+      vec3 v=cross(n,u);
+      float du=eps*dot(armAxis,u)/max(.10,armMetres),dv=eps*dot(armAxis,v)/max(.10,armMetres);
+      vec3 a=armSurface(p+eps*u,max(0.,armLength+du))-armSurface(p-eps*u,max(0.,armLength-du));
+      vec3 b=armSurface(p+eps*v,max(0.,armLength+dv))-armSurface(p-eps*v,max(0.,armLength-dv));
+      vec3 cr=cross(a,b);float ll=length(cr);
+      vec3 old=normalize(rotateForearm(n+armAxis*dot(n,armAxis)*(1./mix(1.,max(.1,armScale),armBlend)-1.)));
+      return ll<1.e-10?old:normalize(mix(old,cr/ll,smoothstep(.002,.045,armLength)));
+    }`)
    .replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
-     objectNormal=normalize(rotateForearm(objectNormal+armAxis*dot(objectNormal,armAxis)*(1./mix(1.,max(.1,armScale),armBlend)-1.)));`)
+     objectNormal=curvedArmNormal(position,normalize(objectNormal));`)
    .replace('#include <begin_vertex>',`#include <begin_vertex>
-    vArmT=armLength;vSkinCavity=skinCavity;vec3 fromWrist=position-armWrist;float along=dot(fromWrist,armAxis);
-    vec3 radial=fromWrist-armAxis*along;radial*=1.0+.03*smoothstep(.03,.34,armLength);
-    float junction=turnAt(armLength);
-    // Mean tangent from the wrist to this ring: integral of exp(-6t).
-    // Blend tangents rather than endpoints. This keeps the two contours from
-    // reversing along the arm when the photographed hand is strongly foreshortened.
-    float meanTurn=armLength>.0001 ? 1.-junction/(6.*armLength) : 0.;
-    vec3 centre=mix(armAxis,rotateAt(armAxis,1.),meanTurn)*along*mix(1.,armScale,meanTurn);
-    transformed=armWrist+rotateAt(radial,junction)+centre+fingerEase*handSettle;`);
+    vArmT=armLength;vSkinCavity=skinCavity;
+    transformed=armSurface(position,armLength)+fingerEase*handSettle;`);
   }
   mat.onBeforeCompile=s=>{
    deform(s);
@@ -133,16 +154,16 @@ window.makeFPSRig=function(T,scene,prop,kind,supportProp=null){
     // is visible. Avoid stray skin islands poking through a fabric fold.
     if(vArmT>.47)discard;
     diffuseColor.rgb*=1.-vec3(.21,.25,.27)*vSkinCavity;`);
-  };mat.customProgramCacheKey=()=> 'hm08-fps-v72';
+  };mat.customProgramCacheKey=()=> 'hm08-fps-v74';
   HumanSkin.finish(mat);
-  const m=new T.Mesh(spec.g,mat);m.name='Mano anatómica';m.frustumCulled=false;holder.add(m);
-  const knit=fpsFinish(T,'weave'),cloth=new T.MeshStandardMaterial({color:0x455665,roughness:.92,map:knit,bumpMap:knit,bumpScale:.0013,vertexColors:true,side:T.DoubleSide});
+  const m=new T.Mesh(spec.g,mat);m.name='Mano anatómica';m.frustumCulled=false;holder.add(m);HumanSkin.bindSurfaceProbe(T,m);
+  const knit=fpsFinish(T,'weave'),cloth=HumanSkin.cloth(T,{weave:knit,color:0x455665});
   cloth.onBeforeCompile=s=>{deform(s);s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nvarying float vArmT;`).replace('#include <map_fragment>',`#include <map_fragment>
    float rib=1.-smoothstep(.425,.465,vArmT);float knitR=.91+.09*cos(vMapUv.x*175.);
    float stitches=smoothstep(.55,.79,cos(vMapUv.x*144.))*exp(-pow((vArmT-.418)/.007,2.));
    diffuseColor.rgb*=mix(1.,knitR,rib)*(1.+.27*stitches);
-  `)};cloth.customProgramCacheKey=()=> 'fps-cuff-v72';
-  const cm=new T.Mesh(fpsCuff(T,spec),cloth);cm.name='Manga con dobladillo';cm.frustumCulled=false;holder.add(cm);
+  `)};cloth.customProgramCacheKey=()=> 'fps-cuff-v74';
+  const cm=new T.Mesh(fpsCuff(T,spec),cloth);cm.name='Manga con dobladillo';cm.frustumCulled=false;holder.add(cm);HumanSkin.bindSurfaceProbe(T,cm);
   // Two authored silhouettes for the compact prop: show the nearer hand's
   // knuckle arch and the other hand as a separate lower mass. The world
   // camera, prop mesh, input and gameplay coordinates remain untouched.

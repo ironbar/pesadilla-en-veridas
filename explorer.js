@@ -34,7 +34,7 @@ function makeExplorer(root, go, capture, nudge){
  <button data-clean title="Ocultar todo · H o un toque para volver" aria-label="Vista limpia; H o un toque sin arrastrar para volver">Vista limpia</button><button data-shot aria-label="Descargar foto sin controles">Foto</button>
  <button data-avatar aria-pressed="false" title="Inspección de avatar en primera persona">Avatar</button><button data-more aria-controls="survey-secondary" aria-expanded="false">Ajustes</button>
  <div id="survey-secondary" hidden><label class="lens">FOV <strong data-focal>72°</strong><input type="range" min="35" max="100" aria-label="Campo de visión vertical"></label>
- <label data-avatar-options hidden><span>Encuadre</span><select data-avatar-pose aria-label="Encuadre del avatar"><option value="sphere">Dos manos</option><option value="single">Una mano</option></select></label><button data-grid aria-pressed="false">Tercios</button><button data-sun>Día exterior</button><button data-link>Copiar vista</button><output></output>
+ <label data-avatar-options hidden><span>Encuadre</span><select data-avatar-pose aria-label="Encuadre del avatar"><option value="sphere">Dos manos</option><option value="single">Una mano</option><option value="rest">Descanso (mirar abajo)</option></select></label><button data-grid aria-pressed="false">Tercios</button><button data-sun>Día exterior</button><button data-link>Copiar vista</button><output></output>
  <small>Vista limpia: un toque o H para volver. La foto se guarda sin interfaz.</small></div>
  <div class="vertical"><button aria-label="Subir">▲</button><button aria-label="Bajar">▼</button></div>`
  root.append(panel);
@@ -48,7 +48,7 @@ function makeExplorer(root, go, capture, nudge){
  const avatarStatus=()=>{const show=avatarMode!=='off';avatarButton.setAttribute('aria-pressed',String(show));avatarOptions.hidden=!show;root.dataset.avatarStudy=avatarMode;};
  avatarButton.onclick=()=>{avatarMode=avatarMode==='off'?avatarChooser.value:'off';avatarStatus();nudge('avatar',avatarMode);};
  avatarChooser.onchange=()=>{if(avatarMode!=='off'){avatarMode=avatarChooser.value;avatarStatus();nudge('avatar',avatarMode)}};
- function setAvatar(mode,status=''){avatarMode=mode;if(mode!=='off')avatarChooser.value=mode;avatarStatus();avatarButton.title=status==='error'?'No se pudo cargar el estudio':status==='loading'?'Cargando el estudio de avatar':'Inspección de avatar en primera persona';avatarButton.textContent=status==='loading'?'Avatar…':'Avatar';}
+ function setAvatar(mode,status=''){avatarMode=mode;if(mode!=='off')avatarChooser.value=mode;avatarStatus();avatarButton.title=status==='error'?'No se pudo cargar el estudio':status==='loading'?'Cargando el estudio de avatar':status==='transitioning'?'Cambiando postura':'Inspección de avatar en primera persona';avatarButton.textContent=['loading','transitioning'].includes(status)?'Avatar…':'Avatar';}
  let tap=null;
  function setClean(on){
   const was=root.classList.contains('clean');
