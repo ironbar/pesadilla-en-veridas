@@ -3,10 +3,24 @@
 // separate nail beds, anatomical wrist and original per-finger skin weights.
 // Poses are baked offline. A two-transform GPU blend anchors the forearm to
 // the view, without rebuilding six dynamic meshes or normals in each frame.
-const fpsAnatomyData=fetch('fps-anatomy.bin?v=72').then(r=>{if(!r.ok)throw Error('FPS anatomy '+r.status);return r.arrayBuffer()});
+const fpsAnatomyData=fetch('fps-anatomy.bin?v=75').then(r=>{if(!r.ok)throw Error('FPS anatomy '+r.status);return r.arrayBuffer()});
 const fpsSettleData=fetch('fps-hand-settle.bin?v=70').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
+const fpsPalmWebData=fetch('fps-palm-web.bin?v=75').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
+// Pure shading correction for both banks of the first web, independent of hand pose.
+function fpsSoftenPalmWeb(web,pose,count,normal,shadow,tmp){
+ if(!web||web.byteLength<10)return;
+ const d=new DataView(web),n=d.getUint16(6,true);
+ if(d.getUint32(0,false)!==0x48575331||d.getUint16(4,true)!==count||d.getUint16(8,true)!==6||web.byteLength!==10+27*n)return;
+ const idx=10,wt=10+2*n,off=10+3*n+4*n*pose;
+ for(let j=0;j<n;j++){
+  const i=d.getUint16(idx+j*2,true);if(i>=count)continue;
+  const w=d.getUint8(wt+j)/255,q=off+4*j,s=1-w;
+  tmp.set(normal.getX(i)*s+w*d.getInt8(q)/127,normal.getY(i)*s+w*d.getInt8(q+1)/127,normal.getZ(i)*s+w*d.getInt8(q+2)/127).normalize();
+  normal.setXYZ(i,tmp.x,tmp.y,tmp.z);shadow[i]=s*shadow[i]+w*d.getUint8(q+3)/255;
+ }
+}
 let fpsViewData,fpsDermis,fpsArtRevision=0;
-function fpsViewAsset(T,buf,settle){
+function fpsViewAsset(T,buf,settle,web){
  if(fpsViewData)return fpsViewData;
  const dv=new DataView(buf);let idx=0;const u32=()=>{const v=dv.getUint32(idx,true);idx+=4;return v};
  const count=u32(),n=u32(),index=Array.from(new Uint16Array(buf,idx,n));idx+=n*2;
@@ -36,6 +50,7 @@ function fpsViewAsset(T,buf,settle){
     tmp.lerp(plane,.85*mask*inward).normalize();normal.setXYZ(i,tmp.x,tmp.y,tmp.z);
    }
   }
+  fpsSoftenPalmWeb(web,pp,count,normal,shadow,tmp);
   const relax=new Float32Array(count*3);
   if(settle&&settle.byteLength===6*relax.length){const src=new Int8Array(settle,pp*relax.length,relax.length);for(let i=0;i<relax.length;i++)relax[i]=src[i]*.000025}
   g.setAttribute('handSettle',new T.BufferAttribute(relax,3));pp++;
@@ -59,49 +74,70 @@ function fpsEnvironment(T){
  }).catch(e=>{console.warn(e);return null});
  return fpsCapture
 }
-// A separate two-sided folded garment. Its inner return and rounded hem project
-// beyond the silhouette; it isn't a colour boundary painted on naked skin.
+// A tailored sleeve loft, built only from the wearer's wrist and arm surface.
+// A turned-back cuff, gathered cloth and three asymmetric compression folds are
+// part of the silhouette, not painted stripes. No dependence on props or states.
 function fpsCuff(T,spec){
  if(spec.cuff)return spec.cuff;
  const {g,wrist,axis}=spec,L=wrist.distanceTo(spec.elbow),pos=g.attributes.position,len=g.attributes.armLength;
  const u=new T.Vector3().crossVectors(axis,Math.abs(axis.y)>.82?new T.Vector3(1,0,0):new T.Vector3(0,1,0)).normalize(),v=new T.Vector3().crossVectors(axis,u);
- const N=48,bins=Array.from({length:N},()=>[]),tmp=new T.Vector3();for(let i=0;i<pos.count;i++){
-  const t=len.getX(i);if(t<.24)continue;tmp.fromBufferAttribute(pos,i).sub(wrist);const x=tmp.dot(u),y=tmp.dot(v);
-  const k=(N+Math.round(Math.atan2(y,x)*N/(Math.PI*2)))%N;bins[k].push([t,Math.hypot(x,y)]);
+ const N=48,tmp=new T.Vector3(),tau=Math.PI*2;
+ // Splat skin samples into a compact polar radius table once. The wider
+ // silhouette is cached per skin and adds no allocations in the render loop.
+ const R=29,low=.09,step=.03,rs=new Float32Array(R*N),ws=new Float32Array(R*N);
+ const angular=[Math.exp(-1.8),Math.exp(-.45),1,Math.exp(-.45),Math.exp(-1.8)];
+ for(let i=0;i<pos.count;i++){
+  const t=len.getX(i);if(t<.055||t>.99)continue;tmp.fromBufferAttribute(pos,i).sub(wrist);const x=tmp.dot(u),y=tmp.dot(v),rad=Math.hypot(x,y);
+  const k=(N+Math.round(Math.atan2(y,x)*N/tau))%N,start=Math.max(0,Math.ceil((t-.127-low)/step)),end=Math.min(R-1,Math.floor((t+.127-low)/step));
+  for(let j=start;j<=end;j++){const d=(low+step*j-t)/.055,m=Math.exp(-.5*d*d);for(let h=-2;h<=2;h++){
+   const ix=j*N+(k+N+h)%N,w=angular[h+2]*m;rs[ix]+=rad*w;ws[ix]+=w
+  }}
  }
- const rows=[[.385,-.0010],[.372,.0002],[.365,.0024],[.366,.0047],[.378,.0060],[.392,.0058],[.408,.0050],[.422,.0030],[.438,.0035],[.460,.0059],[.490,.0055],[.51,.004],[.55,.006],[.58,.008],[.62,.004],[.69,.008],[.78,.005],[.86,.009],[.96,.007],[1.08,.011],[1.28,.014],[1.6,.022],[2.05,.03]];
- const xyz=[],uv=[],ix=[],length=[],color=[],rr=[];
- for(let j=0;j<rows.length;j++){
-  const [t,width]=rows[j],tc=Math.min(.91,t),row=[];
-  for(let k=0;k<N;k++){
-   const a=2*Math.PI*k/N;let sum=0,w=0;
-   for(let h=-2;h<=2;h++){const angular=Math.exp(-.4*h*h);for(const [st,sr] of bins[(k+h+N)%N]){
-    const dt=(st-tc)/.055;if(Math.abs(dt)>2.3)continue;
-    const q=angular*Math.exp(-.5*dt*dt);sum+=sr*q;w+=q}}
-   row.push(w?sum/w:.037);
-  }
-  rr.push(row)
- }
+ for(let i=0;i<rs.length;i++)rs[i]=ws[i]?rs[i]/ws[i]:.037;
+ // First four rows turn around the hem; the band is around 3 cm long, with
+ // a welt and gathered sleeve head. Dense rows only where the folds need them.
+ const rows=[[.235,.0002,.42],[.193,.0004,.51],[.176,.0016,.69],[.174,.0035,.81],[.181,.0046,.92],[.190,.0047,.96],[.198,.0038,.85],[.208,.0031,.88],[.218,.0030,.94],[.261,.0029,.94],[.294,.0030,.90],[.305,.0034,.86],[.312,.0035,.84],[.317,.0029,.72],[.322,.0033,.83],[.331,.0070,.96],[.346,.0104,1.03],[.360,.0096,1.]];
+ for(let t=.370;t<1.17;t+=.026)rows.push([t,.0078,1]);
+ rows.push([1.23,.009,1],[1.35,.011,1],[1.52,.013,1],[1.72,.016,1],[2.05,.020,1]);
+ const xyz=[],uv=[],ix=[],length=[],color=[];
+ const saturate=x=>Math.max(0,Math.min(1,x)),gauss=x=>Math.exp(-x*x);
  for(let j=0;j<rows.length;j++)for(let k=0;k<=N;k++){
-  const [nom,extra]=rows[j],a=2*Math.PI*k/N;
-  const t=nom+.015*Math.cos(a+.6)+.010*Math.sin(2*a-.5);
-  const c=Math.min(nom,1.1),f=Math.min(1,Math.max(0,(nom-.43)/.23));
-  const wrink=.00165*f*(Math.cos(3*a+c*23)+.53*Math.sin(4*a-c*19))+.00048*(1-f)*Math.cos(18*a);
-  const rad=rr[j][k%N]+extra+wrink+.0025;
-  tmp.copy(wrist).addScaledVector(axis,L*t).addScaledVector(u,Math.cos(a)*rad).addScaledVector(v,Math.sin(a)*rad);
+  const [nom,extra,tone]=rows[j],a=tau*(k%N)/N;
+  // A tiny oblique hem preserves the anatomy instead of cutting the arm with a cylinder.
+  const t=nom+.011*Math.cos(a+.65)+.0065*Math.sin(2*a-.9),tc=Math.min(.91,t);
+  const at=Math.max(0,Math.min(R-1,(tc-low)/step)),band=Math.min(R-2,Math.floor(at)),mix=at-band,h=k%N;
+  const inner=rs[band*N+h]*(1-mix)+rs[(band+1)*N+h]*mix,body=T.MathUtils.smoothstep(nom,.332,.425),cuff=1-body;
+  // Local oblique ridges have weight only on the compressed side of the cloth.
+  // Their varying width and phase avoid the old evenly-spaced hose silhouette.
+  const arc=(angle,power)=>Math.pow(.5+.5*Math.cos(a-angle),power);
+  const fold=(centre,width,height,mask)=>height*mask*(gauss((t-centre)/width)-.46*gauss((t-centre-.045)/(width*.80)));
+  let folds=fold(.50+.130*Math.cos(a+.34),.043,.0107,arc(-.90,1.02))
+          +fold(.67-.115*Math.sin(a+.25),.054,.0102,arc(2.41,1.27))
+          +fold(.86+.118*Math.cos(a-.35),.073,.0086,arc(2.42,1.50))
+          +fold(1.09-.1*Math.sin(a),.062,.0063,arc(-.7,1.6));
+  const seam=Math.atan2(Math.sin(a-2.67+.12*Math.sin(2.4*t)),Math.cos(a-2.67+.12*Math.sin(2.4*t)));
+  const ease=(.0023+.0015*Math.cos(a+.64))*saturate((nom-.32)/.09);
+  const gather=.0034*(Math.cos(5*a+.4)+.35*Math.sin(8*a-.65))*gauss((t-.386)/.088);
+  const rib=.00035*Math.cos(21*a+.38)*cuff;
+  const drape=.0011*Math.cos(2*a+.25)*body;
+  const dist=inner+extra+.0029+ease+body*(folds+gather+drape+.0014*gauss(seam/.15))+rib;
+  tmp.copy(wrist).addScaledVector(axis,L*t).addScaledVector(u,Math.cos(a)*dist).addScaledVector(v,Math.sin(a)*dist);
   xyz.push(tmp.x,tmp.y,tmp.z);uv.push(k/N*2.7,nom*3.1);length.push(t);
-  const tone=(j===0?.37:j===1?.49:j===7?.64:j===6?.87:1)*(.94+.05*Math.cos(a+.2));
-  color.push(tone,tone,tone);if(j+1<rows.length&&k<N){const n=j*(N+1)+k;ix.push(n,n+1,n+N+1,n+1,n+N+2,n+N+1)}
+  const light=tone*(1-.09*(1-body))*(.965+.035*Math.cos(a+.2))*(1-.055*gauss(seam/.151)*body);
+  color.push(light,light,light);if(j+1<rows.length&&k<N){const n=j*(N+1)+k;ix.push(n,n+1,n+N+1,n+1,n+N+2,n+N+1)}
  }
  const geo=new T.BufferGeometry();geo.setIndex(ix);geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setAttribute('color',new T.Float32BufferAttribute(color,3));geo.setAttribute('armLength',new T.Float32BufferAttribute(length,1));geo.setAttribute('armBlend',new T.Float32BufferAttribute(length.map(t=>Math.min(1,t/.65)),1));geo.setAttribute('skinCavity',new T.Float32BufferAttribute(length.map(()=>0),1));geo.setAttribute('handSettle',new T.Float32BufferAttribute(new Float32Array(length.length*3),3));geo.computeVertexNormals();
- // Weld the duplicated UV seam's lighting normals without welding UVs.
  const normals=geo.attributes.normal,nv=new T.Vector3(),nn=new T.Vector3();
  for(let j=0;j<rows.length;j++){const a=j*(N+1),b=a+N;nv.fromBufferAttribute(normals,a).add(nn.fromBufferAttribute(normals,b)).normalize();normals.setXYZ(a,nv.x,nv.y,nv.z);normals.setXYZ(b,nv.x,nv.y,nv.z)}
  return spec.cuff=geo;
 }
+window.fpsNeutralSkinMap=function(T){
+ if(!fpsDermis){fpsDermis=new T.TextureLoader().load('fps-dermis.webp?v=70',()=>{fpsArtRevision++});fpsDermis.colorSpace=T.SRGBColorSpace;fpsDermis.anisotropy=4;}
+ return fpsDermis;
+};
 window.makeFPSRig=function(T,scene,prop,kind,supportProp=null){
  const group=new T.Group();scene.add(group);const limbs=[];let visible=true,lastState={},shownAt=-1000;
- if(!fpsDermis){fpsDermis=new T.TextureLoader().load('fps-dermis.webp?v=70',()=>{fpsArtRevision++});fpsDermis.colorSpace=T.SRGBColorSpace;fpsDermis.anisotropy=4;}
+ fpsNeutralSkinMap(T);
  function attach(parent,spec,side){
   const holder=new T.Group();parent.add(holder);holder.visible=visible;
   const U={fingerEase:{value:0},armWrist:{value:spec.wrist},armAxis:{value:spec.axis},armQ:{value:new T.Quaternion()},armScale:{value:1},armMetres:{value:spec.wrist.distanceTo(spec.elbow)},sleeveWeave:{value:fpsFinish(T,'weave')}};
@@ -111,20 +147,52 @@ window.makeFPSRig=function(T,scene,prop,kind,supportProp=null){
    s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
     attribute vec3 handSettle;uniform float fingerEase;attribute float skinCavity;varying float vSkinCavity;attribute float armBlend;attribute float armLength;uniform vec3 armWrist,armAxis;uniform vec4 armQ;uniform float armScale,armMetres;varying float vArmT;
     vec3 rotateAt(vec3 v,float t){vec4 q=normalize(mix(vec4(0.,0.,0.,1.),armQ,t));return v+2.0*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
-    // Treat the forearm as a continuous curve starting tangent to the hand.
-    // Rotating the radius-vector to the endpoint at each vertex produced
-    // an S kink, especially in the shorter side of an asymmetric view.
-    float turnAt(float t){return 1.-exp(-max(0.,t)*6.);}
-    vec3 rotateForearm(vec3 v){return rotateAt(v,turnAt(armLength));}
-    // This is the v72 surface map, factored into a function. Positions of all
-    // six baked poses are unchanged, including the wrist and hand.
+    // Avatar surface deformation only, independent of all objects and input.
+    // The wrist is attached to a straight forearm shaft by a short C1 join.
+    // A compact polynomial replaces the previous exponential bend, which was
+    // still turning between the middle of the forearm and its proximal end.
+    // Keep the old wrist and proximal endpoint; hands tagged t=0 are untouched.
+    const float joinSpan=0.38;
+    float turnAt(float t){return smoothstep(0.,joinSpan,t);}
+    vec3 shaftD(){
+      // Endpoint of the established pose at t=1, including its legacy scale.
+      const float endpointMix=.8337464587;
+      vec3 end=mix(armAxis,rotateAt(armAxis,1.),endpointMix)*mix(1.,armScale,endpointMix);
+      return (end-armAxis*(.5*joinSpan))/(1.-.5*joinSpan);
+    }
+    vec3 sectionTurn(vec3 r,float t,vec3 shaft){
+      // Minimal-rotation frame transporting the cross section along the curve.
+      vec3 tangent=mix(armAxis,shaft,turnAt(t));
+      float m2=dot(tangent,tangent);if(m2<.0001)return rotateAt(r,turnAt(t));
+      tangent*=inversesqrt(m2);vec3 k=cross(armAxis,tangent);float d=dot(armAxis,tangent);
+      if(d<-.96)return rotateAt(r,turnAt(t));
+      return r+cross(k,r)+cross(k,cross(k,r))/(1.+d);
+    }
+    // At large turns the seam can roll away from the more tightly bent skin
+    // surface. Fade to the original avatar bend ahead of the right angle.
+    float curveWeight(){return smoothstep(0.,.42,dot(armAxis,rotateAt(armAxis,1.)));}
+    float classicTurn(float t){return 1.-exp(-max(0.,t)*6.);}
+    vec3 rotateForearm(vec3 v){float weight=curveWeight();
+      if(weight<=0.)return rotateAt(v,classicTurn(armLength));
+      vec3 n=sectionTurn(v,armLength,shaftD());if(weight>=1.)return n;
+      return mix(rotateAt(v,classicTurn(armLength)),n,weight);
+    }
     vec3 armSurface(vec3 p,float t){
+      if(t<.000001)return p;
       vec3 fromWrist=p-armWrist;float along=dot(fromWrist,armAxis);
       vec3 radial=fromWrist-armAxis*along;radial*=1.0+.03*smoothstep(.03,.34,t);
-      float junction=turnAt(t);
-      float meanTurn=t>.0001 ? 1.-junction/(6.*t) : 0.;
-      vec3 centre=mix(armAxis,rotateAt(armAxis,1.),meanTurn)*along*mix(1.,armScale,meanTurn);
-      return armWrist+rotateAt(radial,junction)+centre;
+      float weight=curveWeight();vec3 classic=vec3(0.);
+      if(weight<1.){
+        float j=classicTurn(t),m=t>.0001?1.-j/(6.*t):0.;
+        classic=armWrist+rotateAt(radial,j)+mix(armAxis,rotateAt(armAxis,1.),m)*along*mix(1.,armScale,m);
+        if(weight<=0.)return classic;
+      }
+      vec3 shaft=shaftD();float q=clamp(t/joinSpan,0.,1.);
+      // Integral of smoothstep. Once the join ends, dC/dt is constant,
+      // not a forearm bent into a tapered hose; dC/dt at the wrist is armAxis.
+      float mean=t<joinSpan ? q*q*(1.-.5*q) : 1.-.5*joinSpan/t;
+      vec3 curved=armWrist+sectionTurn(radial,t,shaft)+mix(armAxis,shaft,mean)*along;
+      if(weight>=1.)return curved;return mix(classic,curved,weight);
     }
     // The old shader rotated normals as if the deformed wrist were rigid.
     // Differentiate the same curved surface in two tangent directions so the
@@ -152,17 +220,17 @@ window.makeFPSRig=function(T,scene,prop,kind,supportProp=null){
    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nvarying float vSkinCavity;varying float vArmT;`).replace('#include <map_fragment>',`#include <map_fragment>
     // The hem overlaps the wrist; farther up, only the double-sided garment
     // is visible. Avoid stray skin islands poking through a fabric fold.
-    if(vArmT>.47)discard;
+    if(vArmT>.255)discard;
     diffuseColor.rgb*=1.-vec3(.21,.25,.27)*vSkinCavity;`);
-  };mat.customProgramCacheKey=()=> 'hm08-fps-v74';
+  };mat.customProgramCacheKey=()=> 'hm08-fps-v75-cuff';
   HumanSkin.finish(mat);
   const m=new T.Mesh(spec.g,mat);m.name='Mano anatómica';m.frustumCulled=false;holder.add(m);HumanSkin.bindSurfaceProbe(T,m);
   const knit=fpsFinish(T,'weave'),cloth=HumanSkin.cloth(T,{weave:knit,color:0x455665});
   cloth.onBeforeCompile=s=>{deform(s);s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nvarying float vArmT;`).replace('#include <map_fragment>',`#include <map_fragment>
-   float rib=1.-smoothstep(.425,.465,vArmT);float knitR=.91+.09*cos(vMapUv.x*175.);
-   float stitches=smoothstep(.55,.79,cos(vMapUv.x*144.))*exp(-pow((vArmT-.418)/.007,2.));
+   float rib=1.-smoothstep(.316,.340,vArmT);float knitR=.90+.10*cos(vMapUv.x*155.);
+   float stitches=smoothstep(.55,.79,cos(vMapUv.x*144.))*exp(-pow((vArmT-.331)/.008,2.));
    diffuseColor.rgb*=mix(1.,knitR,rib)*(1.+.27*stitches);
-  `)};cloth.customProgramCacheKey=()=> 'fps-cuff-v74';
+  `)};cloth.customProgramCacheKey=()=> 'fps-tailored-cuff-v75';
   const cm=new T.Mesh(fpsCuff(T,spec),cloth);cm.name='Manga con dobladillo';cm.frustumCulled=false;holder.add(cm);HumanSkin.bindSurfaceProbe(T,cm);
   // Two authored silhouettes for the compact prop: show the nearer hand's
   // knuckle arch and the other hand as a separate lower mass. The world
@@ -189,7 +257,7 @@ window.makeFPSRig=function(T,scene,prop,kind,supportProp=null){
   }
   limbs.push({holder,update});update(lastState);fpsArtRevision++
  }
- Promise.all([fpsAnatomyData,fpsSettleData]).then(([buf,settle])=>{const poses=fpsViewAsset(T,buf,settle);attach(prop,poses[kind],1);if(kind==='pistol'||kind==='shotgun')attach(supportProp||prop,poses[kind+'-support'],-1)}).catch(e=>console.warn('FPS anatomy could not load:',e));
+ Promise.all([fpsAnatomyData,fpsSettleData,fpsPalmWebData]).then(([buf,settle,web])=>{const poses=fpsViewAsset(T,buf,settle,web);attach(prop,poses[kind],1);if(kind==='pistol'||kind==='shotgun')attach(supportProp||prop,poses[kind+'-support'],-1)}).catch(e=>console.warn('FPS anatomy could not load:',e));
  return {group,solve(state={}){lastState=state;for(const arm of limbs)arm.update(state)},setVisible(v){if(v&&!visible)shownAt=performance.now();visible=v;group.visible=v;for(const arm of limbs)arm.holder.visible=v}}
 }
 

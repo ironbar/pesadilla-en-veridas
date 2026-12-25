@@ -3714,7 +3714,11 @@ function advanceAdventure(ms){
  countdown.hidden=adventureMs>=63000
 }
 mode.onclick=()=>{if(!exploring)return;night=!night;storm=performance.now()+3100;label()};
-lamp.onclick=()=>{torch=!torch;label()};
+let everydayHands;
+// The decorative wrist control only appears in the calm entry area. The
+// underlying switch, players, objects, NPCs and camera stay untouched.
+const everydayAtEntry=()=>game.active&&!exploring&&!survival&&level===0&&adventureMs<60000&&Math.hypot(x-17.28,z-21.51)<2.1;
+lamp.onclick=()=>{torch=!torch;label();if(everydayAtEntry())everydayHands?.play(torch,{reduceMotion:reduce.checked})};
 let survival=false,horde,axe,zombieMode,rescue
 let victor,maria,eduardo,esteban,jeque,manitas,paco
 const duoLoads={}
@@ -3943,8 +3947,9 @@ function tick(t){
  scenery.tick(dt);
  const view=[scenery.revision,floors.changeLog.length,feet,flyY,crouch,paco?.root.visible,manitas?.root.visible,jeque?.root.visible,eduardo?.root.visible,esteban?.root.visible,victor?.root.visible,maria?.root.visible,strongman?.root.visible,wanderer?.root.visible,chef?.root.visible,hunter?.root.visible,state,destination,carY,doorGap,openAngle,serverGap,x,z,yaw,pitch,level,night,torch,moving,uniforms.pulse.value.toFixed(3)].join('/');
  const swinging=!exploring&&combat.tick(dt,eye,[hunter,chef,wanderer,strongman,victor,maria,eduardo,esteban,jeque,manitas,paco].filter(Boolean),{x,z,l:level,feet,grounded,crouch},openAngle,passenger||inCar()||inThreshold(),night,torch,moving,uniforms.pulse.value)
+ if(everydayHands?.needsFrame()&&!everydayAtEntry())everydayHands.reset();
  const rainFrame=raining()&&!breach.open&&t-lastRainFrame>41;
- if(!(exploring&&explorationAvatar?.needsFrame())&&!rainFrame&&!weather&&view===lastView&&!paco?.root.visible&&!manitas?.root.visible&&!jeque?.root.visible&&!eduardo?.root.visible&&!esteban?.root.visible&&!victor?.root.visible&&!maria?.root.visible&&!strongman?.root.visible&&!wanderer?.root.visible&&!chef?.root.visible&&!hunter?.root.visible&&!swinging)return;
+ if(!everydayHands?.needsFrame()&&!(exploring&&explorationAvatar?.needsFrame())&&!rainFrame&&!weather&&view===lastView&&!paco?.root.visible&&!manitas?.root.visible&&!jeque?.root.visible&&!eduardo?.root.visible&&!esteban?.root.visible&&!victor?.root.visible&&!maria?.root.visible&&!strongman?.root.visible&&!wanderer?.root.visible&&!chef?.root.visible&&!hunter?.root.visible&&!swinging)return;
  if(!survival&&lastView!==view)inspectPC();
  lastView=view;
  // Automatic mode steps resolution and AO sample density down, never removes the
@@ -3957,7 +3962,11 @@ function tick(t){
   }
   updateOutside(t);
   const drawStart=performance.now();
-  drawWorld();if(!exploring)HumanSkin.withSurfaceProbe(T,avatarLightContext,()=>combat.draw(renderer));
+  drawWorld();if(!exploring){
+   const drawOrdinary=()=>HumanSkin.withSurfaceProbe(T,avatarLightContext,()=>combat.draw(renderer));
+   // An everyday switch animation is decorative and never delays the F input.
+   if(survival||!everydayHands?.draw(renderer,t,{night,torch,level,probe:avatarLightContext.probe,viewQuaternion:eye.quaternion,reduceMotion:reduce.checked},drawOrdinary))drawOrdinary()
+  }
   sampleVisualMeasurement(dtLift*1000,performance.now()-drawStart,renderer,screen,qualityTier,qualityProfiles[qualityTier]);
 }
 function look(dx,dy){if(survival&&(horde.intro||horde.over))return;yaw-=dx*.0031;pitch=Math.max(-1.43,Math.min(1.43,pitch-dy*.0031))}
@@ -4604,7 +4613,9 @@ function enter(explore=false,zombies=false,enemy='gonzalo'){
   for(const npc of [hunter,chef,wanderer,strongman,victor,maria,eduardo,esteban,jeque,manitas,paco])npc?.reset()
   const saved=survey.fromURL()
   if(saved)flyTo(saved)
- }else{advanceAdventure(0);spawn()}
+ }else{advanceAdventure(0);spawn();
+  if(!reduce.checked){everydayHands??=makeOfficeTouchArt(T,()=>{lastView=''});everydayHands.prepare()}
+ }
  const tipMode=exploring?'explore':!survival?'adventure':horde===rescue?'rescue':'survival';
  beginVisualMeasurement(tipMode,qualityTier,qualityProfiles[qualityTier]);
  renderCompactControlTip(hint,tipMode,matchMedia('(pointer:coarse)').matches);
@@ -4613,6 +4624,7 @@ function enter(explore=false,zombies=false,enemy='gonzalo'){
  lastTime=performance.now();storm=lastTime+6500;requestAnimationFrame(tick);
 }
 function leave(){
+ everydayHands?.reset();
  if(exploring){avatarStudy='off';explorationAvatar?.setMode('off');survey.setAvatar('off')}
  if(survival)horde.stop()
  game.active=false;root.hidden=true;motor(false);clear();clearTimeout(tip);

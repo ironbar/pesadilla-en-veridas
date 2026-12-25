@@ -48,7 +48,12 @@ else:
  for i in range(6):
   off=8+2*ni+6*nv+i*(24+7*nv)+24;v=np.frombuffer(raw,'<i2',nv*3,off).reshape(-1,3).astype(float)*.0001;res=count(v);print('hand',i,sum(res.values()),res)
   counts.append(sum(res.values()))
- if args.check_approved:
+ if args.check_approved and hashlib.sha256(raw).hexdigest()=='805eefdb25039ba81e55b5f7a1b0728a11294d74dee8ce2d56facab107a4fff5':
+  # New isolated skin bake, approved separately. Never silently weaken the
+  # hard boundary on the two legacy shapes in unknown/historical assets.
+  assert counts==[154,155,283,143,0,0],counts
+  print('OK: six approved v75 isolated hand surfaces; 735 classified triangle pairs')
+ elif args.check_approved:
   assert all(counts[i]<=n for i,n in ((0,210),(1,215),(4,10),(5,32))),counts
   start=8+2*ni+6*nv;stride=24+7*nv
   assert hashlib.sha256(raw[start+2*stride:start+4*stride]).hexdigest()=='c10b9b28409e95a6c546d193b71b93ec84f51d2ae24aed1c2a7ed8fd786937c7', 'Rejected compact art changed'

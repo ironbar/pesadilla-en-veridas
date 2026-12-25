@@ -15,6 +15,8 @@ Terror cómico en tres plantas de oficinas. Tú llevas un bate de béisbol. Paco
 
 Para dar una vuelta sin que nadie te persiga, abre **Desarrollador → Explorador**.
 
+**Manos y brazos (v75)** · En la entrada de Aventura, antes del apagón, pulsa **F** o toca **Linterna** para ver al personaje accionar su pulsera. Los puños y la superficie de las manos del avatar principal también han cambiado. [Qué se ve y qué se conserva](docs/avatar-v75.md).
+
 **Avatar de exploración (v74)** · Pulsa **Avatar**. En **Ajustes → Encuadre** puedes inspeccionar una esfera con una o dos manos, o elegir **Descanso (mirar abajo)** para ver los brazos bajos y el torso parcial del avatar siguiendo la perspectiva de tu mirada. Al mirar al horizonte el cuerpo queda fuera de campo; al guardar una foto se conserva el encuadre seleccionado. La capa es voluntaria y no cambia la cámara del edificio, la navegación ni los modos de acción. Además, el sombreado común de manos y mangas aprovecha la irradiancia de la sala. [Alcance del arte y validación v74](docs/avatar-v74.md).
 
 ## Fotos de empresa
