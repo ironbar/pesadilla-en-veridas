@@ -32,9 +32,9 @@ function makeExplorer(root, go, capture, nudge){
  panel.id='survey'
  panel.innerHTML=`<label class="survey-zone"><span>Localización</span><select aria-label="Ir a una zona"><option value="">Ir a una zona…</option></select></label>
  <button data-clean title="Ocultar todo · H o un toque para volver" aria-label="Vista limpia; H o un toque sin arrastrar para volver">Vista limpia</button><button data-shot aria-label="Descargar foto sin controles">Foto</button>
- <button data-more aria-controls="survey-secondary" aria-expanded="false">Ajustes</button>
+ <button data-avatar aria-pressed="false" title="Inspección de avatar en primera persona">Avatar</button><button data-more aria-controls="survey-secondary" aria-expanded="false">Ajustes</button>
  <div id="survey-secondary" hidden><label class="lens">FOV <strong data-focal>72°</strong><input type="range" min="35" max="100" aria-label="Campo de visión vertical"></label>
- <button data-grid aria-pressed="false">Tercios</button><button data-sun>Día exterior</button><button data-link>Copiar vista</button><output></output>
+ <label data-avatar-options hidden><span>Encuadre</span><select data-avatar-pose aria-label="Encuadre del avatar"><option value="sphere">Dos manos</option><option value="single">Una mano</option></select></label><button data-grid aria-pressed="false">Tercios</button><button data-sun>Día exterior</button><button data-link>Copiar vista</button><output></output>
  <small>Vista limpia: un toque o H para volver. La foto se guarda sin interfaz.</small></div>
  <div class="vertical"><button aria-label="Subir">▲</button><button aria-label="Bajar">▼</button></div>`
  root.append(panel);
@@ -44,6 +44,11 @@ function makeExplorer(root, go, capture, nudge){
  const restore=document.createElement('button');restore.id='survey-restore';restore.textContent='Mostrar controles';restore.setAttribute('aria-label','Mostrar controles del explorador');restore.hidden=true;root.append(restore)
  const more=panel.querySelector('[data-more]'),secondary=panel.querySelector('#survey-secondary');
  more.onclick=()=>{secondary.hidden=!secondary.hidden;more.setAttribute('aria-expanded',String(!secondary.hidden));more.textContent=secondary.hidden?'Ajustes':'Cerrar'};
+ const avatarButton=panel.querySelector('[data-avatar]'),avatarOptions=panel.querySelector('[data-avatar-options]'),avatarChooser=panel.querySelector('[data-avatar-pose]');let avatarMode='off';
+ const avatarStatus=()=>{const show=avatarMode!=='off';avatarButton.setAttribute('aria-pressed',String(show));avatarOptions.hidden=!show;root.dataset.avatarStudy=avatarMode;};
+ avatarButton.onclick=()=>{avatarMode=avatarMode==='off'?avatarChooser.value:'off';avatarStatus();nudge('avatar',avatarMode);};
+ avatarChooser.onchange=()=>{if(avatarMode!=='off'){avatarMode=avatarChooser.value;avatarStatus();nudge('avatar',avatarMode)}};
+ function setAvatar(mode,status=''){avatarMode=mode;if(mode!=='off')avatarChooser.value=mode;avatarStatus();avatarButton.title=status==='error'?'No se pudo cargar el estudio':status==='loading'?'Cargando el estudio de avatar':'Inspección de avatar en primera persona';avatarButton.textContent=status==='loading'?'Avatar…':'Avatar';}
  let tap=null;
  function setClean(on){
   const was=root.classList.contains('clean');
@@ -105,5 +110,5 @@ function makeExplorer(root, go, capture, nudge){
   limits.push([0,1])
   if(a.length===9&&a.every((n,i)=>Number.isFinite(n)&&n>=limits[i][0]&&n<=limits[i][1]))return a
  }
- return {update,fromURL,setClean}
+ return {update,fromURL,setClean,setAvatar}
 }

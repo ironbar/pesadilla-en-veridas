@@ -136,3 +136,11 @@ Estas vistas son aproximaciones para repetir la comparación. Los tiempos se cue
 | Planta 1 · último tramo | [Servidores](https://ironbar.github.io/pesadilla-en-veridas/#vista=20.56,4.52,9.28,3.14,-0.085,72,0,0) | Puerta de frente y salida lateral |
 | Sótano · comedor | [Entrada](https://ironbar.github.io/pesadilla-en-veridas/#vista=17.12,-1.79,16.67,-2.61,-0.19,72,0,0) | Mesas continuas a la izquierda |
 | Sótano · billar | [Billar](https://ironbar.github.io/pesadilla-en-veridas/#vista=28.61,-1.76,19.94,-1.52,-0.177,72,0,0) | Vista transversal y pasos laterales |
+
+## V73 · Presentación visual de exploración
+
+- [x] Composición neutral con anatomía conectada y manga con volumen: nueva opción Avatar del Explorador.
+- [x] Dos encuadres de inspección seleccionables, encuadre propio horizontal/vertical y luz adaptada al entorno de exploración.
+- [ ] Integración visual de otras vistas: las pruebas en esta iteración no alcanzaron la lectura anatómica requerida; no se sustituyeron las superficies originales de esas vistas.
+
+[Alcance y atribuciones del estudio](docs/exploration-avatar-v73.md).

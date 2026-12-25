@@ -69,3 +69,9 @@
 @media(pointer:coarse) and (orientation:landscape) and (min-width:520px){#floor.exploring:not(.clean) aside,#floor.exploring:has(#survey-secondary:not([hidden])) aside{bottom:max(9px,env(safe-area-inset-bottom))}}
 #floor.exploring #survey [data-clean]::after{content:"H para volver";display:block;margin-top:3px;color:#dedfcf;font:500 10px/1 system-ui}
 @media(pointer:coarse){#floor.exploring #survey [data-clean]::after{content:"Toca para volver"}}
+
+/* Optional exploration artwork; preserves the existing clean-photo flow. */
+#floor.exploring #survey [data-avatar]{background:#263e47;min-width:52px}
+#floor.exploring #survey [data-avatar][aria-pressed=true]{background:#534431;border-color:#daa66e}
+#floor.exploring #survey [data-avatar-options][hidden]{display:none}
+#floor.exploring #survey [data-avatar-options] select{max-width:145px;padding:8px 5px;text-indent:0}

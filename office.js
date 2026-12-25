@@ -2340,7 +2340,7 @@ function inspectPC(){
  if(boardReady){pcAction.textContent='E · Escribir en la pizarra';return}
  if(focusedPC)pcAction.textContent='E · '+(focusedPC.mesh?.visible?'Apagar':'Encender')+' ordenador'
 }
-let exploring=false,flyY=1.61,vertical=0
+let exploring=false,flyY=1.61,vertical=0,avatarStudy="off",explorationAvatar=null
 function flyTo([u,h,v,a,b,fov,dark,flash,outdoor=1]){
  exteriorLighting.dim.value=outdoor;
  clear();x=u;flyY=h;z=v;yaw=a;pitch=b
@@ -2357,6 +2357,15 @@ function photo(filename){
  })
 }
 const survey=makeExplorer(root,flyTo,photo,(control,value)=>{
+ if(control==='avatar'){
+  avatarStudy=value;
+  if(value!=='off'&&!explorationAvatar)explorationAvatar=makeExplorationAvatar(T,status=>{
+   if(status==='error')avatarStudy='off';
+   if(exploring)survey.setAvatar(avatarStudy,status);
+   lastView='';
+  });
+  explorationAvatar?.setMode(value);lastView='';return;
+ }
  if(control==='clean'){clear();return}
  if(control==='sun'){exteriorLighting.dim.value=1-exteriorLighting.dim.value;lastView=''}
  else if(control==='vertical')vertical=value
@@ -3429,6 +3438,9 @@ function drawWorld(){
  if(lastTransportRevision!==scenery.revision){lastTransportRevision=scenery.revision;photometry.refresh()}
  updateTorchShadow();photometry.reflect(renderer,world,eye,qualityTier,level,mainBoard,officeBoard);
  if(post)post.draw();else renderer.render(world,eye)
+ if(exploring&&avatarStudy!=='off')try{
+  explorationAvatar?.draw(renderer,{night,torch,level,sceneLights:{fill:fill.intensity,key:key.intensity,rim:rim.intensity}})
+ }catch(err){console.warn('Explorer avatar render disabled',err);avatarStudy='off';explorationAvatar?.setMode('off');survey.setAvatar('off','error')}
 }
 
 function makePost(){
@@ -4573,7 +4585,7 @@ function enter(explore=false,zombies=false,enemy='gonzalo'){
  adventureMs=0
  countdown.hidden=survival||exploring
  countdown.style.color='#ffe1a3'
- root.classList.toggle('exploring',exploring);survey.setClean(false)
+ root.classList.toggle('exploring',exploring);avatarStudy='off';explorationAvatar?.setMode('off');survey.setAvatar('off');survey.setClean(false)
  shuffleWallpapers()
  focusedPC=null;boardReady=null;pcAction.hidden=true
  flyY=1.61;eye.fov=72;moving=0;slowFrames=0
@@ -4596,6 +4608,7 @@ function enter(explore=false,zombies=false,enemy='gonzalo'){
  lastTime=performance.now();storm=lastTime+6500;requestAnimationFrame(tick);
 }
 function leave(){
+ if(exploring){avatarStudy='off';explorationAvatar?.setMode('off');survey.setAvatar('off')}
  if(survival)horde.stop()
  game.active=false;root.hidden=true;motor(false);clear();clearTimeout(tip);
  if(document.pointerLockElement)document.exitPointerLock();
