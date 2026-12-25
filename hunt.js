@@ -139,6 +139,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   pivot.add(joint)
   spread.push({pivot,arm,side,angle:side*(arm?(side>0?.86:.54):(side>0?.12:.27))})
  }
+ const floorRise=window.FloorRise?.track(T,world,actor,spread);
  let fall=0,turn=0,crawl=0,trail=0
  const head=actor.anatomy.find(r=>r.type==='head').node
  // Pose after the character's own animation so picking uses the same joints.
@@ -421,6 +422,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   const turn=f.spin*Math.min(1,f.t/.55)
   angle=f.start+turn
   pose(time,phase,0,0,0,dist(p,player),0)
+  if(grounded)floorRise?.idle();
   actor.rest?.(flop,Math.sin(Math.PI*flop)*.6)
   for(const s of spread)s.pivot.rotation.set(0,0,s.angle*flop)
   root.rotation.set(f.tilt*flop,angle,.24*Math.sin(turn)*flop,'YXZ')
@@ -431,12 +433,14 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
   shadow.visible=root.visible&&grounded&&!stairs(p)
   shadow.position.set(p.x,y+.016,p.z)
   damage.tick(0)
+  if(grounded)floorRise?.queue({u,tilt:f.tilt,angle,x:p.x,y,z:p.z});
   if(u===1){
    thrown=null;goal=null;ready=time+.7;cool=.45
    root.position.set(p.x,y,p.z)
   }
  }
  function reset(){
+  floorRise?.queue(null);
   thrown=null
   clearPassing()
   lift=ready=velocity=0;flight=returnTo=null;activeBody=false
@@ -452,6 +456,7 @@ window.makeHunt=function(T,world,floors,rise,actor,impact,sound,lightActor,horde
  reset()
  const angleDiff=a=>Math.atan2(Math.sin(a),Math.cos(a))
  function tick(dt,player,safe,door,peaceful=false,adventure=false){
+  floorRise?.queue(null);
   if(peaceful){safe=true;seen=null;attack=0}
   activeBody=true;time+=dt;refresh-=dt;cool-=dt
   damage.tick(dt)

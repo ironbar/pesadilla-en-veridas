@@ -4,6 +4,8 @@ Un juego de terror cómico para compartir con excompañeros. Lo importante es re
 
 [Abrir el juego](https://ironbar.github.io/pesadilla-en-veridas/)
 
+[Roadmap de animaciones v71: diagnóstico, prioridades y pruebas](docs/roadmap-animaciones-v71.md)
+
 ## Estado de la versión 46
 
 - [x] Aventura con un minuto de exploración, cortes breves y apagón. Cruces de patrulla sin solapamiento en el recorrido de prueba.

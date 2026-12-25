@@ -365,6 +365,58 @@ function slab(y,h,c,k){
  for(const [l,t,r,b] of [[0,0,35,7.5],[0,end,35,22.5],[0,7.5,edge,end],[22,7.5,35,end]])
   box((l+r)/2,y,(t+b)/2,r-l,h,b-t,c,k);
 }
+// Decorative travel only. The original linear progress remains authoritative for
+// sensors and clearance. At each passage threshold, both poses agree exactly.
+function makeDoorTravel(threshold){
+ const launch=Math.min(.23,threshold),settle=Math.min(.20,1-threshold);
+ const ease=t=>t*t*(2-t),slope=t=>t*(4-3*t);
+ function profile(q){
+  if(q<launch){const t=q/launch;return [launch*ease(t),slope(t)]}
+  if(q>1-settle){const t=(1-q)/settle;return [1-settle*ease(t),slope(t)]}
+  return [q,1]
+ }
+ let last=0,value=0,velocity=0,direction=0,bridge=null;
+ return (q,reduced=false)=>{
+  const dir=Math.sign(q-last);
+  let [next,rate]=profile(q);
+  if(reduced){last=value=q;velocity=0;direction=0;bridge=null;return q}
+  if(!dir)return value;
+  if(direction&&dir!==direction){
+   // A short Hermite turn-around retains the outgoing velocity and rejoins
+   // the nominal path, but never bridges across a clearance boundary.
+   const low=last<threshold||last===threshold&&dir<0?0:threshold;
+   const high=last>threshold||last===threshold&&dir>0?1:threshold;
+   const forward=dir>0?high-last:last-low;
+   const back=dir>0?value-low:high-value;
+   const span=Math.min(.135,forward,Math.max(0,back)*2/Math.max(.5,Math.abs(velocity)));
+   if(span>.004){
+    const [end,endRate]=profile(last+dir*span);
+    bridge={from:last,start:value,end,span,beginRate:velocity,endRate:dir*endRate};
+   }else bridge=null;
+  }
+  let v=dir*rate;
+  if(bridge){
+   const b=bridge,t=(q-b.from)*dir/b.span;
+   if(t>=1)bridge=null;
+   else{
+    const tt=t*t,ttt=tt*t;
+    next=(2*ttt-3*tt+1)*b.start+(ttt-2*tt+t)*b.span*b.beginRate
+         +(-2*ttt+3*tt)*b.end+(ttt-tt)*b.span*b.endRate;
+    v=((6*tt-6*t)*(b.start-b.end))/b.span
+         +(3*tt-4*t+1)*b.beginRate+(3*tt-2*t)*b.endRate;
+   }
+  }
+  // Even an interrupted reversal respects both end stops and the exact moment
+  // of passage. Clamp defensively against herding at the threshold.
+  const lo=q>threshold?threshold+Math.min(1e-8,q-threshold):0,hi=q<threshold?threshold-Math.min(1e-8,threshold-q):1;
+  if(q===0||q===1||q===threshold){
+   next=q; if(q!==threshold)v=0; bridge=null;
+  }else if(next<lo||next>hi){next=Math.max(lo,Math.min(hi,next));v=0;bridge=null}
+  last=q;value=next;velocity=v;direction=dir;
+  return next
+ }
+}
+const fireDoorTravel=makeDoorTravel(1.28/(Math.PI*.5)),serverDoorTravel=makeDoorTravel(.83);
 let leaf,openAngle=0,serverDoor,serverGap=0;
 const stairDoorX=floors.stairDoorX=20.28;
 function basementDoor(){
@@ -394,12 +446,12 @@ function swing(dt){
  const near=!exploring&&(survival?horde.live:[hunter,wanderer,strongman,victor,maria,eduardo,esteban,jeque,manitas,paco]).some(hunter=>hunter&&!hunter.health.dead&&hunter.p.l===0&&Math.abs(hunter.p.x-stairDoorX)<1.65&&hunter.p.z>11.1&&hunter.p.z<13.52)||level===0&&Math.abs(x-stairDoorX)<1.95&&z>11.1&&z<13.52;
  const target=near?Math.PI*.5:0;
  openAngle+=Math.sign(target-openAngle)*Math.min(dt*3.65,Math.abs(target-openAngle));
- leaf.rotation.y=-openAngle;
+ leaf.rotation.y=-Math.PI*.5*fireDoorTravel(openAngle/(Math.PI*.5),reduce.checked);
  const atServer=(u,v)=>Math.abs(u-17.45)<1.05&&Math.abs(v-12.41)<1
  const open=level===1&&atServer(x,z)||!exploring&&(survival?horde.live:[hunter,wanderer,strongman,victor,maria,eduardo,esteban,jeque,manitas,paco]).some(c=>c&&c.p.l===1&&atServer(c.p.x,c.p.z))
  serverGap+=Math.sign(+open-serverGap)*Math.min(dt*3,Math.abs(+open-serverGap))
  floors.serverIsOpen=serverGap>.83
- serverDoor.position.z=12.41-1.11*serverGap
+ serverDoor.position.z=12.41-1.11*serverDoorTravel(serverGap,reduce.checked)
  serverDoor.children.forEach(m=>m.material.color.copy(m.userData.day??=m.material.color.clone()).multiplyScalar(night?(torch?.54:.11):1))
  leaf.children.forEach(part=>part.material.color.copy(part.userData.day??=part.material.color.clone()).multiplyScalar(night?(torch ? .54:.11):1));
 }

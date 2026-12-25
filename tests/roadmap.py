@@ -31,6 +31,17 @@ with sync_playwright() as pw:
         page.locator('[data-action=developer]').click()
         page.locator('[data-action=roadmap]').click()
         host=page.locator('#visual-roadmap')
+        plan=host.locator('.roadmap-animations')
+        assert not plan.evaluate('el=>el.open')
+        plan.locator('summary').focus()
+        page.keyboard.press('Enter')
+        assert plan.evaluate('el=>el.open') and plan.locator('h3').count()==6
+        assert '12,9 cm' in plan.inner_text() and 'Parpadeo' in plan.inner_text()
+        assert plan.locator('.roadmap-animation-result').count()==6
+        assert plan.locator('.roadmap-animation-result').filter(has_text='Mejora clara').count()==4
+        assert plan.locator('.roadmap-animation-result').filter(has_text='Mejora parcial').count()==2
+        plan.locator('summary').click()
+        assert not plan.evaluate('el=>el.open')
         assert host.locator('.roadmap-entry').count()==len(items)
         assert host.locator('.roadmap-verdict').count()==len(items)
         assert 'completadas' not in host.locator('.roadmap-kicker').inner_text().lower()

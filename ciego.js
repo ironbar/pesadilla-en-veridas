@@ -257,7 +257,19 @@ function rest(u){
  for(const {node,arm} of limbs)node.rotation.x+=(arm?.21:.052)*u
 }
 const animateHand=!grip?actorHandArt.install(T,'blind',anatomy):null;
-return {root,pose:(...args)=>{pose(...args);animateHand?.(args[0],args[1],args[2])},facePose,rest,anatomy,blind:true}
+let motionDraw=null;
+if(!grip){
+ const walkingLegs=anatomy.filter(p=>p.type==='leg').map(p=>actorMotion.legacyLeg(T,root,p.node,p.node.getObjectByName('Sandalia'),886,H(1030),p.side,p.distal));
+ const bodyNodes=anatomy.filter(p=>p.type!=='leg'&&!p.secondary).map(p=>p.node);
+ motionDraw=actorMotion.track(root,[...bodyNodes,...walkingLegs.flatMap(l=>l.nodes)],[],(t,phase,move,run)=>{
+  const gait=actorMotion.gait(t,phase,move,run,root.scale.x/.001,'blind',walkingLegs);
+  for(const node of bodyNodes){node.position.y+=gait.y+(node.parent===root&&node.name.startsWith('Brazo')?1380:0);node.position.x+=gait.x}
+  pullover.rotation.x+=gait.torsoPitch;pullover.rotation.z+=gait.torsoRoll;
+  walkingLegs.forEach((leg,i)=>leg.apply(gait.legs[i],gait));
+ });
+}
+
+return {root,pose:(...args)=>{motionDraw?.restore();pose(...args);animateHand?.(args[0],args[1],args[2]);motionDraw?.(args[4]===0?args.slice(0,4):null)},facePose,rest,anatomy,blind:true}
 }
 
 // Use El Ciego's actual palms, digit lofts, watch, forearms and sleeves.

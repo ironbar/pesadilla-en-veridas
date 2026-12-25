@@ -277,7 +277,7 @@ function limb(group,parent,pivot,y,z,end,base){
  const geo=group.children.find(o=>o.isMesh).geometry
  const P=geo.attributes.position,N=geo.attributes.normal
  const pos=P.array.slice(),norm=N.array.slice()
- return (a,b)=>{
+ const animate=(a,b)=>{
   turn.rotation.x=a;lower.rotation.x=b
   const C=cos(b),S=sin(b)
   for(let j=0;j<pos.length;j+=3){
@@ -288,6 +288,8 @@ function limb(group,parent,pivot,y,z,end,base){
   }
   P.needsUpdate=N.needsUpdate=true;geo.computeBoundingSphere()
  }
+ window.FloorRise?.bind(group,{animate,turn,lower,P,N,geo});
+ return animate
 }
 const sides=['derecha','izquierda'].map((name,i)=>{
  const leg=root.getObjectByName('Pierna '+name),arm=root.getObjectByName(i?'Brazo izquierdo':'Brazo derecho')
@@ -370,5 +372,13 @@ function actingArms(left,right){
  }
 }
 const animateHand=true?actorHandArt.install(T,variant?.id||(strong?'strong':'gonzalo'),anatomy):null;
-return {root,pose:(...args)=>{pose(...args);animateHand?.(args[0],args[1],args[2])},facePose,actingArms,anatomy,rest,kneel,strong:strong&&!variant.id,id:variant?.id}
+const walkingLegs=sides.map(s=>actorMotion.hingedLeg(T,s.legGroup,s.foot));
+const motionDraw=actorMotion.track(root,[hips,spine,head,...walkingLegs.flatMap(l=>l.nodes)],walkingLegs.flatMap(l=>l.meshes),(t,phase,move,run)=>{
+ const gait=actorMotion.gait(t,phase,move,run,root.scale.x/.001,faceId,walkingLegs);
+ hips.position.y=gait.y;hips.position.x=gait.x;
+ spine.rotation.x+=gait.torsoPitch-.012*sin(t*2);spine.rotation.z=gait.torsoRoll;
+ walkingLegs.forEach((leg,i)=>leg.apply(gait.legs[i]));
+});
+
+return {root,pose:(...args)=>{motionDraw?.restore();pose(...args);animateHand?.(args[0],args[1],args[2]);motionDraw(args[4]===0?args.slice(0,4):null)},facePose,actingArms,anatomy,rest,kneel,strong:strong&&!variant.id,id:variant?.id}
 }

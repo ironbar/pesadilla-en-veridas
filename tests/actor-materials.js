@@ -14,7 +14,9 @@ const act=makeFacePerformance(T,a,'eduardo',skin),idle=makeFacePerformance(T,b,'
 assert.equal(a.material.map,atlas,'a replacement portrait was introduced');assert.notEqual(a.material,b.material);
 assert.deepEqual(a.geometry.morphAttributes.position,b.geometry.morphAttributes.position);
 act(2,{direct:true,effort:.8,alarm:.3,speech:.82});idle(2,{direct:true,effort:0,alarm:0});
-assert.equal(a.morphTargetInfluences[0],.8);assert.equal(b.morphTargetInfluences[0],0);assert(a.morphTargetInfluences[2]>0);
+assert.equal(a.morphTargetInfluences[0],.8);assert.equal(b.morphTargetInfluences[0],0);// A generic talking pose includes closed-lip frames, not a permanently open jaw.
+let jawMax=0,jawMin=1;for(let i=0;i<180;i++){act(2+i/120,{direct:true,speech:.82});jawMax=Math.max(jawMax,a.morphTargetInfluences[2]);jawMin=Math.min(jawMin,a.morphTargetInfluences[2]);}
+assert(jawMax>.35&&jawMin<.01);act(5,{direct:true,listen:.9,smile:.4});assert(a.morphTargetInfluences[3]>.8&&a.morphTargetInfluences[4]>.4);
 for(const attr of a.geometry.morphAttributes.position){
  assert(attr.array.every(Number.isFinite));let front=0,back=0;
  for(let i=0;i<attr.count;i++){
@@ -24,7 +26,7 @@ for(const attr of a.geometry.morphAttributes.position){
 }
 const shader={uniforms:{},fragmentShader:'#include <map_fragment>\n#include <roughnessmap_fragment>'};
 a.material.onBeforeCompile(shader);assert(shader.uniforms.sideSkinTone&&shader.uniforms.sideHairMap);assert(shader.fragmentShader.includes('roughnessFactor=mix'));
-assert.equal(seen.size,12);console.log('PASS: 12 shared material signals, original face atlas, isolated per-actor pose, three finite face morphs, rear skull rigidity, side material and roughness shader bindings.');
+assert.equal(seen.size,12);console.log('PASS: 12 shared material signals, original face atlas, isolated per-actor pose, finite face morphs, rear skull rigidity, side material and roughness shader bindings.');
 require('../assets/actors/anatomical-bust.js');
 const holder=new T.Group(),faceProxy=new T.Mesh(new T.PlaneGeometry(1,1),material),neckProxy=new T.Mesh(new T.CylinderGeometry(1,1,1),skin);
 holder.add(faceProxy);const shell=fitPortraitBust(T,faceProxy,neckProxy,'eduardo');

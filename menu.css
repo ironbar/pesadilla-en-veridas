@@ -143,6 +143,9 @@ dialog:has(#visual-roadmap:not([hidden])) h2{flex:none;font-size:clamp(30px,5dvh
 #visual-roadmap:focus-visible{outline:2px solid #e78776;outline-offset:-2px;border-radius:4px}
 #visual-roadmap p{margin:0 0 .65rem}
 .roadmap-intro{padding:.2rem 0 .5rem}
+.roadmap-animations{margin:.25rem 0 1rem;border-block:1px solid #53616a;font-size:.92rem;line-height:1.45}
+.roadmap-animations>summary{cursor:pointer;min-height:44px;align-content:center;color:#f5d6aa;font-weight:650}
+.roadmap-animations>summary:focus-visible{outline:2px solid #f3b4a1;outline-offset:-2px}
 .roadmap-kicker{color:#f3b4a1;font-family:Bebas,sans-serif;font-size:clamp(19px,2.4vw,25px);letter-spacing:.07em}
 .roadmap-legend{font-size:.82rem;color:#c0c6c8}
 .roadmap-group{padding-bottom:.8rem}

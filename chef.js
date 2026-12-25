@@ -228,5 +228,14 @@ function rest(u){
  }
 }
 const animateHand=true?actorHandArt.install(T,'chef',anatomy):null;
-return {root,pose:(...args)=>{pose(...args);animateHand?.(args[0],args[1],args[2])},facePose,anatomy,kitchen:true,rest}
+const walkingLegs=anatomy.filter(p=>p.type==='leg').map(p=>actorMotion.legacyLeg(T,root,p.node,p.distal,908,H(1122),p.side));
+const bodyNodes=anatomy.filter(p=>p.type!=='leg').map(p=>p.node);
+const motionDraw=actorMotion.track(root,[...bodyNodes,...walkingLegs.flatMap(l=>l.nodes)],walkingLegs.flatMap(l=>l.meshes),(t,phase,move,run)=>{
+ const gait=actorMotion.gait(t,phase,move,run,root.scale.x/.001,'chef',walkingLegs);
+ for(const node of bodyNodes){node.position.y+=gait.y;node.position.x+=gait.x}
+ torso.rotation.x+=gait.torsoPitch;torso.rotation.z+=gait.torsoRoll;
+ walkingLegs.forEach((leg,i)=>leg.apply(gait.legs[i],gait));
+});
+
+return {root,pose:(...args)=>{motionDraw?.restore();pose(...args);animateHand?.(args[0],args[1],args[2]);motionDraw(args[4]===0?args.slice(0,4):null)},facePose,anatomy,kitchen:true,rest}
 }
