@@ -520,6 +520,11 @@ window.makeAxe=function(T,hud,screen,fx,floors){
   axe.scale.setScalar(Math.max(.47,width))
   axe.position.set(.193*Math.min(1.7,aspect)+.055*pull-.32*Math.min(1.7,aspect)*follow+turnX*.16+drift,-.274*Math.max(.47,width)+.042*pull-.04*follow+step-equipDip,-.60+.026*pull-.022*follow)
   axe.rotation.set(-.32-.22*pull-.31*follow+turnY,-.53+turnX,.27-.62*pull+1.12*follow+equipDip*.6,'ZYX')
+  if(weapon===blade){
+   // Correct the idle-art crop: the original lower edge cut exactly through
+   // the wrist. The screen-space display alone is inset; not the world camera.
+   axe.position.y+=.025*Math.max(.47,width);axe.position.z-=.032*Math.max(.47,width)
+  }
   if(bat.visible){
    // A level sweep with the hands leading the barrel through the centre.
    axe.position.y+=.043+.078*follow

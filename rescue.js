@@ -348,14 +348,68 @@ window.makeRescue=function({T,world,root,eye,floors,rise,fx,struck,lightActor,re
  return mode
 }
 
+// Decorative casting for the camera-facing shell. Analytic edge normals stay
+// continuous across UV seams; flat faces keep their own normals instead of
+// bending the studio reflection across the whole surface. All extents stay put.
+function rescueShellArt(T,w,h,d){
+ const g=new T.BoxGeometry(w,h,d,6,6,6),p=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv;
+ const edge=Math.min(w,h)*.21,r=new T.Vector3(edge,edge,Math.min(edge,d*.23)),half=new T.Vector3(w/2,h/2,d/2);
+ const core=new T.Vector3(),v=new T.Vector3(),normal=new T.Vector3(),c=[],inside=T.MathUtils.clamp;
+ function section(x,h,r){
+  const k=Math.round((x/h+1)*3);
+  return [-h,-h+r*.54,-h+r,0,h-r,h-r*.54,h][k]
+ }
+ for(let i=0;i<p.count;i++){
+  v.set(section(p.getX(i),half.x,r.x),section(p.getY(i),half.y,r.y),section(p.getZ(i),half.z,r.z));
+  core.set(inside(v.x,-half.x+r.x,half.x-r.x),inside(v.y,-half.y+r.y,half.y-r.y),inside(v.z,-half.z+r.z,half.z-r.z));
+  const nx=n.getX(i),ny=n.getY(i),nz=n.getZ(i);
+  v.sub(core).divide(r).normalize();normal.copy(v).divide(r).normalize();n.setXYZ(i,normal.x,normal.y,normal.z);
+  const roll=1-Math.max(Math.abs(v.x),Math.abs(v.y),Math.abs(v.z)),value=.97+.38*roll;
+  c.push(value,value,value);v.multiply(r).add(core);p.setXYZ(i,v.x,v.y,v.z);
+  uv.setXY(i,.5+(nx?-nx*v.z/d:(nz||1)*v.x/w),.5+(ny?-ny*v.z/d:v.y/h))
+ }
+ g.setAttribute('color',new T.Float32BufferAttribute(c,3));return g
+}
+// Original low-contrast moulded cartouche: lacquer grain, a turned corner
+// and two quiet parallel strokes. Painted finish, not a component or label.
+let rescueCartoucheMap;
+function rescueCartouche(T){
+ if(rescueCartoucheMap)return rescueCartoucheMap;
+ const size=128,data=new Uint8Array(size*size*4);let seed=58231;
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const u=(x+.5)/size,v=(y+.5)/size,k=(y*size+x)*4;
+  const dx=Math.abs(u-.5)-.365,dy=Math.abs(v-.5)-.345;
+  const edge=Math.hypot(Math.max(dx,0),Math.max(dy,0))+Math.min(Math.max(dx,dy),0)-.055;
+  const hair=Math.exp(-((edge+.005)**2)/.000018)-.66*Math.exp(-((edge-.008)**2)/.000020);
+  const arc=Math.hypot(u-.89,(v+.24)*.87);
+  const slash=Math.exp(-((arc-.85)**2)/.000082)+.74*Math.exp(-((arc-.891)**2)/.000061);
+  const ink=(1-T.MathUtils.smoothstep(edge,-.035,-.005))*slash;
+  const grain=4*(rand()-.5)+3*(rand()-.5);
+  const val=Math.round(182+grain+13*hair+22*ink+2*Math.cos(v*10+u*5));
+  data[k]=data[k+1]=data[k+2]=val;data[k+3]=255
+ }
+ const map=new T.DataTexture(data,size,size,T.RGBAFormat);
+ map.colorSpace=T.SRGBColorSpace;map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.anisotropy=4;map.needsUpdate=true;
+ return rescueCartoucheMap=map
+}
+
 function makeSuppressedPistol(T){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.01,4)
  const hand=new T.Group(),slide=new T.Group()
  scene.add(hand);hand.add(slide)
  const lighting=makeFPSLighting(T,scene)
  const mat=(color,roughness=.55,metalness=.1)=>new T.MeshStandardMaterial({color,roughness,metalness})
- const steel=mat(0x414951,.41,.42),frame=mat(0x272b31,.55,.27),rubber=mat(0x1d2226,.81,0),brass=mat(0x987b56,.45,.39)
- for(const m of [steel,frame,brass])m.roughnessMap=fpsFinish(T,'metal-finish')
+ const steel=mat(0x525b62,.54,.47),frame=mat(0x373d42,.68,.22),rubber=mat(0x262b2e,.84,.02),bronze=mat(0x716757,.63,.40);
+ const shell=steel.clone(),enamel=mat(0x6a7074,.64,.19),trim=mat(0x363c41,.71,.22),bands=mat(0x3e4549,.65,.36),satin=mat(0x4a5359,.58,.43);
+ shell.vertexColors=enamel.vertexColors=true;enamel.map=rescueCartouche(T);
+ for(const m of [shell,steel,frame,bronze,enamel,trim,bands,satin])m.roughnessMap=fpsFinish(T,'metal-finish')
+ // The shared roughness photograph describes a large sheet. Limit its contrast
+ // on the small hero surfaces, so it reads as a finish rather than craters.
+ for(const m of [shell,enamel,satin]){
+  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughness,roughnessFactor,.48);')};
+  m.customProgramCacheKey=()=> 'rescue-satin-72'
+ }
  const dot=new T.MeshBasicMaterial({color:0xbaffd0})
  function add(parent,geo,m,x,y,z){
   const part=new T.Mesh(geo,m);part.position.set(x,y,z);parent.add(part);return part
@@ -363,19 +417,19 @@ function makeSuppressedPistol(T){
  function box(m,x,y,z,w,h,d,parent=hand){return add(parent,makeFPSBevelBox(T,w,h,d),m,x,y,z)}
  function pipe(m,r,d,z){add(hand,new T.CylinderGeometry(r,r,d,24),m,0,.002,z).rotation.x=Math.PI/2}
  box(frame,0,-.038,-.426,.061,.042,.216)
- box(steel,0,0,-.43,.058,.049,.245,slide)
- box(steel,0,.024,-.43,.047,.009,.239,slide)
- box(rubber,0,.002,-.306,.045,.037,.005,slide)
- box(brass,.009,.029,-.437,.029,.002,.048,slide)
+ add(slide,rescueShellArt(T,.058,.049,.245),shell,0,0,-.43)
+ add(slide,rescueShellArt(T,.047,.009,.239),shell,0,.024,-.43)
+ add(slide,rescueShellArt(T,.045,.037,.005),enamel,0,.002,-.306)
+ box(bronze,.009,.029,-.437,.029,.002,.048,slide)
  for(const s of [-1,1]){
-  for(let i=0;i<8;i++)box(frame,s*.029,0,-.325-i*.006,.003,.039,.003,slide).rotation.x=-.19
+  for(let i=0;i<8;i++)box(trim,s*.029,0,-.325-i*.006,.003,.039,.003,slide).rotation.x=-.19
   box(frame,s*.017,.035,-.322,.016,.016,.019,slide)
   box(dot,s*.017,.036,-.311,.005,.005,.002,slide)
  }
  box(frame,0,.035,-.542,.009,.015,.013,slide)
  box(dot,0,.036,-.534,.005,.005,.002,slide)
- pipe(frame,.017,.05,-.57);pipe(steel,.029,.233,-.702)
- for(const z of [-.59,-.60,-.61,-.79,-.801,-.813])pipe(frame,.03,.006,z)
+ pipe(frame,.017,.05,-.57);pipe(satin,.029,.233,-.702)
+ for(const z of [-.59,-.60,-.61,-.79,-.801,-.813])pipe(bands,.03,.006,z)
  box(rubber,0,-.101,-.36,.055,.16,.081).rotation.x=-.22
  box(frame,0,-.077,-.464,.013,.047,.01)
  box(frame,0,-.098,-.433,.013,.009,.064)

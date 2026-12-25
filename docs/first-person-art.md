@@ -30,3 +30,5 @@ node tests/fps-rig.cjs
 ```
 
 The previous or current binary supplies the established face-varying UV layout; it does not supply the new shapes. This writes the anatomy and signed XYZ corrective binaries, not the skin photographs. The latter have their own registration pipeline in the credits. The tests verify six surfaces, asset layout, bounds, limiting stretch, motion field, cuff geometry, normal maps and the day/night light interface. They do not measure photographic fidelity or real handset performance.
+
+[Articulación, límites y reproducción del correctivo de silueta v72](hand-silhouettes.md).

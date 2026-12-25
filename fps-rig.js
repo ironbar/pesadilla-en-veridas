@@ -3,7 +3,7 @@
 // separate nail beds, anatomical wrist and original per-finger skin weights.
 // Poses are baked offline. A two-transform GPU blend anchors the forearm to
 // the view, without rebuilding six dynamic meshes or normals in each frame.
-const fpsAnatomyData=fetch('fps-anatomy.bin?v=70').then(r=>{if(!r.ok)throw Error('FPS anatomy '+r.status);return r.arrayBuffer()});
+const fpsAnatomyData=fetch('fps-anatomy.bin?v=72').then(r=>{if(!r.ok)throw Error('FPS anatomy '+r.status);return r.arrayBuffer()});
 const fpsSettleData=fetch('fps-hand-settle.bin?v=70').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
 let fpsViewData,fpsDermis,fpsArtRevision=0;
 function fpsViewAsset(T,buf,settle){
@@ -108,21 +108,32 @@ window.makeFPSRig=function(T,scene,prop,kind,supportProp=null){
    s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
     attribute vec3 handSettle;uniform float fingerEase;attribute float skinCavity;varying float vSkinCavity;attribute float armBlend;attribute float armLength;uniform vec3 armWrist,armAxis;uniform vec4 armQ;uniform float armScale;varying float vArmT;
     vec3 rotateAt(vec3 v,float t){vec4 q=normalize(mix(vec4(0.,0.,0.,1.),armQ,t));return v+2.0*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
-    vec3 rotateForearm(vec3 v){return rotateAt(v,smoothstep(.015,.66,armLength));}`)
+    // Treat the forearm as a continuous curve starting tangent to the hand.
+    // Rotating the radius-vector to the endpoint at each vertex produced
+    // an S kink, especially in the shorter side of an asymmetric view.
+    float turnAt(float t){return 1.-exp(-max(0.,t)*6.);}
+    vec3 rotateForearm(vec3 v){return rotateAt(v,turnAt(armLength));}`)
    .replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
      objectNormal=normalize(rotateForearm(objectNormal+armAxis*dot(objectNormal,armAxis)*(1./mix(1.,max(.1,armScale),armBlend)-1.)));`)
    .replace('#include <begin_vertex>',`#include <begin_vertex>
     vArmT=armLength;vSkinCavity=skinCavity;vec3 fromWrist=position-armWrist;float along=dot(fromWrist,armAxis);
     vec3 radial=fromWrist-armAxis*along;radial*=1.0+.03*smoothstep(.03,.34,armLength);
-    float junction=smoothstep(.015,.66,armLength);
-    vec3 centre=rotateAt(armAxis*along,junction)*mix(1.,armScale,junction);
+    float junction=turnAt(armLength);
+    // Mean tangent from the wrist to this ring: integral of exp(-6t).
+    // Blend tangents rather than endpoints. This keeps the two contours from
+    // reversing along the arm when the photographed hand is strongly foreshortened.
+    float meanTurn=armLength>.0001 ? 1.-junction/(6.*armLength) : 0.;
+    vec3 centre=mix(armAxis,rotateAt(armAxis,1.),meanTurn)*along*mix(1.,armScale,meanTurn);
     transformed=armWrist+rotateAt(radial,junction)+centre+fingerEase*handSettle;`);
   }
   mat.onBeforeCompile=s=>{
    deform(s);
-   s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nvarying float vSkinCavity;`).replace('#include <map_fragment>',`#include <map_fragment>
+   s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nvarying float vSkinCavity;varying float vArmT;`).replace('#include <map_fragment>',`#include <map_fragment>
+    // The hem overlaps the wrist; farther up, only the double-sided garment
+    // is visible. Avoid stray skin islands poking through a fabric fold.
+    if(vArmT>.47)discard;
     diffuseColor.rgb*=1.-vec3(.21,.25,.27)*vSkinCavity;`);
-  };mat.customProgramCacheKey=()=> 'hm08-fps-v70';
+  };mat.customProgramCacheKey=()=> 'hm08-fps-v72';
   HumanSkin.finish(mat);
   const m=new T.Mesh(spec.g,mat);m.name='Mano anatómica';m.frustumCulled=false;holder.add(m);
   const knit=fpsFinish(T,'weave'),cloth=new T.MeshStandardMaterial({color:0x455665,roughness:.92,map:knit,bumpMap:knit,bumpScale:.0013,vertexColors:true,side:T.DoubleSide});
@@ -130,7 +141,7 @@ window.makeFPSRig=function(T,scene,prop,kind,supportProp=null){
    float rib=1.-smoothstep(.425,.465,vArmT);float knitR=.91+.09*cos(vMapUv.x*175.);
    float stitches=smoothstep(.55,.79,cos(vMapUv.x*144.))*exp(-pow((vArmT-.418)/.007,2.));
    diffuseColor.rgb*=mix(1.,knitR,rib)*(1.+.27*stitches);
-  `)};cloth.customProgramCacheKey=()=> 'fps-cuff-v70';
+  `)};cloth.customProgramCacheKey=()=> 'fps-cuff-v72';
   const cm=new T.Mesh(fpsCuff(T,spec),cloth);cm.name='Manga con dobladillo';cm.frustumCulled=false;holder.add(cm);
   // Two authored silhouettes for the compact prop: show the nearer hand's
   // knuckle arch and the other hand as a separate lower mass. The world
